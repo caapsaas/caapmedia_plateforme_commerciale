@@ -7,6 +7,7 @@ import { getEligibleCashiers, CashierOption } from '../../services/apiFinance/ap
 import { getAccounts } from '../../services/apiAccounting/apiAccounts';
 import { getBanks } from '../../services/apiFinance/apiBanks';
 import { getSubsidiaries } from '../../services/apiCommon/apiSubsidiaries';
+import { ErpSelect } from '../ui';
 
 interface TreasuryAccountFormModalProps {
   account: TreasuryAccount | null;
@@ -180,17 +181,28 @@ const TreasuryAccountFormModal: React.FC<TreasuryAccountFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 modal-backdrop overflow-y-auto h-full w-full z-50 flex items-center justify-center p-4">
-      <div className="relative bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#c6e911] to-[#a8d814] px-6 py-4 border-b border-gray-200">
-          <h3 className="text-xl font-bold text-white">
+      <div className="relative bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto animate-modal-in">
+        {/* Header sobre ERP */}
+        <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between">
+          <h3 className="text-base font-bold text-slate-900">
             {account ? t('treasuryAccounts.edit.title') : t('treasuryAccounts.create.title')}
           </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+            aria-label="Fermer"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
 
         {/* Body */}
         <div className="p-6">
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {/* Account Name */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -253,140 +265,123 @@ const TreasuryAccountFormModal: React.FC<TreasuryAccountFormModalProps> = ({
               )}
             </div>
 
-            {/* Account Type */}
+            {/* Account Type — pilules tactiles sans select natif */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                {t('treasuryAccounts.form.accountType')}
-                <span className="text-red-500 ml-1">*</span>
+              <label className="block text-xs font-semibold text-slate-600 mb-2">
+                {t('treasuryAccounts.form.accountType')} <span className="text-red-500">*</span>
               </label>
-              <select
-                name="accountType"
-                value={formData.accountType}
-                onChange={handleChange}
-                disabled={!!account}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-colors disabled:bg-slate-100 disabled:text-slate-500"
-                required
-              >
-                <option value={AccountType.BANQUE}>{t('treasuryAccounts.accountTypes.bank')}</option>
-                <option value={AccountType.CASH_REGISTER}>{t('treasuryAccounts.accountTypes.CASH_REGISTER')}</option>
-                <option value={AccountType.SAFE}>{t('treasuryAccounts.accountTypes.SAFE')}</option>
-                <option value={AccountType.EXPENSE_BOX}>{t('treasuryAccounts.accountTypes.EXPENSE_BOX')}</option>
-                <option value={AccountType.COMPTE_PREFINANCEMENT}>{t('treasuryAccounts.accountTypes.prefinancement')}</option>
-              </select>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {[
+                  { value: AccountType.BANQUE, label: t('treasuryAccounts.accountTypes.bank') },
+                  { value: AccountType.SAFE, label: t('treasuryAccounts.accountTypes.SAFE') },
+                  { value: AccountType.CASH_REGISTER, label: t('treasuryAccounts.accountTypes.CASH_REGISTER') },
+                  { value: AccountType.EXPENSE_BOX, label: t('treasuryAccounts.accountTypes.EXPENSE_BOX') },
+                  { value: AccountType.COMPTE_PREFINANCEMENT, label: t('treasuryAccounts.accountTypes.prefinancement') },
+                ].map((opt) => {
+                  const active = formData.accountType === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={!!account}
+                      onClick={() => setFormData((prev) => ({ ...prev, accountType: opt.value }))}
+                      className={`px-2.5 py-2 rounded-[var(--radius-sm)] border text-xs font-medium transition-colors text-left truncate cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                        active
+                          ? 'bg-[#F4FCE3] border-[#84CC16] text-[#2F3E00] font-semibold'
+                          : 'bg-white border-[var(--border)] text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Filiale — ADMIN/SUPER_ADMIN peuvent cibler toute filiale à la création */}
             {canChooseSubsidiary && !account && (
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">{t('treasuryAccounts.form.subsidiary')}</label>
-                <select
-                  name="subsidiaryId"
-                  value={formData.subsidiaryId}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-colors bg-white"
-                >
-                  {subsidiaries.map((s) => (
-                    <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                  ))}
-                </select>
-              </div>
+              <ErpSelect
+                label={t('treasuryAccounts.form.subsidiary')}
+                value={formData.subsidiaryId}
+                onChange={(val) => setFormData((prev) => ({ ...prev, subsidiaryId: String(val) }))}
+                options={subsidiaries.map((s) => ({ value: s.id, label: s.subsidiaryName }))}
+              />
             )}
 
             {isCashierOwned && (
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Caissier assigné</label>
-                <select
-                  name="cashierId"
-                  value={formData.cashierId}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-colors"
-                >
-                  <option value="">-- Aucun --</option>
-                  {cashiers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.userName}{c.subsidiaryName ? ` (${c.subsidiaryName})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <ErpSelect
+                label="Caissier assigné"
+                value={formData.cashierId}
+                onChange={(val) => setFormData((prev) => ({ ...prev, cashierId: String(val) }))}
+                clearable
+                options={[
+                  { value: '', label: '-- Aucun --' },
+                  ...cashiers.map((c) => ({
+                    value: c.id,
+                    label: `${c.userName}${c.subsidiaryName ? ` (${c.subsidiaryName})` : ''}`,
+                  })),
+                ]}
+              />
             )}
 
             {isBank && (
               <>
+                <ErpSelect
+                  label={t('configuration.bank.name')}
+                  required
+                  value={formData.bankId}
+                  disabled={!!account}
+                  error={errors.bankId}
+                  placeholder={t('configuration.bank.select')}
+                  onChange={(val) => {
+                    setFormData((prev) => ({ ...prev, bankId: String(val) }));
+                    if (errors.bankId) setErrors((prev) => ({ ...prev, bankId: '' }));
+                  }}
+                  options={banks.map((b) => ({ value: b.id, label: b.name }))}
+                />
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    {t('configuration.bank.name')}
-                    <span className="text-red-500 ml-1">*</span>
-                  </label>
-                  <select
-                    name="bankId"
-                    value={formData.bankId}
-                    onChange={handleChange}
-                    disabled={!!account}
-                    className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-colors disabled:bg-slate-100 disabled:text-slate-500 ${
-                      errors.bankId ? 'border-red-500' : 'border-gray-300'
-                    }`}
-                  >
-                    <option value="">{t('configuration.bank.select')}</option>
-                    {banks.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
-                  {errors.bankId && <p className="mt-1 text-sm text-red-600">{errors.bankId}</p>}
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Numéro de compte</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Numéro de compte</label>
                   <input
                     type="text"
                     name="accountNumber"
                     value={formData.accountNumber}
                     onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-colors"
+                    className="w-full h-9 px-3 border border-[var(--border-strong)] rounded-[var(--radius-sm)] text-sm focus:ring-2 focus:ring-[#c6e911]/50"
                   />
                 </div>
               </>
             )}
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Mapping comptable (optionnel)</label>
-              <select
-                name="accountCode"
-                value={formData.accountCode}
-                onChange={handleChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-colors"
-              >
-                <option value="">-- Aucun --</option>
-                {treasuryChartAccounts.map((a) => (
-                  <option key={a.id} value={a.accountNumber}>
-                    {a.accountNumber} - {a.accountName}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ErpSelect
+              label="Mapping comptable (optionnel)"
+              value={formData.accountCode}
+              onChange={(val) => setFormData((prev) => ({ ...prev, accountCode: String(val) }))}
+              searchable
+              clearable
+              options={[
+                { value: '', label: '-- Aucun --' },
+                ...treasuryChartAccounts.map((a) => ({
+                  value: a.accountNumber,
+                  label: `${a.accountNumber} - ${a.accountName}`,
+                })),
+              ]}
+            />
 
-            {/* Currency */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                {t('treasuryAccounts.form.currency')}
-                <span className="text-red-500 ml-1">*</span>
-              </label>
-              <select
-                name="currency"
-                value={formData.currency}
-                onChange={handleChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-colors"
-                required
-              >
-                <option value="XAF">XAF (FCFA CEMAC)</option>
-                <option value="EUR">EUR (Euro)</option>
-                <option value="USD">USD (Dollar américain)</option>
-              </select>
-            </div>
+            <ErpSelect
+              label={t('treasuryAccounts.form.currency')}
+              required
+              value={formData.currency}
+              onChange={(val) => setFormData((prev) => ({ ...prev, currency: String(val) }))}
+              options={[
+                { value: 'XAF', label: 'XAF (FCFA CEMAC)' },
+                { value: 'EUR', label: 'EUR (Euro)' },
+                { value: 'USD', label: 'USD (Dollar américain)' },
+              ]}
+            />
 
             {/* Subsidiary Info */}
-            <div className="bg-gray-50 p-4 rounded-lg">
-              <p className="text-sm text-gray-600">
-                <span className="font-medium">{t('treasuryAccounts.form.subsidiary')}:</span>{' '}
+            <div className="bg-slate-50 border border-[var(--border)] p-3 rounded-[var(--radius-sm)]">
+              <p className="text-xs text-slate-600">
+                <span className="font-semibold">{t('treasuryAccounts.form.subsidiary')} :</span>{' '}
                 {canChooseSubsidiary && !account
                   ? (subsidiaries.find((s) => s.id === formData.subsidiaryId)?.subsidiaryName || subsidiary.name)
                   : subsidiary.name}
@@ -396,43 +391,24 @@ const TreasuryAccountFormModal: React.FC<TreasuryAccountFormModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-end space-x-3">
+        <div className="bg-slate-50/70 px-6 py-4 border-t border-[var(--border)] flex justify-end space-x-2.5">
           <button
+            type="button"
             onClick={onClose}
             disabled={loading}
-            className="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-500 transition-colors font-medium disabled:opacity-50"
+            className="h-9 px-4 bg-white border border-[var(--border-strong)] text-slate-700 text-xs font-medium rounded-[var(--radius-sm)] hover:bg-slate-50 cursor-pointer disabled:opacity-50"
           >
             {t('common.cancel')}
           </button>
           <button
+            type="button"
             onClick={handleSubmit}
             disabled={loading}
-            className="px-6 py-2 bg-[#c6e911] text-slate-800 rounded-lg hover:bg-[#adc40f] focus:outline-none focus:ring-2 focus:ring-[#c6e911] transition-colors font-medium shadow-sm disabled:opacity-50"
+            className="h-9 px-4 bg-[#c6e911] text-slate-900 text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-[#b4d60e] cursor-pointer disabled:opacity-50"
           >
-            {loading ? (
-              <span className="flex items-center">
-                <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-slate-800" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                {t('common.saving')}
-              </span>
-            ) : (
-              t('common.save')
-            )}
+            {loading ? t('common.saving') : t('common.save')}
           </button>
         </div>
-
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          disabled={loading}
-          className="absolute top-4 right-4 text-white hover:text-gray-200 transition-colors disabled:opacity-50"
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
       </div>
     </div>
   );

@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Coins, Landmark, Vault, Wallet } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
 import { AccountType, TreasuryAccount, UserRole, Bank } from '../../types';
 import { getTreasuryAccounts } from '../../services/apiFinance/apiTreasury';
 import { getBanks } from '../../services/apiFinance/apiBanks';
 import AccountHistoryModal from './AccountHistoryModal';
-import IconEye from '../icons/IconEye';
 import EmptyState from '../ui/EmptyState';
-import { TabBar } from '../ui';
+import { ErpKpiCard, SegmentedProgressBar, TabBar } from '../ui';
+import TreasuryVaultCard from './TreasuryVaultCard';
 
 type TreasuryTab = 'banks' | 'safes' | 'cash_registers' | 'expense_box';
 
@@ -20,15 +20,6 @@ const ACCOUNT_TYPE_BY_TAB: Record<TreasuryTab, AccountType> = {
   expense_box: AccountType.EXPENSE_BOX,
 };
 
-const ChevronIcon: React.FC<{ isOpen: boolean }> = ({ isOpen }) => (
-  <ChevronDown className={`h-6 w-6 text-slate-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
-);
-
-// Onglet "Trésorerie" de Finance & Gestion — vue consolidée de TOUS les
-// comptes de trésorerie (banques regroupées par institution, coffres,
-// caisses, caisses dépense), cliquables pour l'historique des transactions.
-// Réservé au SUPER_ADMIN (vue globale multi-filiales), calqué sur
-// Frontend_GMO/components/finance/TreasuryManagement.tsx.
 const TreasuryManagement: React.FC = () => {
   const { t, formatCurrency } = useI18n();
   const { user } = useAuth();
@@ -51,6 +42,22 @@ const TreasuryManagement: React.FC = () => {
     enabled: isSuperAdmin && activeTab === 'banks',
   });
 
+  const totalsByType = useMemo(() => {
+    const sumFor = (type: AccountType) =>
+      allAccounts.filter((a) => a.accountType === type).reduce((s, a) => s + Number(a.balance || 0), 0);
+    const banksTotal = sumFor(AccountType.BANQUE);
+    const safesTotal = sumFor(AccountType.SAFE);
+    const cashTotal = sumFor(AccountType.CASH_REGISTER);
+    const boxTotal = sumFor(AccountType.EXPENSE_BOX);
+    return {
+      banksTotal,
+      safesTotal,
+      cashTotal,
+      boxTotal,
+      consolidated: banksTotal + safesTotal + cashTotal + boxTotal,
+    };
+  }, [allAccounts]);
+
   const filteredAccounts = useMemo(
     () => allAccounts.filter((a) => a.accountType === ACCOUNT_TYPE_BY_TAB[activeTab]),
     [allAccounts, activeTab],
@@ -61,9 +68,6 @@ const TreasuryManagement: React.FC = () => {
     return banks.filter((bank) => filteredAccounts.some((acc) => acc.bankId === bank.id));
   }, [banks, filteredAccounts, activeTab]);
 
-  // Comptes BANQUE non rattachés à une banque (bankId absent) — les comptes
-  // créés avant l'introduction de l'entité Bank, ou saisis sans la renseigner.
-  // Sans ce fallback ils disparaissaient silencieusement de l'onglet Banques.
   const unlinkedBankAccounts = useMemo(() => {
     if (activeTab !== 'banks') return [];
     return filteredAccounts.filter((acc) => !acc.bankId);
@@ -79,33 +83,58 @@ const TreasuryManagement: React.FC = () => {
 
   if (!isSuperAdmin) {
     return (
-      <div className="p-8 text-center text-red-600 bg-red-50 rounded-lg border border-red-200">
+      <div className="p-8 text-center text-rose-700 bg-rose-50 rounded-[var(--radius-lg)] border border-rose-200 text-sm">
         {t('treasury.management.accessDenied')}
       </div>
     );
   }
 
-  const AccountCard: React.FC<{ account: TreasuryAccount }> = ({ account }) => (
-    <div
-      onClick={() => setHistoryAccount(account)}
-      className="group relative bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs hover:border-[var(--border-strong)] hover:shadow-sm overflow-hidden cursor-pointer transition-all duration-200"
-    >
-      <div className="p-4">
-        <h3 className="text-sm font-semibold text-slate-600 truncate" title={account.accountName}>{account.accountName}</h3>
-        <p className="text-xl font-bold tabular-nums text-slate-900 mt-1">{formatCurrency(account.balance)}</p>
-        {account.accountNumber && <p className="text-xs text-slate-400 mt-0.5 truncate">{account.accountNumber}</p>}
-      </div>
-      <div className="absolute inset-0 bg-slate-900/65 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-        <span className="text-white text-sm font-medium flex items-center gap-2">
-          <IconEye className="h-4 w-4" /> {t('treasury.management.viewDetails')}
-        </span>
-      </div>
-    </div>
-  );
-
   return (
     <div className="space-y-5">
-      <div className="bg-white px-5 py-3 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+      {/* KPIs Consolidés + Barre de répartition */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <ErpKpiCard
+          label="Banques"
+          value={formatCurrency(totalsByType.banksTotal)}
+          tone="sky"
+          icon={<Landmark className="h-4 w-4" />}
+        />
+        <ErpKpiCard
+          label="Coffres-forts"
+          value={formatCurrency(totalsByType.safesTotal)}
+          tone="amber"
+          icon={<Vault className="h-4 w-4" />}
+        />
+        <ErpKpiCard
+          label="Caisses"
+          value={formatCurrency(totalsByType.cashTotal)}
+          tone="emerald"
+          icon={<Wallet className="h-4 w-4" />}
+        />
+        <ErpKpiCard
+          label="Menues dépenses"
+          value={formatCurrency(totalsByType.boxTotal)}
+          tone="lime"
+          icon={<Coins className="h-4 w-4" />}
+        />
+      </div>
+
+      {allAccounts.length > 0 && (
+        <SegmentedProgressBar
+          title="Répartition de la trésorerie consolidée"
+          totalLabel="Total consolidé"
+          totalValue={formatCurrency(totalsByType.consolidated)}
+          segments={[
+            { key: 'banks', label: 'Banques', value: Math.max(0, totalsByType.banksTotal), formattedValue: formatCurrency(totalsByType.banksTotal), barClass: 'bg-sky-500', dotClass: 'bg-sky-500' },
+            { key: 'safes', label: 'Coffres', value: Math.max(0, totalsByType.safesTotal), formattedValue: formatCurrency(totalsByType.safesTotal), barClass: 'bg-amber-400', dotClass: 'bg-amber-400' },
+            { key: 'cash', label: 'Caisses', value: Math.max(0, totalsByType.cashTotal), formattedValue: formatCurrency(totalsByType.cashTotal), barClass: 'bg-emerald-500', dotClass: 'bg-emerald-500' },
+            { key: 'box', label: 'Dépenses', value: Math.max(0, totalsByType.boxTotal), formattedValue: formatCurrency(totalsByType.boxTotal), barClass: 'bg-[#84CC16]', dotClass: 'bg-[#84CC16]' },
+          ]}
+        />
+      )}
+
+      {/* Navigation type de compte */}
+      <div className="bg-white px-5 pt-2 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <TabBar<TreasuryTab>
           variant="underline"
           active={activeTab}
@@ -120,17 +149,15 @@ const TreasuryManagement: React.FC = () => {
       </div>
 
       {activeTab === 'banks' ? (
-        <div className="space-y-8">
-          {(isLoadingAccounts || isLoadingBanks) ? (
-            <div className="bg-white rounded-xl p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="bg-slate-100 rounded-xl p-4 animate-pulse h-28" />
-                ))}
-              </div>
+        <div className="space-y-4">
+          {isLoadingAccounts || isLoadingBanks ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="bg-white border border-[var(--border)] rounded-[var(--radius-lg)] h-40 animate-pulse" />
+              ))}
             </div>
           ) : banksWithAccounts.length === 0 && unlinkedBankAccounts.length === 0 ? (
-            <div className="py-8">
+            <div className="bg-white border border-[var(--border)] rounded-[var(--radius-lg)] py-8">
               <EmptyState icon="finance" title={t('treasury.management.noBankAccounts')} />
             </div>
           ) : (
@@ -138,35 +165,72 @@ const TreasuryManagement: React.FC = () => {
               {banksWithAccounts.map((bank) => {
                 const isOpen = openBankId === bank.id;
                 const bankAccounts = filteredAccounts.filter((acc) => acc.bankId === bank.id);
+                const bankSum = bankAccounts.reduce((s, a) => s + Number(a.balance || 0), 0);
                 return (
-                  <div key={bank.id} className="bg-slate-50 rounded-xl border border-slate-200 shadow-sm overflow-hidden transition-all duration-300">
-                    <button onClick={() => setOpenBankId(isOpen ? null : bank.id)} className="w-full flex justify-between items-center p-6 text-left hover:bg-slate-100 transition-colors">
-                      <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-                        <span className="w-1.5 h-6 bg-[#c6e911] rounded-full" />
-                        {bank.name}
-                      </h3>
-                      <ChevronIcon isOpen={isOpen} />
+                  <div
+                    key={bank.id}
+                    className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenBankId(isOpen ? null : bank.id)}
+                      className="w-full flex justify-between items-center px-5 py-4 text-left hover:bg-slate-50/70 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="h-7 w-1.5 bg-[#84CC16] rounded-full" />
+                        <div>
+                          <h3 className="font-semibold text-sm text-slate-900">{bank.name}</h3>
+                          <p className="text-[11px] text-slate-400">
+                            {bankAccounts.length} compte{bankAccounts.length > 1 ? 's' : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-bold tabular-nums text-slate-900">
+                          {formatCurrency(bankSum)}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-slate-700' : ''
+                          }`}
+                        />
+                      </div>
                     </button>
                     {isOpen && (
-                      <div className="px-6 pb-6">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                          {bankAccounts.map((acc) => <AccountCard key={acc.id} account={acc} />)}
+                      <div className="px-5 pb-5 pt-2 border-t border-[var(--border)] bg-slate-50/40">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {bankAccounts.map((acc) => (
+                            <TreasuryVaultCard
+                              key={acc.id}
+                              account={acc}
+                              formattedBalance={formatCurrency(acc.balance)}
+                              subsidiaryLabel={acc.subsidiary?.subsidiaryName}
+                              onInspect={() => setHistoryAccount(acc)}
+                            />
+                          ))}
                         </div>
                       </div>
                     )}
                   </div>
                 );
               })}
+
               {unlinkedBankAccounts.length > 0 && (
-                <div className="bg-slate-50 rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="p-6">
-                    <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2 mb-4">
-                      <span className="w-1.5 h-6 bg-slate-300 rounded-full" />
-                      {t('treasury.management.unlinkedBankAccounts')}
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                      {unlinkedBankAccounts.map((acc) => <AccountCard key={acc.id} account={acc} />)}
-                    </div>
+                <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] p-5 space-y-4">
+                  <h3 className="font-semibold text-sm text-slate-800 flex items-center gap-2">
+                    <span className="w-1.5 h-5 bg-slate-300 rounded-full" />
+                    {t('treasury.management.unlinkedBankAccounts')}
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {unlinkedBankAccounts.map((acc) => (
+                      <TreasuryVaultCard
+                        key={acc.id}
+                        account={acc}
+                        formattedBalance={formatCurrency(acc.balance)}
+                        subsidiaryLabel={acc.subsidiary?.subsidiaryName}
+                        onInspect={() => setHistoryAccount(acc)}
+                      />
+                    ))}
                   </div>
                 </div>
               )}
@@ -174,27 +238,43 @@ const TreasuryManagement: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {isLoadingAccounts ? (
-            Array.from({ length: 4 }).map((_, i) => <div key={i} className="bg-slate-100 rounded-xl p-4 animate-pulse h-28" />)
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="bg-white border border-[var(--border)] rounded-[var(--radius-lg)] h-40 animate-pulse" />
+            ))
           ) : filteredAccounts.length === 0 ? (
-            <div className="col-span-full py-8">
+            <div className="col-span-full bg-white border border-[var(--border)] rounded-[var(--radius-lg)] py-8">
               <EmptyState icon="finance" title={t('treasury.management.noAccountsForCategory')} />
             </div>
           ) : (
-            filteredAccounts.map((acc) => <AccountCard key={acc.id} account={acc} />)
+            filteredAccounts.map((acc) => (
+              <TreasuryVaultCard
+                key={acc.id}
+                account={acc}
+                formattedBalance={formatCurrency(acc.balance)}
+                subsidiaryLabel={acc.subsidiary?.subsidiaryName}
+                onInspect={() => setHistoryAccount(acc)}
+              />
+            ))
           )}
         </div>
       )}
 
       <div className="flex justify-end">
-        <div className="bg-white px-6 py-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
-          <span className="text-lg font-bold text-slate-600">{t('common.total')} :</span>
-          <span className="text-2xl font-bold text-[#8a9c0a]">{formatCurrency(totalBalance)}</span>
+        <div className="bg-white px-5 py-3.5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-center gap-4">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Sous-total catégorie
+          </span>
+          <span className="text-lg font-bold tabular-nums text-slate-900">{formatCurrency(totalBalance)}</span>
         </div>
       </div>
 
-      <AccountHistoryModal isOpen={!!historyAccount} onClose={() => setHistoryAccount(null)} account={historyAccount} />
+      <AccountHistoryModal
+        isOpen={!!historyAccount}
+        onClose={() => setHistoryAccount(null)}
+        account={historyAccount}
+      />
     </div>
   );
 };

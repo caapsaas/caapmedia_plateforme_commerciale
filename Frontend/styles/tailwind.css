@@ -156,6 +156,55 @@
   animation: modal-in 180ms var(--ease-out-ui) both;
 }
 
+@keyframes erp-pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.erp-live-dot {
+  position: relative;
+}
+
+.erp-live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: currentColor;
+  animation: erp-pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+.erp-vault-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.erp-vault-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%);
+  transition: transform 650ms var(--ease-out-ui);
+  pointer-events: none;
+}
+
+.erp-vault-card:hover::before {
+  transform: translateX(340%);
+}
+
 /* Shared translucent veil for modal overlays and native dialogs. */
 .modal-backdrop,
 .modal-dialog::backdrop {

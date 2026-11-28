@@ -10,7 +10,7 @@ import IconDocumentText from '../icons/IconDocumentText';
 import IconSearch from '../icons/IconSearch';
 import IconCancelX from '../icons/IconCancelX';
 import Pagination from '../common/Pagination';
-import { ErpKpiCard, ErpKpiTone, TabBar } from '../ui';
+import { ErpKpiCard, ErpKpiTone, ErpSelect, TabBar } from '../ui';
 import { Receipt } from 'lucide-react';
 
 interface TaxTransparencyViewProps {
@@ -158,14 +158,16 @@ const TaxTransparencyView: React.FC<TaxTransparencyViewProps> = ({ subsidiary })
                             <p className="text-xs text-slate-500 mt-0.5">{t('taxTransparency.subtitle')}</p>
                         </div>
                         <div className="flex items-center gap-2.5">
-                            <select
-                                aria-label="Mois"
+                            <ErpSelect<number>
+                                ariaLabel="Mois"
                                 value={month}
-                                onChange={(e) => setMonth(Number(e.target.value))}
-                                className="h-9 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-8 text-sm text-slate-700 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 capitalize"
-                            >
-                                {monthOptions.map((m) => <option key={m.value} value={m.value} className="capitalize">{m.label}</option>)}
-                            </select>
+                                onChange={(val) => setMonth(Number(val))}
+                                options={monthOptions.map((m) => ({
+                                    value: m.value,
+                                    label: m.label.charAt(0).toUpperCase() + m.label.slice(1),
+                                }))}
+                                className="min-w-[140px]"
+                            />
                             <input
                                 aria-label="Année"
                                 type="number"
