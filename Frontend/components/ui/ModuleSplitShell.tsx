@@ -64,7 +64,7 @@ export function ModuleSplitShell<T extends string = string>({
       </div>
 
       {/* Rail vertical desktop : toutes les vues accessibles en 1 clic */}
-      <aside className="hidden lg:block w-60 shrink-0 sticky top-6 bg-white rounded-[var(--radius-lg)] border border-[var(--border)] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] no-print">
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-6 bg-white rounded-[var(--radius-lg)] border border-[var(--border)] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] no-print">
         <nav className="space-y-4" aria-label="Navigation du module">
           {groups.map((group) => (
             <div key={group.title}>

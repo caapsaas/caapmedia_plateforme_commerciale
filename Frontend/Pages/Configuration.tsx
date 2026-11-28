@@ -151,7 +151,7 @@ const Configuration: React.FC = () => {
           },
           {
             value: 'payroll',
-            label: t('hr.payroll.title'),
+            label: 'Barèmes & Paie',
             icon: <Coins className="h-4 w-4" />,
             subtitle: 'SMIG, cotisations CNPS/CFC/FNE, barème IRPP et congés.',
           },

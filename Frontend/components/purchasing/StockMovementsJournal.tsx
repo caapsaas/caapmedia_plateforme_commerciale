@@ -9,6 +9,7 @@ import ManualStockMovementModal from './ManualStockMovementModal';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import { ErpSelect } from '../ui';
 
 const IN_TYPES = new Set<StockMovementType>([
     StockMovementType.PURCHASE_RECEIPT,
@@ -44,16 +45,19 @@ const StockMovementsJournal: React.FC<StockMovementsJournalProps> = ({ subsidiar
             <div className="flex justify-between items-center px-5 py-4 border-b border-slate-100 flex-wrap gap-3">
                 <h3 className="text-base font-semibold text-slate-800">{t('stockMovements.title')}</h3>
                 <div className="flex items-center gap-3">
-                    <select
+                    <ErpSelect<StockMovementType | ''>
+                        ariaLabel={t('stockMovements.type')}
                         value={typeFilter}
-                        onChange={e => setTypeFilter(e.target.value as StockMovementType | '')}
-                        className="border border-slate-200 rounded-lg py-2 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                    >
-                        <option value="">{t('stockMovements.allTypes')}</option>
-                        {Object.values(StockMovementType).map(type => (
-                            <option key={type} value={type}>{t(`stockMovements.types.${type}`)}</option>
-                        ))}
-                    </select>
+                        onChange={(val) => setTypeFilter(val)}
+                        options={[
+                            { value: '', label: t('stockMovements.allTypes') },
+                            ...Object.values(StockMovementType).map(type => ({
+                                value: type,
+                                label: t(`stockMovements.types.${type}`),
+                            })),
+                        ]}
+                        className="min-w-[195px]"
+                    />
                     {!readOnly && hasRole(MANUAL_MOVEMENT_ROLES) && (
                         <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-bold rounded-lg hover:bg-[#adc40f] transition-colors">
                             <IconPlus className="h-4 w-4" />

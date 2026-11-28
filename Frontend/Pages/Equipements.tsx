@@ -252,9 +252,9 @@ const Equipements: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => 
             totalLabel="Total machines"
             totalValue={`${equipment.length} unités`}
             segments={[
-              { key: 'op', label: t(`maintenance.status_${EquipmentStatus.OPERATIONAL}`), value: operationalCount, countLabel: `${operationalCount}`, barClass: 'bg-emerald-500', dotClass: 'bg-emerald-500' },
-              { key: 'maint', label: t(`maintenance.status_${EquipmentStatus.NEEDS_MAINTENANCE}`), value: needsMaintenance, countLabel: `${needsMaintenance}`, barClass: 'bg-amber-400', dotClass: 'bg-amber-400' },
-              { key: 'oos', label: t(`maintenance.status_${EquipmentStatus.OUT_OF_SERVICE}`), value: outOfService, countLabel: `${outOfService}`, barClass: 'bg-rose-500', dotClass: 'bg-rose-500' },
+              { key: 'op', label: t(`maintenance.status_${EquipmentStatus.OPERATIONAL}`), value: operationalCount, barClass: 'bg-emerald-500', dotClass: 'bg-emerald-500' },
+              { key: 'maint', label: t(`maintenance.status_${EquipmentStatus.NEEDS_MAINTENANCE}`), value: needsMaintenance, barClass: 'bg-amber-400', dotClass: 'bg-amber-400' },
+              { key: 'oos', label: t(`maintenance.status_${EquipmentStatus.OUT_OF_SERVICE}`), value: outOfService, barClass: 'bg-rose-500', dotClass: 'bg-rose-500' },
             ]}
           />
         </div>

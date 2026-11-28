@@ -16,6 +16,8 @@ import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { LockIcon, MailIcon } from 'lucide-react';
 import ExcelImportButton from './ExcelImportButton';
+import CustomerDossierPanel from './CustomerDossierPanel';
+import { EntityCell } from '../ui';
 
 const CONTACTS_PAGE_SIZE = 10;
 
@@ -52,6 +54,7 @@ const ContactManagement: React.FC<ContactManagementProps> = ({
 }) => {
     const { t } = useI18n();
     const [selectedClient, setSelectedClient] = useState<Contact | null>(null);
+    const [dossierClient, setDossierClient] = useState<Contact | null>(null);
     const [isFormModalOpen, setIsFormModalOpen] = useState(false);
     const [editingContact, setEditingContact] = useState<Contact | null>(null);
     const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
@@ -129,9 +132,20 @@ const ContactManagement: React.FC<ContactManagementProps> = ({
     };
     
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('crm.contacts.title')}</h3>
+        <div className="space-y-5">
+            {dossierClient ? (
+                <CustomerDossierPanel
+                    contact={dossierClient}
+                    onClose={() => setDossierClient(null)}
+                    onEdit={readOnly ? undefined : handleOpenEditModal}
+                />
+            ) : (
+        <div className="bg-white p-5 sm:p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-3">
+                <div>
+                    <h3 className="text-sm font-semibold text-slate-900">{t('crm.contacts.title')}</h3>
+                    <p className="text-xs text-slate-500">Cliquez sur un client pour ouvrir son dossier commandes & factures 360°.</p>
+                </div>
                 <div className="flex items-center gap-2">
                     {!readOnly && <ExcelImportButton
                         title="contacts"
@@ -186,39 +200,45 @@ const ContactManagement: React.FC<ContactManagementProps> = ({
                             const contractCount = contracts.filter(c => c.clientId === client.id && c.status === ContractStatus.ACTIVE).length;
                             const hasAccount = !!client.password;
                             return (
-                                <tr key={client.id} className="bg-white border-b hover:bg-slate-50">
-                                    <td className="px-6 py-4 font-semibold">{client.contactName}</td>
-                                    <td className="px-6 py-4">
-                                        <div>{client.company || '—'}</div>
-                                        <div className="text-xs text-slate-500">
+                                <tr
+                                    key={client.id}
+                                    onClick={() => setDossierClient(client)}
+                                    className="bg-white border-b border-[var(--border)] hover:bg-slate-50/70 transition-colors cursor-pointer"
+                                >
+                                    <td className="px-4 py-3">
+                                        <EntityCell name={client.contactName} subtitle={client.company || 'Particulier'} size="sm" />
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <div className="text-slate-700">{client.company || '—'}</div>
+                                        <div className="text-[11px] text-slate-400">
                                             {client.account
                                                 ? t('crmJourney.accountName', { name: client.account.accountName })
                                                 : t('crmJourney.noAccount')}
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4">{client.email}</td>
-                                    <td className="px-6 py-4">
-                                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getStatusClass(client.status)}`}>
+                                    <td className="px-4 py-3 text-slate-600">{client.email}</td>
+                                    <td className="px-4 py-3">
+                                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getStatusClass(client.status)}`}>
                                             {client.status ? t(`crm.contacts.statuses.${client.status}`) : t('common.notAvailable')}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-center">
+                                    <td className="px-4 py-3 text-center">
                                         {hasAccount ? (
-                                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">
                                                 <LockIcon className="w-3 h-3 mr-1" />
                                                 Activé
                                             </span>
                                         ) : (
-                                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
                                                 <LockIcon className="w-3 h-3 mr-1" />
                                                 Non activé
                                             </span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 text-center">
+                                    <td className="px-4 py-3 text-center tabular-nums">
                                         {contractCount}
                                     </td>
-                                    <td className="px-6 py-4 text-center space-x-1">
+                                    <td className="px-4 py-3 text-center space-x-1" onClick={(e) => e.stopPropagation()}>
                                         <button onClick={() => setSelectedClient(client)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.view')}>
                                             <IconEye className="h-5 w-5" />
                                         </button>
@@ -249,6 +269,8 @@ const ContactManagement: React.FC<ContactManagementProps> = ({
                 </table>
             </div>
             {meta && <Pagination meta={meta} onPageChange={setPage} />}
+        </div>
+            )}
             {selectedClient && (
                 <ContactDetailsModal 
                     isOpen={!!selectedClient}

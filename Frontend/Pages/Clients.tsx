@@ -20,6 +20,7 @@ import TableSkeleton from '../components/ui/TableSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { EntityCell, PageHeader } from '../components/ui';
+import CustomerDossierPanel from '../components/crm/CustomerDossierPanel';
 
 const Clients: React.FC = () => {
     const { t } = useI18n();
@@ -28,6 +29,7 @@ const Clients: React.FC = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingContact, setEditingContact] = useState<Contact | null>(null);
     const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
+    const [dossierContact, setDossierContact] = useState<Contact | null>(null);
 
     const queryKey = ['contacts', subsidiary?.id];
 
@@ -113,9 +115,16 @@ const Clients: React.FC = () => {
                     { label: 'Commerce & Clients', to: '/dashboard/crm' },
                     { label: t('clients.title') },
                 ]}
-                title={t('clients.title')}
-                subtitle="Répertoire des clients et coordonnées enregistrées."
+                title={dossierContact ? dossierContact.contactName : t('clients.title')}
+                subtitle={dossierContact ? (dossierContact.company || 'Dossier client 360°') : 'Répertoire des clients — cliquez sur une fiche pour consulter son dossier.'}
             />
+            {dossierContact ? (
+                <CustomerDossierPanel
+                    contact={dossierContact}
+                    onClose={() => setDossierContact(null)}
+                    onEdit={(c) => handleOpenEditModal(c)}
+                />
+            ) : (
             <div className="bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
                 <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                     <h3 className="text-[13px] font-semibold text-slate-900">{t('clients.listTitle')}</h3>
@@ -160,7 +169,11 @@ const Clients: React.FC = () => {
                                     </td>
                                 </tr>
                             ) : pageItems.map((contact) => (
-                                <tr key={contact.id} className="bg-white hover:bg-slate-50/70 transition-colors">
+                                <tr
+                                    key={contact.id}
+                                    onClick={() => setDossierContact(contact)}
+                                    className="bg-white hover:bg-slate-50/70 transition-colors cursor-pointer"
+                                >
                                     <th scope="row" className="px-4 py-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">{contact.id.slice(0, 8)}</th>
                                     <td className="px-4 py-3">
                                         <EntityCell name={contact.contactName} subtitle={contact.company || 'Particulier'} size="sm" />
@@ -168,11 +181,11 @@ const Clients: React.FC = () => {
                                     <td className="px-4 py-3">{contact.email || '—'}</td>
                                     <td className="px-4 py-3">{contact.phone || '—'}</td>
                                     <td className="px-4 py-3 tabular-nums">{contact.since ? new Date(contact.since).toLocaleDateString('fr-FR') : '—'}</td>
-                                    <td className="px-4 py-3 text-center space-x-2 no-print">
-                                        <button onClick={() => handleOpenEditModal(contact)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
+                                    <td className="px-4 py-3 text-center space-x-2 no-print" onClick={(e) => e.stopPropagation()}>
+                                        <button onClick={() => handleOpenEditModal(contact)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors cursor-pointer" aria-label={t('common.edit')}>
                                             <IconEdit className="h-5 w-5" />
                                         </button>
-                                         <button onClick={() => handleOpenDeleteModal(contact)} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors" aria-label={t('common.delete')}>
+                                         <button onClick={() => handleOpenDeleteModal(contact)} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors cursor-pointer" aria-label={t('common.delete')}>
                                             <IconDelete className="h-5 w-5" />
                                         </button>
                                     </td>
@@ -183,6 +196,7 @@ const Clients: React.FC = () => {
                     <Pagination meta={meta} onPageChange={setPage} />
                 </div>
             </div>
+            )}
 
             {isModalOpen && (
                 <ClientFormModal

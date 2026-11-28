@@ -22,7 +22,16 @@ import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import { ErpKpiCard, SegmentedProgressBar } from '../ui';
-import { Banknote, Clock, Users, Wallet } from 'lucide-react';
+import { Banknote, Clock, TrendingUp, Users, Wallet } from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 
 interface ProcessPayrollResponse {
   count: number;
@@ -211,6 +220,21 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
 
     return { totalGross, totalNet, totalDeductions, pendingCount, paidCount };
   }, [filteredPayrolls]);
+
+  // Historique réel de la masse salariale par période (Payroll Overview)
+  const payrollHistorySeries = useMemo(() => {
+    const byPeriod = new Map<string, { period: string; net: number; gross: number; count: number }>();
+    for (const r of Array.isArray(currentPayrolls) ? currentPayrolls : []) {
+      const p = r.payrollPeriod || r.period;
+      if (!p) continue;
+      const entry = byPeriod.get(p) ?? { period: p, net: 0, gross: 0, count: 0 };
+      entry.net += Number(r.netSalary || 0);
+      entry.gross += Number(r.grossSalary || 0);
+      entry.count += 1;
+      byPeriod.set(p, entry);
+    }
+    return Array.from(byPeriod.values()).sort((a, b) => a.period.localeCompare(b.period)).slice(-12);
+  }, [currentPayrolls]);
 
   // ============================================================
   // HANDLERS
@@ -415,38 +439,100 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
         </div>
       </section>
 
-      {/* Résumé Paie ERP (modèle Payroll Overview) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <ErpKpiCard
-          label={t('hr.payroll.records')}
-          value={filteredPayrolls.length}
-          icon={<Users className="w-5 h-5" />}
-          tone="indigo"
-          hint={`${summary.paidCount} payée(s) · ${summary.pendingCount} en attente`}
-        />
-        <ErpKpiCard
-          label={t('hr.payroll.totalGross')}
-          value={formatCurrency(summary.totalGross)}
-          icon={<Wallet className="w-5 h-5" />}
-          tone="sky"
-          hint={`Retenues : ${formatCurrency(summary.totalDeductions)}`}
-        />
-        <ErpKpiCard
-          label={t('hr.payroll.totalNet')}
-          value={formatCurrency(summary.totalNet)}
-          icon={<Banknote className="w-5 h-5" />}
-          tone="emerald"
-          hint="Net à verser"
-        />
-        <ErpKpiCard
-          label={t('hr.payroll.pending')}
-          value={summary.pendingCount}
-          icon={<Clock className="w-5 h-5" />}
-          tone={summary.pendingCount > 0 ? 'amber' : 'lime'}
-          hint={summary.pendingCount > 0 ? 'Signatures en attente' : 'Toutes soldées'}
-          actionLabel={summary.pendingCount > 0 ? 'Signer' : undefined}
-          onClick={summary.pendingCount > 0 ? () => navigate({ to: '/dashboard/hr/signing' }) : undefined}
-        />
+      {/* Bento Asymétrique Paie (modèle Payroll Overview : 2×2 KPIs + Courbe historique) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <ErpKpiCard
+            label={t('hr.payroll.records')}
+            value={filteredPayrolls.length}
+            icon={<Users className="w-4 h-4" />}
+            tone="indigo"
+            hint={`${summary.paidCount} payée(s) · ${summary.pendingCount} attente`}
+          />
+          <ErpKpiCard
+            label={t('hr.payroll.totalGross')}
+            value={formatCurrency(summary.totalGross)}
+            icon={<Wallet className="w-4 h-4" />}
+            tone="sky"
+            hint={`Retenues : ${formatCurrency(summary.totalDeductions)}`}
+          />
+          <ErpKpiCard
+            label={t('hr.payroll.totalNet')}
+            value={formatCurrency(summary.totalNet)}
+            icon={<Banknote className="w-4 h-4" />}
+            tone="emerald"
+            hint="Net à verser"
+          />
+          <ErpKpiCard
+            label={t('hr.payroll.pending')}
+            value={summary.pendingCount}
+            icon={<Clock className="w-4 h-4" />}
+            tone={summary.pendingCount > 0 ? 'amber' : 'lime'}
+            hint={summary.pendingCount > 0 ? 'À signer' : 'Toutes soldées'}
+            actionLabel={summary.pendingCount > 0 ? 'Signer' : undefined}
+            onClick={summary.pendingCount > 0 ? () => navigate({ to: '/dashboard/hr/signing' }) : undefined}
+          />
+        </div>
+
+        <div className="lg:col-span-7 bg-white rounded-[var(--radius-lg)] border border-[var(--border)] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                <TrendingUp className="h-3.5 w-3.5 text-[#65A30D]" />
+                Évolution de la masse salariale
+              </p>
+              <p className="text-xl font-bold tabular-nums text-slate-900 mt-1">
+                {formatCurrency(summary.totalNet)}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Période sélectionnée ({selectedPeriod}) · {payrollHistorySeries.length} mois historisé(s)
+              </p>
+            </div>
+          </div>
+
+          <div className="h-44 w-full">
+            {payrollHistorySeries.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400 border border-dashed border-[var(--border)] rounded-[var(--radius-md)]">
+                Aucun historique de paie disponible sur ces périodes.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={payrollHistorySeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="payrollNetGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#84CC16" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#84CC16" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                  <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    hide
+                    domain={[0, 'auto']}
+                  />
+                  <Tooltip
+                    formatter={(val: number) => [formatCurrency(val), 'Net à payer']}
+                    contentStyle={{
+                      borderRadius: '10px',
+                      border: '1px solid #E6ECF2',
+                      fontSize: '12px',
+                      boxShadow: '0 8px 24px -6px rgba(15,23,42,0.12)',
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="net"
+                    stroke="#65A30D"
+                    strokeWidth={2.2}
+                    fill="url(#payrollNetGrad)"
+                    dot={{ r: 3.5, fill: '#84CC16', stroke: '#FFFFFF', strokeWidth: 1.5 }}
+                    activeDot={{ r: 5, fill: '#3F5300', stroke: '#FFFFFF', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
       </div>
 
       <SegmentedProgressBar

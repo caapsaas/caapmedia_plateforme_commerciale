@@ -21,6 +21,7 @@ import StockItemFormModal from '../components/configuration/StockItemFormModal';
 import { useAuth } from '../context/AuthContext';
 import StockMovementsJournal from '../components/purchasing/StockMovementsJournal';
 import InventoryAdjustmentForm from '../components/purchasing/InventoryAdjustmentForm';
+import ProductOverviewPanel from '../components/stock/ProductOverviewPanel';
 import { useToast } from '../context/ToastContext';
 import Pagination from '../components/common/Pagination';
 import { useClientPagination } from '../hooks/useClientPagination';
@@ -44,6 +45,7 @@ const Stock: React.FC = () => {
     const [activeTab, setActiveTab] = useState<StockView>('levels');
     const [subsidiaryFilter, setSubsidiaryFilter] = useState<string>('');
     const [itemToDelete, setItemToDelete] = useState<StockItem | null>(null);
+    const [selectedItem, setSelectedItem] = useState<StockItem | null>(null);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
 
@@ -162,7 +164,15 @@ const Stock: React.FC = () => {
             )}
 
             {/* Onglet Niveaux de stock */}
-            {activeTab === 'levels' && (
+            {activeTab === 'levels' && selectedItem && (
+                <ProductOverviewPanel
+                    item={selectedItem}
+                    subsidiaryId={effectiveSid}
+                    onClose={() => setSelectedItem(null)}
+                />
+            )}
+
+            {activeTab === 'levels' && !selectedItem && (
                         <>
                             {/* KPI + Barre de santé du stock */}
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -306,8 +316,14 @@ const Stock: React.FC = () => {
                                                 const low = isLowStock(item);
                                                 const unit = item.baseUnit;
                                                 return (
-                                                    <tr key={item.id} className={`hover:bg-slate-50 transition-colors ${low ? 'bg-red-50/30' : ''}`}>
-                                                        <td className="px-5 py-3 font-semibold text-slate-800">{item.name}</td>
+                                                    <tr
+                                                        key={item.id}
+                                                        onClick={() => setSelectedItem(item)}
+                                                        className={`hover:bg-slate-50 transition-colors cursor-pointer ${low ? 'bg-red-50/30' : ''}`}
+                                                    >
+                                                        <td className="px-5 py-3 font-semibold text-slate-900">
+                                                            <span className="hover:text-[#4D6100] transition-colors">{item.name}</span>
+                                                        </td>
                                                         <td className="px-5 py-3 text-slate-500">{t(categoryToKeyMap[item.category] || item.category)}</td>
                                                         <td className="px-5 py-3 text-slate-500">{item.warehouse || '—'}</td>
                                                         <td className="px-5 py-3 text-right">
@@ -332,9 +348,9 @@ const Stock: React.FC = () => {
                                                             </span>
                                                         </td>
                                                         {!isSuperAdmin && (
-                                                            <td className="px-5 py-3 no-print">
+                                                            <td className="px-5 py-3 no-print" onClick={(e) => e.stopPropagation()}>
                                                                 <div className="flex items-center justify-end gap-1">
-                                                                    <button onClick={() => setItemToDelete(item)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title={t('common.delete')}>
+                                                                    <button onClick={() => setItemToDelete(item)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title={t('common.delete')}>
                                                                         <IconDelete className="h-4 w-4" />
                                                                     </button>
                                                                 </div>

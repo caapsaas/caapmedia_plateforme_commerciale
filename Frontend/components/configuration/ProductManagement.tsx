@@ -12,189 +12,253 @@ import StockItemFormModal from './StockItemFormModal';
 import ConfirmationModal from '../common/ConfirmationModal';
 import ProductImportModal from './ProductImportModal';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getStockItemsBySubsidiary, createStockItem, updateStockItem, deleteStockItem } from '../../services/apiPurchasing/apiStockItems';
+import {
+  getStockItemsBySubsidiary,
+  createStockItem,
+  updateStockItem,
+  deleteStockItem,
+} from '../../services/apiPurchasing/apiStockItems';
 import { useAuth } from '../../context/AuthContext';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import ProductOverviewPanel from '../stock/ProductOverviewPanel';
+import { InlineProgress } from '../ui';
+import { Search } from 'lucide-react';
 
 const ProductManagement: React.FC = () => {
-    const { t, formatCurrency } = useI18n();
-    const { subsidiary } = useAuth();
-    const queryClient = useQueryClient();
-    const toast = useToast();
+  const { t, formatCurrency } = useI18n();
+  const { subsidiary } = useAuth();
+  const queryClient = useQueryClient();
+  const toast = useToast();
 
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-    const [editingItem, setEditingItem] = useState<StockItem | null>(null);
-    const [deletingItem, setDeletingItem] = useState<StockItem | null>(null);
-    const [search, setSearch] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<StockItem | null>(null);
+  const [deletingItem, setDeletingItem] = useState<StockItem | null>(null);
+  const [selectedItem, setSelectedItem] = useState<StockItem | null>(null);
+  const [search, setSearch] = useState('');
 
-    // --- TanStack Query: Data Fetching ---
-    const { data: items = [], isLoading, isError } = useQuery<StockItem[]>({
-        queryKey: ['stockItems', subsidiary?.id],
-        queryFn: () => getStockItemsBySubsidiary(subsidiary?.id),
-        enabled: !!subsidiary,
-    });
-    const filteredItems = items.filter((item) =>
-        [item.name, item.productRange, item.category, item.id].some((value) =>
-            String(value ?? '').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
-        ),
-    );
-    const { pageItems: pageProducts, meta: productsMeta, setPage } = useClientPagination(filteredItems);
+  const { data: items = [], isLoading, isError } = useQuery<StockItem[]>({
+    queryKey: ['stockItems', subsidiary?.id],
+    queryFn: () => getStockItemsBySubsidiary(subsidiary?.id),
+    enabled: !!subsidiary,
+  });
 
-    // --- TanStack Query: Mutations ---
-    const { mutate: saveItemMutate } = useMutation({
-        mutationFn: ({ id, data }: { id?: string, data: StockItemFormData }) => id ? updateStockItem(id, data) : createStockItem(data),
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: ['stockItems', subsidiary?.id] });
-            const action = variables.id ? 'modifié' : 'ajouté';
-            toast.success('Produit sauvegardé!', `Le produit a été ${action} avec succès.`);
-            handleCloseModals();
-        },
-        onError: () => {
-            toast.error('Erreur de sauvegarde', 'Une erreur est survenue lors de la sauvegarde du produit.');
-        }
-    });
+  const filteredItems = items.filter((item) =>
+    [item.name, item.productRange, item.category, item.id].some((value) =>
+      String(value ?? '').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+    ),
+  );
+  const { pageItems: pageProducts, meta: productsMeta, setPage } = useClientPagination(filteredItems);
 
-    const { mutate: deleteItemMutate } = useMutation({
-        mutationFn: deleteStockItem,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['stockItems', subsidiary?.id] });
-            toast.success('Produit supprimé!', 'Le produit a été supprimé avec succès.');
-            handleCloseModals();
-        },
-        onError: () => {
-            toast.error('Erreur de suppression', 'Une erreur est survenue lors de la suppression du produit.');
-        }
-    });
+  const { mutate: saveItemMutate } = useMutation({
+    mutationFn: ({ id, data }: { id?: string; data: StockItemFormData }) =>
+      id ? updateStockItem(id, data) : createStockItem(data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['stockItems', subsidiary?.id] });
+      const action = variables.id ? 'modifié' : 'ajouté';
+      toast.success('Produit sauvegardé!', `Le produit a été ${action} avec succès.`);
+      handleCloseModals();
+    },
+    onError: () => {
+      toast.error('Erreur de sauvegarde', 'Une erreur est survenue lors de la sauvegarde du produit.');
+    },
+  });
 
-    const handleOpenAddModal = () => {
-        setEditingItem(null);
-        setIsModalOpen(true);
-    };
+  const { mutate: deleteItemMutate } = useMutation({
+    mutationFn: deleteStockItem,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stockItems', subsidiary?.id] });
+      toast.success('Produit supprimé!', 'Le produit a été supprimé avec succès.');
+      handleCloseModals();
+    },
+    onError: () => {
+      toast.error('Erreur de suppression', 'Une erreur est survenue lors de la suppression du produit.');
+    },
+  });
 
-    const handleOpenEditModal = (item: StockItem) => {
-        setEditingItem(item);
-        setIsModalOpen(true);
-    };
+  const handleCloseModals = () => {
+    setIsModalOpen(false);
+    setDeletingItem(null);
+    setEditingItem(null);
+  };
 
-    const handleOpenDeleteModal = (item: StockItem) => {
-        setDeletingItem(item);
-    };
-
-    const handleCloseModals = () => {
-        setIsModalOpen(false);
-        setDeletingItem(null);
-        setEditingItem(null);
-    };
-
-    const handleSave = (itemData: StockItemFormData & { id?: string }) => {
-        saveItemMutate({ id: itemData.id, data: itemData });
-    };
-
-    const handleDeleteConfirm = () => {
-        if (deletingItem) {
-            deleteItemMutate(deletingItem.id);
-        }
-    };
-
-    if (isError) {
-        return <div>Erreur lors du chargement des produits.</div>;
-    }
-
+  if (isError) {
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('configuration.productManagement')}</h3>
-                <div className="flex items-center space-x-2">
-                    <button onClick={() => setIsImportModalOpen(true)} className="flex items-center space-x-2 px-4 py-2 bg-slate-600 text-white text-sm font-semibold rounded-md hover:bg-slate-700 transition-colors">
-                        <IconUpload className="h-4 w-4" />
-                        <span>Importer</span>
-                    </button>
-                    <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
-                        <IconPlus className="h-4 w-4" />
-                        <span>{t('configuration.addProduct')}</span>
-                    </button>
-                </div>
-            </div>
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('common.search')} aria-label={t('common.search')} className="mb-4 w-full rounded-md border border-slate-300 px-4 py-2 text-sm md:max-w-sm" />
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
-                        <tr>
-                            <th scope="col" className="px-6 py-3">{t('configuration.name')}</th>
-                            <th scope="col" className="px-6 py-3">{t('stock.range')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.category')}</th>
-                            <th scope="col" className="px-6 py-3">{t('stock.costPrice')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.stock')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {isLoading ? (
-                            <TableSkeleton rows={6} columns={6} />
-                        ) : filteredItems.length === 0 ? (
-                            <tr>
-                                <td colSpan={6}>
-                                    <EmptyState icon="stock" title={t('configuration.productManagement')} description={t('common.notAvailable')} />
-                                </td>
-                            </tr>
-                        ) : pageProducts.map((item) => (
-                            <tr key={item.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4 font-semibold">{item.name}</td>
-                                <td className="px-6 py-4">{item.productRange ? t(rangeToKeyMap[item.productRange] || item.productRange) : 'Non specifie'}</td>
-                                <td className="px-6 py-4">{t(categoryToKeyMap[item.category] || item.category)}</td>
-                                <td className="px-6 py-4">{item.costPrice != null ? formatCurrency(item.costPrice) : '—'}</td>
-                                <td className={`px-6 py-4 font-bold ${item.stock < 100 ? 'text-red-500' : 'text-green-600'}`}>
-                                    {item.stock}
-                                </td>
-                                <td className="px-6 py-4 text-center">
-                                     <div className="flex flex-col items-center justify-center">
-                                        <div className="flex items-center justify-center space-x-1">
-                                            <button onClick={() => handleOpenEditModal(item)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
-                                                <IconEdit className="h-5 w-5" />
-                                            </button>
-                                            <button onClick={() => handleOpenDeleteModal(item)} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors" aria-label={t('common.delete')}>
-                                                <IconDelete className="h-5 w-5" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-            <Pagination meta={productsMeta} onPageChange={setPage} />
-
-            {isImportModalOpen && (
-                <ProductImportModal
-                    isOpen={isImportModalOpen}
-                    onClose={() => setIsImportModalOpen(false)}
-                />
-            )}
-
-            {isModalOpen && (
-                <StockItemFormModal
-                    isOpen={isModalOpen}
-                    onClose={handleCloseModals}
-                    onSave={handleSave}
-                    item={editingItem}
-                />
-            )}
-            {deletingItem && (
-                 <ConfirmationModal
-                    isOpen={!!deletingItem}
-                    onClose={handleCloseModals}
-                    onConfirm={handleDeleteConfirm}
-                    title={t('configuration.modal.deleteProductTitle')}
-                    message={t('configuration.modal.deleteConfirmMessage', {itemName: deletingItem.name})}
-                />
-            )}
-        </div>
+      <div className="p-6 bg-rose-50 border border-rose-200 rounded-[var(--radius-lg)] text-xs text-rose-700">
+        Erreur lors du chargement des produits.
+      </div>
     );
+  }
+
+  return (
+    <div className="space-y-5">
+      {selectedItem ? (
+        <ProductOverviewPanel
+          item={selectedItem}
+          subsidiaryId={subsidiary?.id}
+          onClose={() => setSelectedItem(null)}
+          onEdit={(item) => {
+            setEditingItem(item);
+            setIsModalOpen(true);
+          }}
+        />
+      ) : (
+        <div className="bg-white p-5 sm:p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <div className="relative flex-1 min-w-[220px] max-w-sm">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('common.search')}
+                aria-label={t('common.search')}
+                className="w-full h-9 pl-8 pr-3 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-slate-50/60 focus:bg-white text-xs"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(true)}
+                className="h-9 flex items-center gap-1.5 px-3.5 bg-white border border-[var(--border-strong)] text-slate-700 text-xs font-medium rounded-[var(--radius-sm)] hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                <IconUpload className="h-3.5 w-3.5" />
+                <span>Importer</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingItem(null);
+                  setIsModalOpen(true);
+                }}
+                className="h-9 flex items-center gap-1.5 px-3.5 bg-[#c6e911] text-slate-900 text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-[#b4d60e] transition-colors cursor-pointer"
+              >
+                <IconPlus className="h-4 w-4" />
+                <span>{t('configuration.addProduct')}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)]">
+            <table className="w-full text-xs text-left text-slate-600">
+              <thead className="text-[11px] text-slate-500 uppercase bg-slate-50/90 border-b border-[var(--border)]">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">{t('configuration.name')}</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">{t('stock.range')}</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">{t('configuration.category')}</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t('stock.costPrice')}</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">{t('configuration.stock')}</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {isLoading ? (
+                  <TableSkeleton rows={6} columns={6} />
+                ) : filteredItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={6}>
+                      <EmptyState
+                        icon="stock"
+                        title={t('configuration.productManagement')}
+                        description={t('common.notAvailable')}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  pageProducts.map((item) => {
+                    const target = Math.max(item.minThreshold ? item.minThreshold * 2 : 100, item.stock, 1);
+                    const pct = Math.min(100, Math.round((item.stock / target) * 100));
+                    const isLow = item.minThreshold != null && item.stock < item.minThreshold;
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => setSelectedItem(item)}
+                        className="bg-white hover:bg-slate-50/70 transition-colors cursor-pointer"
+                      >
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          <span className="hover:text-[#4D6100] transition-colors">{item.name}</span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-500">
+                          {item.productRange ? t(rangeToKeyMap[item.productRange] || item.productRange) : '—'}
+                        </td>
+                        <td className="px-4 py-3 text-slate-500">
+                          {t(categoryToKeyMap[item.category] || item.category)}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums font-medium text-slate-700">
+                          {item.costPrice != null ? formatCurrency(item.costPrice) : '—'}
+                        </td>
+                        <td className="px-4 py-3 min-w-[170px]">
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-bold tabular-nums text-slate-900 w-10 shrink-0">{item.stock}</span>
+                            <InlineProgress
+                              value={item.stock}
+                              max={target}
+                              showLabel={false}
+                              tone={item.stock <= 0 ? 'rose' : isLow ? 'amber' : 'emerald'}
+                              className="flex-1 min-w-[70px]"
+                            />
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItem(item);
+                                setIsModalOpen(true);
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+                              aria-label={t('common.edit')}
+                            >
+                              <IconEdit className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingItem(item)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+                              aria-label={t('common.delete')}
+                            >
+                              <IconDelete className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pagination meta={productsMeta} onPageChange={setPage} />
+        </div>
+      )}
+
+      {isImportModalOpen && (
+        <ProductImportModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} />
+      )}
+      {isModalOpen && (
+        <StockItemFormModal
+          isOpen={isModalOpen}
+          onClose={handleCloseModals}
+          onSave={(itemData) => saveItemMutate({ id: itemData.id, data: itemData })}
+          item={editingItem}
+        />
+      )}
+      {deletingItem && (
+        <ConfirmationModal
+          isOpen={!!deletingItem}
+          onClose={handleCloseModals}
+          onConfirm={() => deletingItem && deleteItemMutate(deletingItem.id)}
+          title={t('configuration.modal.deleteProductTitle')}
+          message={t('configuration.modal.deleteConfirmMessage', { itemName: deletingItem.name })}
+        />
+      )}
+    </div>
+  );
 };
 
 export default ProductManagement;

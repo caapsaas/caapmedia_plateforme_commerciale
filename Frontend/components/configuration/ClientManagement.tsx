@@ -16,6 +16,9 @@ import EmptyState from '../ui/EmptyState';
 import CrmListSkeleton from '../ui/CrmListSkeleton';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import CustomerDossierPanel from '../crm/CustomerDossierPanel';
+import { EntityCell } from '../ui';
+import { Search } from 'lucide-react';
 
 
 const ClientManagement: React.FC = () => {
@@ -27,6 +30,7 @@ const ClientManagement: React.FC = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingContact, setEditingContact] = useState<Contact | null>(null);
     const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
+    const [dossierContact, setDossierContact] = useState<Contact | null>(null);
     const [search, setSearch] = useState('');
 
     // --- Data Fetching & Mutations ---
@@ -102,54 +106,68 @@ const ClientManagement: React.FC = () => {
     }
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('configuration.clientManagement')}</h3>
+        <div className="space-y-5">
+            {dossierContact ? (
+                <CustomerDossierPanel
+                    contact={dossierContact}
+                    onClose={() => setDossierContact(null)}
+                    onEdit={readOnly ? undefined : handleOpenEditModal}
+                />
+            ) : (
+        <div className="bg-white p-5 sm:p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-3">
+                <div className="relative flex-1 min-w-[220px] max-w-sm">
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('common.search')} aria-label={t('common.search')} className="w-full h-9 pl-8 pr-3 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-slate-50/60 focus:bg-white text-xs" />
+                </div>
                 {!readOnly && (
-                    <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                    <button onClick={handleOpenAddModal} className="h-9 flex items-center gap-1.5 px-3.5 bg-[#c6e911] text-slate-900 text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-[#b4d60e] transition-colors cursor-pointer">
                         <IconPlus className="h-4 w-4" />
                         <span>{t('configuration.addClient')}</span>
                     </button>
                 )}
             </div>
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('common.search')} aria-label={t('common.search')} className="mb-4 w-full rounded-md border border-slate-300 px-4 py-2 text-sm md:max-w-sm" />
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+            <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)]">
+                <table className="w-full text-xs text-left text-slate-600">
+                    <thead className="text-[11px] text-slate-500 uppercase bg-slate-50/90 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('configuration.productId')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.name')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.company')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.email')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.phone')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5 font-semibold">{t('configuration.name')}</th>
+                            <th scope="col" className="px-4 py-2.5 font-semibold">{t('configuration.company')}</th>
+                            <th scope="col" className="px-4 py-2.5 font-semibold">{t('configuration.email')}</th>
+                            <th scope="col" className="px-4 py-2.5 font-semibold">{t('configuration.phone')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t('common.actions')}</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-[var(--border)]">
                         {isLoading ? (
-                            <TableSkeleton rows={6} columns={6} />
+                            <TableSkeleton rows={6} columns={5} />
                         ) : filteredContacts.length === 0 ? (
                             <tr>
-                                <td colSpan={6}>
+                                <td colSpan={5}>
                                     <EmptyState icon="inbox" title={t('configuration.clientManagement')} description={t('common.notAvailable')} />
                                 </td>
                             </tr>
                         ) : pageContacts.map((contact) => (
-                            <tr key={contact.id} className="bg-white border-b hover:bg-slate-50">
-                                <th scope="row" className="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">{contact.id}</th>
-                                <td className="px-6 py-4 font-semibold">{contact.contactName}</td>
-                                <td className="px-6 py-4">{contact.company}</td>
-                                <td className="px-6 py-4">{contact.email}</td>
-                                <td className="px-6 py-4">{contact.phone}</td>
-                                <td className="px-6 py-4 text-center space-x-2">
+                            <tr
+                                key={contact.id}
+                                onClick={() => setDossierContact(contact)}
+                                className="bg-white hover:bg-slate-50/70 transition-colors cursor-pointer"
+                            >
+                                <td className="px-4 py-3">
+                                    <EntityCell name={contact.contactName} subtitle={contact.id.slice(0, 8)} size="sm" />
+                                </td>
+                                <td className="px-4 py-3 text-slate-700">{contact.company || 'Particulier'}</td>
+                                <td className="px-4 py-3 text-slate-500">{contact.email || '—'}</td>
+                                <td className="px-4 py-3 tabular-nums text-slate-600">{contact.phone || '—'}</td>
+                                <td className="px-4 py-3 text-right space-x-1" onClick={(e) => e.stopPropagation()}>
                                     {!readOnly && (
-                                        <button onClick={() => handleOpenEditModal(contact)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
-                                            <IconEdit className="h-5 w-5" />
+                                        <button onClick={() => handleOpenEditModal(contact)} className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-[var(--radius-sm)] transition-colors cursor-pointer" aria-label={t('common.edit')}>
+                                            <IconEdit className="h-4 w-4" />
                                         </button>
                                     )}
                                     {!readOnly && (
-                                        <button onClick={() => handleOpenDeleteModal(contact)} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors" aria-label={t('common.delete')}>
-                                            <IconDelete className="h-5 w-5" />
+                                        <button onClick={() => handleOpenDeleteModal(contact)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-[var(--radius-sm)] transition-colors cursor-pointer" aria-label={t('common.delete')}>
+                                            <IconDelete className="h-4 w-4" />
                                         </button>
                                     )}
                                 </td>
@@ -159,6 +177,8 @@ const ClientManagement: React.FC = () => {
                 </table>
             </div>
             <Pagination meta={contactsMeta} onPageChange={setPage} />
+        </div>
+            )}
              {isModalOpen && (
                 <ClientFormModal
                     isOpen={isModalOpen}

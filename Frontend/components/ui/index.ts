@@ -17,6 +17,8 @@ export { default as ErpKpiCard } from './ErpKpiCard';
 export type { ErpKpiCardProps, ErpKpiTone } from './ErpKpiCard';
 export { default as SegmentedProgressBar } from './SegmentedProgressBar';
 export type { ProgressSegment } from './SegmentedProgressBar';
+export { default as SegmentedTickMeter } from './SegmentedTickMeter';
+export type { SegmentedTickMeterProps } from './SegmentedTickMeter';
 export { default as AlertStackCard } from './AlertStackCard';
 export type { AlertStackItem, AlertTone } from './AlertStackCard';
 export { MetadataGrid, DetailSplitLayout } from './MetadataGrid';
