@@ -24,7 +24,7 @@ import InventoryAdjustmentForm from '../components/purchasing/InventoryAdjustmen
 import { useToast } from '../context/ToastContext';
 import Pagination from '../components/common/Pagination';
 import { useClientPagination } from '../hooks/useClientPagination';
-import { ErpKpiCard, PageHeader, SegmentedProgressBar, TabBar, TabItem } from '../components/ui';
+import { ErpKpiCard, ErpSelect, PageHeader, SegmentedProgressBar, TabBar, TabItem } from '../components/ui';
 import { AlertTriangle, Boxes, PackageCheck } from 'lucide-react';
 
 type StockView = 'levels' | 'movements' | 'inventory';
@@ -135,17 +135,16 @@ const Stock: React.FC = () => {
                 subtitle="Niveaux par entrepôt, mouvements et alertes de réapprovisionnement."
                 actions={
                     isSuperAdmin && subsidiaries.length > 0 ? (
-                        <select
-                            aria-label="Filtrer par filiale"
+                        <ErpSelect
+                            ariaLabel="Filtrer par filiale"
                             value={subsidiaryFilter}
-                            onChange={e => setSubsidiaryFilter(e.target.value)}
-                            className="h-9 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] pl-3 pr-9 bg-white text-slate-700 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40"
-                        >
-                            <option value="">Toutes les filiales</option>
-                            {subsidiaries.map(s => (
-                                <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                            ))}
-                        </select>
+                            onChange={setSubsidiaryFilter}
+                            options={[
+                                { value: '', label: 'Toutes les filiales' },
+                                ...subsidiaries.map(s => ({ value: s.id, label: s.subsidiaryName })),
+                            ]}
+                            className="min-w-[190px]"
+                        />
                     ) : undefined
                 }
             >

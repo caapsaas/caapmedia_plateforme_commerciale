@@ -21,234 +21,328 @@ import CashRemittanceManagement from '../components/finance/CashRemittanceManage
 import TreasuryManagement from '../components/finance/TreasuryManagement';
 import PendingTransactionsPanel from '../components/finance/PendingTransactionsPanel';
 import CashflowProfitabilityView from '../components/finance/CashflowProfitabilityView';
-import { PageHeader, TabBar, TabItem } from '../components/ui';
+import { ErpSelect, ModuleNavGroup, ModuleSplitShell, PageHeader } from '../components/ui';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 
-import IconCoins from '../components/icons/IconCoins';
-import IconTruckCoins from '../components/icons/IconTruckCoins';
-import IconDocumentText from '../components/icons/IconDocumentText';
+import {
+  ArrowLeftRight,
+  Building2,
+  Coins,
+  CreditCard,
+  FileText,
+  Landmark,
+  Receipt,
+  Repeat,
+  Scale,
+  TrendingUp,
+  Vault,
+  Wallet,
+} from 'lucide-react';
 import IconScale from '../components/icons/IconScale';
-import IconFinance from '../components/icons/IconFinance';
-
-type FinanceDomain = 'pilotage' | 'debts' | 'treasury' | 'expenses' | 'taxes';
 
 const Finance: React.FC = () => {
-    const { t } = useI18n();
-    const { subsidiary, user } = useAuth();
-    const activeRole = user?.activeRole ?? user?.userRole;
-    const isCaissier = activeRole === UserRole.CAISSIER;
-    const isSuperAdmin = activeRole === UserRole.SUPER_ADMIN;
+  const { t } = useI18n();
+  const { subsidiary, user } = useAuth();
+  const activeRole = user?.activeRole ?? user?.userRole;
+  const isCaissier = activeRole === UserRole.CAISSIER;
+  const isSuperAdmin = activeRole === UserRole.SUPER_ADMIN;
 
-    const [activeTab, setActiveTab] = useState<FinanceView>(
-        isCaissier ? FinanceView.CASH_REMITTANCES : FinanceView.SUPPLIERS,
-    );
-    const [subsidiaryFilter, setSubsidiaryFilter] = useState('');
+  const [activeTab, setActiveTab] = useState<FinanceView>(
+    isCaissier ? FinanceView.CASH_REMITTANCES : FinanceView.SUPPLIERS,
+  );
+  const [subsidiaryFilter, setSubsidiaryFilter] = useState('');
 
-    const { data: subsidiaries = [] } = useQuery<Subsidiary[]>({
-        queryKey: ['subsidiaries-list'],
-        queryFn: getSubsidiaries,
-        enabled: isSuperAdmin,
-    });
+  const { data: subsidiaries = [] } = useQuery<Subsidiary[]>({
+    queryKey: ['subsidiaries-list'],
+    queryFn: getSubsidiaries,
+    enabled: isSuperAdmin,
+  });
 
-    const effectiveSubsidiary: Subsidiary | null = isSuperAdmin
-        ? (subsidiaries.find(s => s.id === subsidiaryFilter) ?? subsidiaries[0] ?? null)
-        : (subsidiary ?? null);
+  const effectiveSubsidiary: Subsidiary | null = isSuperAdmin
+    ? (subsidiaries.find((s) => s.id === subsidiaryFilter) ?? subsidiaries[0] ?? null)
+    : (subsidiary ?? null);
 
-    const supplierDebtsSubsidiary: Subsidiary | null =
-        isSuperAdmin && !subsidiaryFilter ? null : effectiveSubsidiary;
+  const supplierDebtsSubsidiary: Subsidiary | null =
+    isSuperAdmin && !subsidiaryFilter ? null : effectiveSubsidiary;
 
-    const { data: expenseRecords = [], isLoading: isLoadingExpenses } = useQuery<ExpenseRecord[]>({
-        queryKey: ['expenseRecords', effectiveSubsidiary?.id],
-        queryFn: ({ signal }) => getExpenses(effectiveSubsidiary?.id, signal),
-        enabled: !!effectiveSubsidiary && !isCaissier && activeTab === FinanceView.EXPENSES,
-    });
+  const { data: expenseRecords = [], isLoading: isLoadingExpenses } = useQuery<ExpenseRecord[]>({
+    queryKey: ['expenseRecords', effectiveSubsidiary?.id],
+    queryFn: ({ signal }) => getExpenses(effectiveSubsidiary?.id, signal),
+    enabled: !!effectiveSubsidiary && !isCaissier && activeTab === FinanceView.EXPENSES,
+  });
 
-    const { data: supplierDebts = [], isLoading: isLoadingSupplierDebts } = useQuery<SupplierDebt[]>({
-        queryKey: ['supplierDebts', effectiveSubsidiary?.id],
-        queryFn: () => getSupplierDebts(),
-        enabled: !!effectiveSubsidiary && !isCaissier,
-    });
+  const { data: supplierDebts = [], isLoading: isLoadingSupplierDebts } = useQuery<SupplierDebt[]>({
+    queryKey: ['supplierDebts', effectiveSubsidiary?.id],
+    queryFn: () => getSupplierDebts(),
+    enabled: !!effectiveSubsidiary && !isCaissier,
+  });
 
-    const { data: longTermDebts = [], isLoading: isLoadingLongTermDebts } = useQuery<LongTermDebt[]>({
-        queryKey: ['longTermDebts', effectiveSubsidiary?.id],
-        queryFn: () => getLongTermDebts(),
-        enabled: !!effectiveSubsidiary && !isCaissier,
-    });
+  const { data: longTermDebts = [], isLoading: isLoadingLongTermDebts } = useQuery<LongTermDebt[]>({
+    queryKey: ['longTermDebts', effectiveSubsidiary?.id],
+    queryFn: () => getLongTermDebts(),
+    enabled: !!effectiveSubsidiary && !isCaissier,
+  });
 
-    const { data: recurringExpenses = [], isLoading: isLoadingRecurringExpenses } = useQuery<RecurringExpense[]>({
-        queryKey: ['recurringExpenses', effectiveSubsidiary?.id],
-        queryFn: () => getRecurringExpenses(),
-        enabled: !!effectiveSubsidiary && !isCaissier,
-    });
+  const { data: recurringExpenses = [], isLoading: isLoadingRecurringExpenses } = useQuery<RecurringExpense[]>({
+    queryKey: ['recurringExpenses', effectiveSubsidiary?.id],
+    queryFn: () => getRecurringExpenses(),
+    enabled: !!effectiveSubsidiary && !isCaissier,
+  });
 
-    // Regroupement ergonomique en 5 pôles (1 seule ligne lisible au lieu de 11 onglets)
-    // + sous-onglets underline contextuels uniquement lorsqu'un pôle regroupe plusieurs vues.
-    const domainByView: Partial<Record<FinanceView, FinanceDomain>> = {
-        [FinanceView.PILOTAGE]: 'pilotage',
-        [FinanceView.SUPPLIERS]: 'debts',
-        [FinanceView.LONG_TERM_DEBTS]: 'debts',
-        [FinanceView.PREFINANCEMENT]: 'debts',
-        [FinanceView.TREASURY]: 'treasury',
-        [FinanceView.EXPENSE_BOX]: 'treasury',
-        [FinanceView.CASH_REMITTANCES]: 'treasury',
-        [FinanceView.EXTERNAL_TRANSACTIONS]: 'treasury',
-        [FinanceView.EXPENSES]: 'expenses',
-        [FinanceView.RECURRING_EXPENSES]: 'expenses',
-        [FinanceView.TAX_TRANSPARENCY]: 'taxes',
-    };
+  // Toutes les vues financières visibles d'un coup d'œil dans le rail latéral
+  const navGroups = useMemo<ModuleNavGroup<FinanceView>[]>(() => {
+    if (isCaissier) {
+      return [
+        {
+          title: 'Caisse',
+          items: [
+            {
+              value: FinanceView.CASH_REMITTANCES,
+              label: t('cashRemittance.title'),
+              icon: <Coins className="h-4 w-4" />,
+            },
+          ],
+        },
+      ];
+    }
 
-    const subTabsByDomain = useMemo<Record<FinanceDomain, TabItem<FinanceView>[]>>(() => ({
-        pilotage: [
-            { value: FinanceView.PILOTAGE, label: t('finance.pilotage.tabTitle') },
+    return [
+      {
+        title: 'Vue d’ensemble',
+        items: [
+          {
+            value: FinanceView.PILOTAGE,
+            label: t('finance.pilotage.tabTitle'),
+            icon: <TrendingUp className="h-4 w-4" />,
+            subtitle: 'Flux de trésorerie, encaissements et rentabilité consolidée.',
+          },
         ],
-        debts: [
-            { value: FinanceView.SUPPLIERS, label: t('finance.supplierDebts') },
-            { value: FinanceView.LONG_TERM_DEBTS, label: t('supplierDebts.longTerm.tabTitle') },
-            { value: FinanceView.PREFINANCEMENT, label: t('finance.prefinancement') },
+      },
+      {
+        title: 'Engagements & Dettes',
+        items: [
+          {
+            value: FinanceView.SUPPLIERS,
+            label: t('finance.supplierDebts'),
+            icon: <Receipt className="h-4 w-4" />,
+            badge: supplierDebts.length > 0 ? supplierDebts.length : undefined,
+            subtitle: 'Factures fournisseurs, échéances et règlements.',
+          },
+          {
+            value: FinanceView.LONG_TERM_DEBTS,
+            label: t('supplierDebts.longTerm.tabTitle'),
+            icon: <CreditCard className="h-4 w-4" />,
+            badge: longTermDebts.length > 0 ? longTermDebts.length : undefined,
+            subtitle: 'Emprunts, échéanciers long terme et amortissements.',
+          },
+          {
+            value: FinanceView.PREFINANCEMENT,
+            label: t('finance.prefinancement'),
+            icon: <Landmark className="h-4 w-4" />,
+            subtitle: 'Avances et opérations de préfinancement.',
+          },
         ],
-        treasury: [
-            ...(isSuperAdmin ? [{ value: FinanceView.TREASURY, label: t('treasury.management.title') }] : []),
-            { value: FinanceView.EXPENSE_BOX, label: t('expenseBoxDisbursement.title') },
-            { value: FinanceView.CASH_REMITTANCES, label: t('cashRemittance.title') },
-            { value: FinanceView.EXTERNAL_TRANSACTIONS, label: t('finance.externalTransactions') },
+      },
+      {
+        title: 'Trésorerie & Caisses',
+        items: [
+          ...(isSuperAdmin
+            ? [
+                {
+                  value: FinanceView.TREASURY,
+                  label: t('treasury.management.title'),
+                  icon: <Vault className="h-4 w-4" />,
+                  subtitle: 'Comptes bancaires, coffres, caisses et mouvements multi-filiales.',
+                },
+              ]
+            : []),
+          {
+            value: FinanceView.EXPENSE_BOX,
+            label: t('expenseBoxDisbursement.title'),
+            icon: <Wallet className="h-4 w-4" />,
+            subtitle: 'Caisse menues dépenses et plafonds d’imprest.',
+          },
+          {
+            value: FinanceView.CASH_REMITTANCES,
+            label: t('cashRemittance.title'),
+            icon: <Coins className="h-4 w-4" />,
+            subtitle: 'Remises de caisse et rapprochement des espèces.',
+          },
+          {
+            value: FinanceView.EXTERNAL_TRANSACTIONS,
+            label: t('finance.externalTransactions'),
+            icon: <ArrowLeftRight className="h-4 w-4" />,
+            subtitle: 'Apports, virements externes et validations.',
+          },
         ],
-        expenses: [
-            { value: FinanceView.EXPENSES, label: t('finance.expenses') },
-            { value: FinanceView.RECURRING_EXPENSES, label: t('recurringExpenses.title') },
+      },
+      {
+        title: 'Charges & Fiscalité',
+        items: [
+          {
+            value: FinanceView.EXPENSES,
+            label: t('finance.expenses'),
+            icon: <FileText className="h-4 w-4" />,
+            subtitle: 'Suivi des dépenses opérationnelles de la filiale.',
+          },
+          {
+            value: FinanceView.RECURRING_EXPENSES,
+            label: t('recurringExpenses.title'),
+            icon: <Repeat className="h-4 w-4" />,
+            badge: recurringExpenses.length > 0 ? recurringExpenses.length : undefined,
+            subtitle: 'Loyers, abonnements et charges fixes périodiques.',
+          },
+          {
+            value: FinanceView.TAX_TRANSPARENCY,
+            label: t('taxTransparency.title'),
+            icon: <Scale className="h-4 w-4" />,
+            subtitle: 'Collecte TVA, impôts provisionnés et déclarations.',
+          },
         ],
-        taxes: [
-            { value: FinanceView.TAX_TRANSPARENCY, label: t('taxTransparency.title') },
-        ],
-    }), [isSuperAdmin, t]);
+      },
+    ];
+  }, [isCaissier, isSuperAdmin, longTermDebts.length, recurringExpenses.length, supplierDebts.length, t]);
 
-    const domainTabs: TabItem<FinanceDomain>[] = useMemo(() => {
-        if (isCaissier) {
-            return [{ value: 'treasury', label: t('cashRemittance.title'), icon: <IconFinance className="h-4 w-4" /> }];
+  const subsidiaryOptions = useMemo(
+    () => [
+      { value: '', label: 'Toutes les filiales' },
+      ...subsidiaries.map((s) => ({
+        value: s.id,
+        label: s.subsidiaryName,
+        badge: s.isHeadquarter ? 'Siège' : undefined,
+      })),
+    ],
+    [subsidiaries],
+  );
+
+  const renderContent = () => {
+    if (activeTab === FinanceView.PILOTAGE) {
+      return (
+        <CashflowProfitabilityView
+          subsidiary={isSuperAdmin && !subsidiaryFilter ? null : effectiveSubsidiary}
+        />
+      );
+    }
+    if (activeTab === FinanceView.TREASURY) return <TreasuryManagement />;
+    if (!effectiveSubsidiary) return null;
+
+    switch (activeTab) {
+      case FinanceView.SUPPLIERS:
+        return (
+          <SupplierDebts
+            subsidiary={supplierDebtsSubsidiary}
+            supplierDebts={supplierDebts}
+            isLoading={isLoadingSupplierDebts}
+          />
+        );
+      case FinanceView.LONG_TERM_DEBTS:
+        return (
+          <LongTermDebts
+            subsidiary={effectiveSubsidiary}
+            longTermDebts={longTermDebts}
+            isLoading={isLoadingLongTermDebts}
+          />
+        );
+      case FinanceView.PREFINANCEMENT:
+        return <PrefinancementManagement subsidiary={effectiveSubsidiary} />;
+      case FinanceView.EXPENSE_BOX:
+        return <ExpenseBoxView subsidiary={effectiveSubsidiary} />;
+      case FinanceView.CASH_REMITTANCES:
+        return <CashRemittanceManagement />;
+      case FinanceView.EXPENSES:
+        return (
+          <ExpenseManagement
+            key={effectiveSubsidiary.id}
+            subsidiary={effectiveSubsidiary}
+            expenseRecords={expenseRecords}
+            isLoading={isLoadingExpenses}
+          />
+        );
+      case FinanceView.RECURRING_EXPENSES:
+        return (
+          <RecurringExpenses
+            subsidiary={effectiveSubsidiary}
+            recurringExpenses={recurringExpenses}
+            isLoading={isLoadingRecurringExpenses}
+          />
+        );
+      case FinanceView.TAX_TRANSPARENCY:
+        return <TaxTransparencyView subsidiary={effectiveSubsidiary} />;
+      case FinanceView.EXTERNAL_TRANSACTIONS:
+        return <ExternalTransactions subsidiary={effectiveSubsidiary} />;
+      default:
+        return (
+          <SupplierDebts
+            subsidiary={supplierDebtsSubsidiary}
+            supplierDebts={supplierDebts}
+            isLoading={isLoadingSupplierDebts}
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Argent & Comptabilité' },
+          { label: t('finance.title') },
+        ]}
+        title={t('finance.title')}
+        subtitle="Accès direct aux dettes, trésorerie, caisses, charges et fiscalité."
+        actions={
+          isSuperAdmin && subsidiaries.length > 0 ? (
+            <ErpSelect
+              ariaLabel="Filtrer par filiale"
+              value={subsidiaryFilter}
+              onChange={setSubsidiaryFilter}
+              leadingIcon={<Building2 className="h-3.5 w-3.5 text-slate-400" />}
+              options={subsidiaryOptions}
+              className="min-w-[200px]"
+            />
+          ) : undefined
         }
-        return [
-            { value: 'pilotage', label: t('finance.pilotage.tabTitle'), icon: <IconScale className="h-4 w-4" /> },
-            { value: 'debts', label: 'Dettes & Engagements', icon: <IconTruckCoins className="h-4 w-4" /> },
-            { value: 'treasury', label: 'Trésorerie & Caisses', icon: <IconCoins className="h-4 w-4" /> },
-            { value: 'expenses', label: 'Charges & Dépenses', icon: <IconDocumentText className="h-4 w-4" /> },
-            { value: 'taxes', label: t('taxTransparency.title'), icon: <IconScale className="h-4 w-4" /> },
-        ];
-    }, [isCaissier, t]);
+      />
 
-    const activeDomain: FinanceDomain = isCaissier ? 'treasury' : (domainByView[activeTab] ?? 'debts');
-    const currentSubTabs = isCaissier ? [] : (subTabsByDomain[activeDomain] ?? []);
+      {isSuperAdmin && <PendingTransactionsPanel subsidiaryId={subsidiaryFilter || undefined} />}
 
-    const handleDomainChange = (nextDomain: FinanceDomain) => {
-        const candidates = subTabsByDomain[nextDomain];
-        if (candidates && candidates.length > 0) {
-            setActiveTab(candidates[0].value);
-        }
-    };
-
-    const renderContent = () => {
-        if (activeTab === FinanceView.PILOTAGE) {
-            return <CashflowProfitabilityView subsidiary={isSuperAdmin && !subsidiaryFilter ? null : effectiveSubsidiary} />;
-        }
-        if (activeTab === FinanceView.TREASURY) return <TreasuryManagement />;
-        if (!effectiveSubsidiary) return null;
-
-        switch (activeTab) {
-            case FinanceView.SUPPLIERS:
-                return <SupplierDebts subsidiary={supplierDebtsSubsidiary} supplierDebts={supplierDebts} isLoading={isLoadingSupplierDebts} />;
-            case FinanceView.LONG_TERM_DEBTS:
-                return <LongTermDebts subsidiary={effectiveSubsidiary} longTermDebts={longTermDebts} isLoading={isLoadingLongTermDebts} />;
-            case FinanceView.PREFINANCEMENT:
-                return <PrefinancementManagement subsidiary={effectiveSubsidiary} />;
-            case FinanceView.EXPENSE_BOX:
-                return <ExpenseBoxView subsidiary={effectiveSubsidiary} />;
-            case FinanceView.CASH_REMITTANCES:
-                return <CashRemittanceManagement />;
-            case FinanceView.EXPENSES:
-                return <ExpenseManagement key={effectiveSubsidiary.id} subsidiary={effectiveSubsidiary} expenseRecords={expenseRecords} isLoading={isLoadingExpenses} />;
-            case FinanceView.RECURRING_EXPENSES:
-                return <RecurringExpenses subsidiary={effectiveSubsidiary} recurringExpenses={recurringExpenses} isLoading={isLoadingRecurringExpenses} />;
-            case FinanceView.TAX_TRANSPARENCY:
-                return <TaxTransparencyView subsidiary={effectiveSubsidiary} />;
-            case FinanceView.EXTERNAL_TRANSACTIONS:
-                return <ExternalTransactions subsidiary={effectiveSubsidiary} />;
-            default:
-                return <SupplierDebts subsidiary={supplierDebtsSubsidiary} supplierDebts={supplierDebts} isLoading={isLoadingSupplierDebts} />;
-        }
-    };
-
-    return (
-        <div className="space-y-4">
-            <PageHeader
-                breadcrumbs={[
-                    { label: 'Argent & Comptabilité' },
-                    { label: t('finance.title') },
-                ]}
-                title={t('finance.title')}
-                subtitle="Gestion des dettes, trésorerie, charges et obligations fiscales."
-                actions={
-                    isSuperAdmin && subsidiaries.length > 0 ? (
-                        <select
-                            aria-label="Filtrer par filiale"
-                            value={subsidiaryFilter}
-                            onChange={e => setSubsidiaryFilter(e.target.value)}
-                            className="h-9 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] pl-3 pr-9 bg-white text-slate-700 shadow-2xs cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400"
-                        >
-                            <option value="">Toutes les filiales</option>
-                            {subsidiaries.map(s => (
-                                <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                            ))}
-                        </select>
-                    ) : undefined
-                }
-            >
-                <TabBar<FinanceDomain>
-                    tabs={domainTabs}
-                    active={activeDomain}
-                    onChange={handleDomainChange}
-                />
-            </PageHeader>
-
-            {currentSubTabs.length > 1 && (
-                <div className="bg-white px-5 pt-2 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
-                    <TabBar<FinanceView>
-                        variant="underline"
-                        tabs={currentSubTabs}
-                        active={activeTab}
-                        onChange={setActiveTab}
-                    />
+      {isCaissier ? (
+        !effectiveSubsidiary ? (
+          <CrmListSkeleton columns={5} />
+        ) : (
+          renderContent()
+        )
+      ) : (
+        <ModuleSplitShell<FinanceView> groups={navGroups} active={activeTab} onChange={setActiveTab}>
+          {activeTab === FinanceView.TREASURY ? (
+            renderContent()
+          ) : isSuperAdmin && !effectiveSubsidiary ? (
+            <div className="flex flex-col items-center justify-center py-20 bg-white border border-dashed border-[var(--border)] rounded-[var(--radius-lg)] text-center">
+              <IconScale className="h-8 w-8 text-slate-300 mb-3" />
+              <p className="text-sm font-semibold text-slate-600">Sélectionnez une filiale</p>
+              <p className="text-xs text-slate-400 mt-1">
+                Choisissez une filiale pour consulter ses données financières.
+              </p>
+              {subsidiaries.length > 0 && (
+                <div className="mt-4 w-64">
+                  <ErpSelect
+                    ariaLabel="Filtrer par filiale"
+                    value={subsidiaryFilter}
+                    onChange={setSubsidiaryFilter}
+                    options={subsidiaryOptions}
+                  />
                 </div>
-            )}
-
-            {isSuperAdmin && (
-                <PendingTransactionsPanel subsidiaryId={subsidiaryFilter || undefined} />
-            )}
-
-            {activeTab === FinanceView.TREASURY ? (
-                renderContent()
-            ) : isSuperAdmin && !effectiveSubsidiary ? (
-                <div className="flex flex-col items-center justify-center py-20 bg-white border border-dashed border-slate-200 rounded-[var(--radius-lg)] text-center">
-                    <IconScale className="h-8 w-8 text-slate-300 mb-3" />
-                    <p className="text-sm font-semibold text-slate-500">Sélectionnez une filiale</p>
-                    <p className="text-xs text-slate-400 mt-1">Choisissez une filiale pour consulter ses données financières.</p>
-                    {subsidiaries.length > 0 && (
-                        <select
-                            value={subsidiaryFilter}
-                            onChange={e => setSubsidiaryFilter(e.target.value)}
-                            className="mt-4 h-9 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] px-3 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                        >
-                            <option value="">Toutes les filiales</option>
-                            {subsidiaries.map(s => (
-                                <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                            ))}
-                        </select>
-                    )}
-                </div>
-            ) : !effectiveSubsidiary ? (
-                <CrmListSkeleton columns={5} />
-            ) : (
-                renderContent()
-            )}
-        </div>
-    );
+              )}
+            </div>
+          ) : !effectiveSubsidiary ? (
+            <CrmListSkeleton columns={5} />
+          ) : (
+            renderContent()
+          )}
+        </ModuleSplitShell>
+      )}
+    </div>
+  );
 };
 
 export default Finance;

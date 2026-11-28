@@ -13,7 +13,7 @@ import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { canManageProduction, canAdvanceProduction, isKanbanOrder } from '../utils/orderWorkflow';
-import { PageHeader, TabBar } from '../components/ui';
+import { ErpSelect, PageHeader, TabBar } from '../components/ui';
 
 type Tab = 'validation' | 'kanban';
 
@@ -139,16 +139,16 @@ const Production: React.FC = () => {
                     {/* Filtre filiale kanban — Super Admin uniquement */}
                     {isSuperAdmin && subsidiaries.length > 0 && (
                         <div className="flex items-center gap-3">
-                            <select
+                            <ErpSelect
+                                ariaLabel="Filtrer par filiale"
                                 value={kanbanSubsidiaryFilter}
-                                onChange={e => setKanbanSubsidiaryFilter(e.target.value)}
-                                className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                            >
-                                <option value="">Toutes les filiales</option>
-                                {subsidiaries.map(s => (
-                                    <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                                ))}
-                            </select>
+                                onChange={setKanbanSubsidiaryFilter}
+                                options={[
+                                    { value: '', label: 'Toutes les filiales' },
+                                    ...subsidiaries.map(s => ({ value: s.id, label: s.subsidiaryName })),
+                                ]}
+                                className="min-w-[190px]"
+                            />
                             <span className="text-xs text-slate-400">
                                 {productionOrders.length} commande{productionOrders.length !== 1 ? 's' : ''} en production
                             </span>

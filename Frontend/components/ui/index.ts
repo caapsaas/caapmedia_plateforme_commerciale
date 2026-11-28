@@ -1,5 +1,9 @@
 export { default as FormInput } from './FormInput';
 export { default as FormSelect } from './FormSelect';
+export { default as ErpSelect } from './ErpSelect';
+export type { ErpSelectOption, ErpSelectProps } from './ErpSelect';
+export { default as ModuleSplitShell } from './ModuleSplitShell';
+export type { ModuleNavGroup, ModuleNavItem, ModuleSplitShellProps } from './ModuleSplitShell';
 export { default as Badge, RaciBadge } from './Badge';
 export type { BadgeVariant, RaciRoleLetter } from './Badge';
 export { default as Button, buttonVariants } from './Button';

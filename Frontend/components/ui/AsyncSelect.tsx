@@ -112,7 +112,7 @@ export function AsyncSelect<T>({
       {label && <label className="block text-sm font-medium text-slate-700 mb-1">{label}</label>}
 
       <div
-        className={`relative w-full bg-white border ${error ? 'border-red-500' : 'border-slate-300'} rounded-md shadow-sm min-h-[40px] flex items-center justify-between cursor-pointer focus-within:ring-1 focus-within:ring-blue-500 focus-within:border-blue-500 ${disabled ? 'bg-slate-100 cursor-not-allowed opacity-70' : ''}`}
+        className={`relative w-full bg-white border ${error ? 'border-red-500' : 'border-[var(--border-strong)]'} rounded-[var(--radius-sm)] shadow-2xs min-h-[36px] flex items-center justify-between cursor-pointer focus-within:ring-2 focus-within:ring-[#c6e911]/50 focus-within:border-slate-400 transition-colors ${disabled ? 'bg-slate-50 cursor-not-allowed opacity-70' : 'hover:border-slate-400'}`}
         onClick={() => {
           if (!disabled) {
             setIsOpen(!isOpen);
@@ -122,9 +122,9 @@ export function AsyncSelect<T>({
           }
         }}
       >
-        <div className="flex-1 px-3 py-2 flex items-center overflow-hidden">
+        <div className="flex-1 px-3 py-1.5 flex items-center overflow-hidden">
           {selectedItem ? (
-            <span className="truncate text-slate-900 text-sm">{getOptionLabel(selectedItem)}</span>
+            <span className="truncate text-slate-800 text-sm font-medium">{getOptionLabel(selectedItem)}</span>
           ) : (
             <span className="text-slate-400 text-sm">{placeholder}</span>
           )}
@@ -135,29 +135,28 @@ export function AsyncSelect<T>({
             <button
               type="button"
               onClick={handleClear}
-              className="p-1 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 focus:outline-none"
+              className="p-1 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
-          <div className="h-5 w-px bg-slate-200 mx-1"></div>
-          <ChevronDown className="w-5 h-5 text-slate-400 pointer-events-none" />
+          <ChevronDown className={`w-4 h-4 text-slate-400 pointer-events-none transition-transform duration-150 ${isOpen ? 'rotate-180 text-slate-700' : ''}`} />
         </div>
       </div>
 
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
 
       {isOpen && (
-        <div className="absolute z-50 mt-1 w-full bg-white shadow-lg max-h-60 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm">
-          <div className="px-2 py-2 sticky top-0 bg-white z-10 border-b border-slate-100">
+        <div className="absolute z-50 mt-1.5 w-full bg-white shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16)] max-h-64 rounded-[var(--radius-md)] border border-[var(--border)] overflow-hidden text-xs animate-modal-in">
+          <div className="p-2 sticky top-0 bg-slate-50/80 z-10 border-b border-[var(--border)]">
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-slate-400" />
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                <Search className="h-3.5 w-3.5 text-slate-400" />
               </div>
               <input
                 ref={inputRef}
                 type="text"
-                className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md leading-5 bg-white placeholder-slate-500 focus:outline-none focus:placeholder-slate-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                className="block w-full h-8 pl-8 pr-3 border border-[var(--border-strong)] rounded-[var(--radius-sm)] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
                 placeholder="Rechercher..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -166,14 +165,14 @@ export function AsyncSelect<T>({
             </div>
           </div>
 
-          <ul className="max-h-48 overflow-y-auto">
+          <ul className="max-h-48 overflow-y-auto p-1.5 space-y-0.5">
             {isLoading ? (
-              <li className="px-4 py-8 flex justify-center items-center text-slate-500 space-x-2">
-                <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+              <li className="px-4 py-6 flex justify-center items-center text-slate-500 space-x-2">
+                <Loader2 className="w-4 h-4 animate-spin text-[#65A30D]" />
                 <span>Chargement...</span>
               </li>
             ) : allOptions.length === 0 ? (
-              <li className="px-4 py-4 text-center text-slate-500">Aucun résultat trouvé.</li>
+              <li className="px-4 py-4 text-center text-slate-400">Aucun résultat trouvé.</li>
             ) : (
               <>
                 {allOptions.map((option, index) => {
@@ -181,18 +180,18 @@ export function AsyncSelect<T>({
                   return (
                     <li
                       key={`${getOptionValue(option)}-${index}`}
-                      className={`cursor-pointer select-none relative py-2 pl-3 pr-9 hover:bg-blue-50 ${isSelected ? 'bg-blue-100 text-blue-700' : 'text-slate-900'}`}
+                      className={`cursor-pointer select-none relative py-2 pl-2.5 pr-8 rounded-[var(--radius-sm)] transition-colors ${isSelected ? 'bg-[#F4FCE3] text-[#2F3E00] font-semibold' : 'text-slate-700 hover:bg-slate-50'}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleSelect(option);
                       }}
                     >
-                      <span className={`block truncate ${isSelected ? 'font-semibold' : 'font-normal'}`}>
+                      <span className="block truncate">
                         {getOptionLabel(option)}
                       </span>
                       {isSelected && (
-                        <span className="absolute inset-y-0 right-0 flex items-center pr-4 text-blue-700">
-                          <Check className="h-5 w-5" aria-hidden="true" />
+                        <span className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-[#65A30D]">
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
                       )}
                     </li>
@@ -200,10 +199,10 @@ export function AsyncSelect<T>({
                 })}
 
                 {hasNextPage && (
-                  <li ref={inViewRef} className="px-4 py-8 flex justify-center items-center text-sm text-slate-500">
+                  <li ref={inViewRef} className="px-4 py-4 flex justify-center items-center text-xs text-slate-500">
                     {isFetchingNextPage || isLoading ? (
                       <div className="flex items-center space-x-2">
-                        <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#65A30D]" />
                         <span>Chargement de la suite...</span>
                       </div>
                     ) : (

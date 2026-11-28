@@ -109,8 +109,8 @@ const App: React.FC = () => {
             <Sidebar />
             <div className="flex-1 flex flex-col overflow-hidden">
               <Header onOpenCommandPalette={() => setIsCommandPaletteOpen(true)} />
-              <main className="flex-1 overflow-x-hidden overflow-y-auto bg-[var(--background)] p-4 md:p-6">
-                <div className="printable-area max-w-[1600px] mx-auto w-full">
+              <main className="flex-1 overflow-x-hidden overflow-y-auto bg-[var(--background)] px-5 py-6 md:px-8 md:py-7">
+                <div className="printable-area max-w-[1440px] mx-auto w-full">
                   <Outlet />
                 </div>
               </main>

@@ -16,7 +16,7 @@ import EmployeeDatabaseModern from '../components/hr/EmployeeDatabaseModern';
 import PreHireTrainingManagement from '../components/hr/PreHireTrainingManagement';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
-import { PageHeader, TabBar } from '../components/ui';
+import { ErpSelect, PageHeader, TabBar } from '../components/ui';
 
 type HrView = 'employees' | 'pre-hire-training' | 'attendance-cards' | 'attendance-history' | 'payroll' | 'absences';
 
@@ -138,15 +138,17 @@ const HrManagement: React.FC = () => {
                         subtitle={`${t('hr.activeSubsidiary')} : ${activeSubsidiary?.subsidiaryName || activeSubsidiary?.name}`}
                         actions={
                             isSuperAdmin ? (
-                                <select
-                                    aria-label={t('hr.activeSubsidiary')}
+                                <ErpSelect
+                                    ariaLabel={t('hr.activeSubsidiary')}
                                     value={selectedSubsidiaryId}
-                                    onChange={(event) => setSelectedSubsidiaryId(event.target.value)}
-                                    className="h-9 min-w-52 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-9 text-sm text-slate-700 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40"
-                                >
-                                    <option value="" disabled>{t('hr.selectSubsidiary')}</option>
-                                    {subsidiaries.map((item) => <option key={item.id} value={item.id}>{item.subsidiaryName || item.name}</option>)}
-                                </select>
+                                    onChange={setSelectedSubsidiaryId}
+                                    placeholder={t('hr.selectSubsidiary')}
+                                    options={subsidiaries.map((item) => ({
+                                        value: item.id,
+                                        label: item.subsidiaryName || item.name || item.id,
+                                    }))}
+                                    className="min-w-52"
+                                />
                             ) : undefined
                         }
                     >

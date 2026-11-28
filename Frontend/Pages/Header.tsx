@@ -8,6 +8,7 @@ import { useI18n } from "../i18n";
 import IconGlobe from "../components/icons/IconGlobe";
 import IconMenu from "../components/icons/IconMenu";
 import NotificationDropdown from "../components/common/NotificationDropdown";
+import { ErpSelect } from "../components/ui";
 import { useAppContext } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -96,29 +97,28 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
     dispatch({ type: "SET_SIDEBAR_OPEN", payload: true });
 
   return (
-    <header className="bg-white border-b border-[var(--border)] z-20 no-print">
-      <div className="px-4 py-2.5 flex justify-between items-center gap-3">
+    <header className="bg-white/95 backdrop-blur-xs border-b border-[var(--border)] z-20 no-print">
+      <div className="max-w-[1440px] mx-auto w-full px-5 md:px-8 py-2.5 flex justify-between items-center gap-3">
         <div className="flex items-center gap-3 min-w-0">
           {allowedSubsidiaries.length > 1 ? (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--muted)]">
-              <Building2 className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" />
-              <select
-                aria-label={t('headerV3.activeSubsidiary')}
-                value={subsidiary.id}
-                onChange={(e) => handleSubsidiaryChange(e.target.value)}
-                disabled={isSwitchingSubsidiary}
-                className="bg-transparent text-xs font-semibold text-[var(--foreground)] focus:outline-none cursor-pointer disabled:opacity-50"
-              >
-                {allowedSubsidiaries.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {sub.subsidiaryName}{sub.isHeadquarter ? ' (Siège)' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ErpSelect
+              ariaLabel={t('headerV3.activeSubsidiary')}
+              value={subsidiary.id}
+              onChange={(nextId) => handleSubsidiaryChange(String(nextId))}
+              disabled={isSwitchingSubsidiary}
+              size="sm"
+              variant="subtle"
+              leadingIcon={<Building2 className="w-3.5 h-3.5 text-slate-400" />}
+              className="min-w-[180px] max-w-[260px]"
+              options={allowedSubsidiaries.map((sub) => ({
+                value: sub.id,
+                label: sub.subsidiaryName || sub.id,
+                badge: sub.isHeadquarter ? 'Siège' : undefined,
+              }))}
+            />
           ) : (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] bg-[var(--muted)] text-xs font-medium text-[var(--muted-foreground)]">
-              <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-slate-50 border border-[var(--border)] text-xs font-medium text-slate-600">
+              <Building2 className="w-3.5 h-3.5 shrink-0 text-slate-400" />
               <span className="truncate max-w-[180px]">{subsidiary.subsidiaryName || subsidiary.name}</span>
             </div>
           )}
@@ -163,7 +163,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
             </button>
             {isLangMenuOpen && (
               <div
-                className="absolute right-0 mt-2 w-36 bg-white rounded-md shadow-lg py-1 z-20"
+                className="absolute right-0 mt-2 w-40 bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-[0_12px_32px_-8px_rgba(15,23,42,0.14)] p-1.5 z-30 animate-modal-in"
                 role="menu"
               >
                 {(["fr", "en"] as const).map((lang) => (
@@ -173,7 +173,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
                       setLanguage(lang);
                       setIsLangMenuOpen(false);
                     }}
-                    className={`w-full text-left px-4 py-2 text-sm ${language === lang ? "font-bold text-[var(--brand-text)]" : "text-slate-700"} hover:bg-slate-100`}
+                    className={`w-full text-left px-3 py-1.5 rounded-[var(--radius-sm)] text-xs cursor-pointer transition-colors ${language === lang ? "bg-[#F4FCE3] font-semibold text-[#2F3E00]" : "text-slate-700 hover:bg-slate-50"}`}
                     role="menuitem"
                   >
                     {lang === "fr" ? "Français" : "English"}
@@ -214,16 +214,16 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
 
             {isProfileMenuOpen && (
               <div
-                className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-20"
+                className="absolute right-0 mt-2 w-52 bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-[0_12px_32px_-8px_rgba(15,23,42,0.14)] p-1.5 z-30 animate-modal-in"
                 role="menu"
               >
                 <Link
                   to="/dashboard/security"
                   onClick={() => setIsProfileMenuOpen(false)}
-                  className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 flex items-center space-x-2"
+                  className="w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs text-slate-700 hover:bg-slate-50 flex items-center space-x-2 cursor-pointer"
                   role="menuitem"
                 >
-                  <IconLock className="h-4 w-4" />
+                  <IconLock className="h-3.5 w-3.5 text-slate-400" />
                   <span>{t("security.title")}</span>
                 </Link>
                 <button
@@ -238,10 +238,10 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
                     // login corrige plus tot dans router.tsx).
                     router.navigate({ to: '/login', replace: true });
                   }}
-                  className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 flex items-center space-x-2"
+                  className="w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs text-red-600 hover:bg-red-50 flex items-center space-x-2 cursor-pointer"
                   role="menuitem"
                 >
-                  <IconLogout className="h-4 w-4" />
+                  <IconLogout className="h-3.5 w-3.5" />
                   <span>{t("common.logout")}</span>
                 </button>
               </div>
@@ -255,9 +255,9 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
           systeme) - meme emplacement et meme condition que
           Frontend_GMO/components/Header.tsx. */}
       {ownRoles.length > 1 && (
-        <div className="px-4 border-t border-[var(--border)] bg-slate-50/40">
+        <div className="border-t border-[var(--border)] bg-slate-50/40">
           <nav
-            className="-mb-px flex space-x-5 overflow-x-auto"
+            className="-mb-px max-w-[1440px] mx-auto w-full px-5 md:px-8 flex space-x-5 overflow-x-auto"
             aria-label="Tabs"
           >
             {ownRoles.map((role) => (

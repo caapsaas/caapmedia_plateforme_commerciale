@@ -9,7 +9,8 @@ import TreasuryAccountsAndTransactions from '../components/analytics/TreasuryAcc
 import DashboardViewSkeleton from '../components/analytics/DashboardViewSkeleton';
 import { PeriodFilter as PeriodFilterType, getDashboardStats } from '../services/apiStatistic/apiAnalytics';
 import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
-import { PageHeader, TabBar, TabItem } from '../components/ui';
+import { Building2 } from 'lucide-react';
+import { ErpSelect, PageHeader, TabBar, TabItem } from '../components/ui';
 
 // "Analyse" — Tableau de bord + suivi des comptes de trésorerie (Banque,
 // Coffre-fort, Caisse, Caisse dépense). L'analyse des ventes/achats vit
@@ -120,17 +121,17 @@ const Analytics: React.FC = () => {
                 actions={
                     <>
                         {hasGlobalScope && subsidiariesList && subsidiariesList.length > 0 && (
-                            <select
-                                aria-label={t('analytics.allSubsidiaries')}
+                            <ErpSelect
+                                ariaLabel={t('analytics.allSubsidiaries')}
                                 value={selectedSubsidiaryId}
-                                onChange={e => setSelectedSubsidiaryId(e.target.value)}
-                                className="h-9 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-9 text-sm text-slate-700 shadow-2xs cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400"
-                            >
-                                <option value="">{t('analytics.allSubsidiaries')}</option>
-                                {subsidiariesList.map(s => (
-                                    <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                                ))}
-                            </select>
+                                onChange={setSelectedSubsidiaryId}
+                                leadingIcon={<Building2 className="h-3.5 w-3.5 text-slate-400" />}
+                                options={[
+                                    { value: '', label: t('analytics.allSubsidiaries') },
+                                    ...subsidiariesList.map(s => ({ value: s.id, label: s.subsidiaryName })),
+                                ]}
+                                className="min-w-[195px]"
+                            />
                         )}
                         <PeriodFilter
                             period={selectedPeriod}

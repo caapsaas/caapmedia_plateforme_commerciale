@@ -29,7 +29,8 @@ import PipelineSkeleton from '../components/ui/PipelineSkeleton';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { PageHeader, TabBar, TabItem } from '../components/ui';
+import { Building2, Users } from 'lucide-react';
+import { ErpSelect, PageHeader, TabBar, TabItem } from '../components/ui';
 
 // Les Proformas ne sont plus un onglet CRM — page autonome dans le sidebar
 // (Pages/ProformaPage.tsx), même découpage que gmo.
@@ -326,33 +327,33 @@ const Crm: React.FC = () => {
                     (hasGlobalScope || canFilterByCommercial) ? (
                         <>
                             {hasGlobalScope && subsidiariesList && subsidiariesList.length > 0 && (
-                                <select
-                                    aria-label={t('crm.allSubsidiaries')}
+                                <ErpSelect
+                                    ariaLabel={t('crm.allSubsidiaries')}
                                     value={selectedSubsidiaryId}
-                                    onChange={e => {
-                                        setSelectedSubsidiaryId(e.target.value);
+                                    onChange={(val) => {
+                                        setSelectedSubsidiaryId(val);
                                         setSelectedSalesRepId('');
                                     }}
-                                    className={selectClass}
-                                >
-                                    <option value="">{t('crm.allSubsidiaries')}</option>
-                                    {subsidiariesList.map(s => (
-                                        <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                                    ))}
-                                </select>
+                                    leadingIcon={<Building2 className="h-3.5 w-3.5 text-slate-400" />}
+                                    options={[
+                                        { value: '', label: t('crm.allSubsidiaries') },
+                                        ...subsidiariesList.map(s => ({ value: s.id, label: s.subsidiaryName })),
+                                    ]}
+                                    className="min-w-[185px]"
+                                />
                             )}
                             {canFilterByCommercial && commercialUsers.length > 0 && (
-                                <select
-                                    aria-label={t('crm.allCommercials')}
+                                <ErpSelect
+                                    ariaLabel={t('crm.allCommercials')}
                                     value={selectedSalesRepId}
-                                    onChange={e => setSelectedSalesRepId(e.target.value)}
-                                    className={selectClass}
-                                >
-                                    <option value="">{t('crm.allCommercials')}</option>
-                                    {commercialUsers.map(u => (
-                                        <option key={u.id} value={u.id}>{u.userName}</option>
-                                    ))}
-                                </select>
+                                    onChange={setSelectedSalesRepId}
+                                    leadingIcon={<Users className="h-3.5 w-3.5 text-slate-400" />}
+                                    options={[
+                                        { value: '', label: t('crm.allCommercials') },
+                                        ...commercialUsers.map(u => ({ value: u.id, label: u.userName })),
+                                    ]}
+                                    className="min-w-[185px]"
+                                />
                             )}
                             {(selectedSubsidiaryId || selectedSalesRepId) && (
                                 <button

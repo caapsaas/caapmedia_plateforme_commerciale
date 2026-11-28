@@ -8,7 +8,8 @@ import SalesAnalysisView from '../components/analytics/SalesAnalysisView';
 import SalesAnalysisViewSkeleton from '../components/analytics/SalesAnalysisViewSkeleton';
 import { getSalesAnalysis, PeriodFilter as PeriodFilterType } from '../services/apiStatistic/apiAnalytics';
 import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
-import { PageHeader } from '../components/ui';
+import { Building2 } from 'lucide-react';
+import { ErpSelect, PageHeader } from '../components/ui';
 
 // Page autonome "Analyse des ventes" — extraite de l'onglet 'sales' qui
 // vivait auparavant dans Analytics.tsx (désormais dédiée à l'onglet
@@ -77,17 +78,17 @@ const SalesAnalysisPage: React.FC = () => {
                 actions={
                     <>
                         {hasGlobalScope && subsidiariesList && subsidiariesList.length > 0 && (
-                            <select
-                                aria-label={t('analytics.allSubsidiaries')}
+                            <ErpSelect
+                                ariaLabel={t('analytics.allSubsidiaries')}
                                 value={selectedSubsidiaryId}
-                                onChange={e => setSelectedSubsidiaryId(e.target.value)}
-                                className="h-9 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-9 text-sm text-slate-700 shadow-2xs cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400"
-                            >
-                                <option value="">{t('analytics.allSubsidiaries')}</option>
-                                {subsidiariesList.map(s => (
-                                    <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                                ))}
-                            </select>
+                                onChange={setSelectedSubsidiaryId}
+                                leadingIcon={<Building2 className="h-3.5 w-3.5 text-slate-400" />}
+                                options={[
+                                    { value: '', label: t('analytics.allSubsidiaries') },
+                                    ...subsidiariesList.map(s => ({ value: s.id, label: s.subsidiaryName })),
+                                ]}
+                                className="min-w-[195px]"
+                            />
                         )}
                         <PeriodFilter
                             period={selectedPeriod}
