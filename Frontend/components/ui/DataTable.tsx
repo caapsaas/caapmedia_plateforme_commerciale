@@ -68,7 +68,7 @@ function DataTable<T>({
     >
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead className="sticky top-0 z-10 bg-[var(--muted)] border-b border-[var(--border)]">
+          <thead className="sticky top-0 z-10 bg-slate-50/90 border-b border-[var(--border)]">
             <tr>
               {columns.map((col) => {
                 const align = col.align ?? (col.numeric ? 'right' : 'left');
@@ -77,7 +77,7 @@ function DataTable<T>({
                     key={col.key}
                     style={col.width ? { width: col.width } : undefined}
                     className={cn(
-                      'px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] whitespace-nowrap',
+                      'px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap',
                       align === 'right' && 'text-right',
                       align === 'center' && 'text-center',
                     )}

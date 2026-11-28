@@ -187,20 +187,26 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
           <div className="relative" ref={profileRef}>
             <button
               onClick={() => setIsProfileMenuOpen((v) => !v)}
-              className="flex items-center space-x-2 focus:outline-none"
+              className="flex items-center space-x-2.5 focus:outline-none cursor-pointer"
               aria-haspopup="true"
               aria-expanded={isProfileMenuOpen}
             >
-              <img
-                src="https://picsum.photos/id/237/200/200"
-                alt="Profil"
-                className="h-10 w-10 rounded-full border-2 border-[#c6e911]"
-              />
+              <span
+                aria-hidden="true"
+                className="h-9 w-9 rounded-full bg-[#F4FCE3] border border-[#DCF29D] text-[#3F5300] font-semibold text-xs flex items-center justify-center shrink-0"
+              >
+                {(user.userName || 'U')
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase() ?? '')
+                  .join('') || 'U'}
+              </span>
               <div className="text-left hidden md:block">
-                <div className="font-semibold text-sm text-slate-700">
+                <div className="font-semibold text-[13px] text-slate-800 leading-tight">
                   {user.userName}
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-[11px] text-slate-400 leading-tight">
                   {t(`roles.${activeRole}`)}
                 </div>
               </div>
@@ -249,29 +255,27 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
           systeme) - meme emplacement et meme condition que
           Frontend_GMO/components/Header.tsx. */}
       {ownRoles.length > 1 && (
-        <div className="px-4">
-          <div className="border-b border-slate-200">
-            <nav
-              className="-mb-px flex space-x-6 overflow-x-auto"
-              aria-label="Tabs"
-            >
-              {ownRoles.map((role) => (
-                <button
-                  key={role}
-                  onClick={() => handleRoleChange(role)}
-                  disabled={isSwitchingRole}
-                  className={`${
-                    activeRole === role
-                      ? "border-[var(--brand)] text-[var(--brand-text)] font-semibold"
-                      : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
-                  } whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed`}
-                  aria-current={activeRole === role ? "page" : undefined}
-                >
-                  {t(`roles.${role}`)}
-                </button>
-              ))}
-            </nav>
-          </div>
+        <div className="px-4 border-t border-[var(--border)] bg-slate-50/40">
+          <nav
+            className="-mb-px flex space-x-5 overflow-x-auto"
+            aria-label="Tabs"
+          >
+            {ownRoles.map((role) => (
+              <button
+                key={role}
+                onClick={() => handleRoleChange(role)}
+                disabled={isSwitchingRole}
+                className={`${
+                  activeRole === role
+                    ? "border-[#8FB300] text-slate-900 font-semibold"
+                    : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                } whitespace-nowrap py-2 px-1 border-b-2 font-medium text-xs transition-colors focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
+                aria-current={activeRole === role ? "page" : undefined}
+              >
+                {t(`roles.${role}`)}
+              </button>
+            ))}
+          </nav>
         </div>
       )}
     </header>
