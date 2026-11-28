@@ -230,14 +230,14 @@ const CreditManagement: React.FC<CreditManagementProps> = ({ subsidiary }) => {
     const isLoading = isLoadingReceivable || isLoadingOrders;
 
     return (
-        <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 no-print">
+        <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 no-print">
                 <KpiCard {...kpiData} />
             </div>
 
-            <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+            <div className="bg-white p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-                    <h3 className="text-xl font-semibold text-slate-800">{t('credit.customerCreditTracking')}</h3>
+                    <h3 className="text-[15px] font-semibold text-slate-900">{t('credit.customerCreditTracking')}</h3>
                   
                     <div className="flex flex-wrap gap-2 no-print">
                         <button onClick={handlePrint} className="flex items-center space-x-2 px-3 py-2 bg-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-300 transition-colors">

@@ -9,6 +9,7 @@ import TableSkeleton from '../components/ui/TableSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Pagination from '../components/common/Pagination';
 import TransactionTraceDrawer from '../components/finance/TransactionTraceDrawer';
+import { PageHeader, TabBar } from '../components/ui';
 
 type HistoryTab = 'income' | 'expenses';
 const PAGE_SIZE = 10;
@@ -66,55 +67,56 @@ const FinancialHistoryPage: React.FC = () => {
     if (!subsidiary) return null;
 
     return (
-        <div className="space-y-6">
-            <h1 className="text-4xl font-bold text-slate-800">{t('sidebar.financialHistory')}</h1>
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Argent & Comptabilité', to: '/dashboard/finance' },
+                    { label: t('sidebar.financialHistory') },
+                ]}
+                title={t('sidebar.financialHistory')}
+                subtitle="Journal détaillé des recettes et dépenses avec traçabilité des écritures."
+            />
 
-            <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-                    <h3 className="text-xl font-semibold text-slate-800">
+            <div className="bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
+                    <h3 className="text-[13px] font-semibold text-slate-900">
                         {activeTab === 'income' ? t('financialHistory.incomeTab') : t('financialHistory.expensesTab')}
                     </h3>
-                    <div className="flex space-x-2 p-1 bg-slate-100 rounded-lg">
-                        <button
-                            onClick={() => { setActiveTab('income'); setPage(1); }}
-                            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                                activeTab === 'income' ? 'bg-white text-slate-800 shadow' : 'text-slate-500 hover:text-slate-700'
-                            }`}
-                        >
-                            {t('financialHistory.incomeTab')}
-                        </button>
-                        <button
-                            onClick={() => { setActiveTab('expenses'); setPage(1); }}
-                            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                                activeTab === 'expenses' ? 'bg-white text-slate-800 shadow' : 'text-slate-500 hover:text-slate-700'
-                            }`}
-                        >
-                            {t('financialHistory.expensesTab')}
-                        </button>
-                    </div>
+                    <TabBar<HistoryTab>
+                        variant="underline"
+                        active={activeTab}
+                        onChange={(val) => {
+                            setActiveTab(val);
+                            setPage(1);
+                        }}
+                        tabs={[
+                            { value: 'income', label: t('financialHistory.incomeTab') },
+                            { value: 'expenses', label: t('financialHistory.expensesTab') },
+                        ]}
+                    />
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)]">
                     <div className="min-w-max w-full">
-                    <table className="w-full text-sm text-left text-slate-500">
-                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                    <table className="w-full text-xs text-left text-slate-600">
+                        <thead className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide bg-slate-50/90 border-b border-[var(--border)]">
                             <tr className="whitespace-nowrap">
-                                <th className="px-6 py-3">{t('treasury.date')}</th>
-                                <th className="px-6 py-3">{t('treasury.description')}</th>
-                                <th className="px-6 py-3">{t('treasury.account')}</th>
-                                <th className="px-6 py-3">{t('treasury.history.counterparty')}</th>
-                                <th className="px-6 py-3 text-right">{t('treasury.amount')}</th>
-                                <th className="px-6 py-3 text-right">{t('treasury.history.balanceBefore')}</th>
-                                <th className="px-6 py-3 text-right">{t('treasury.history.balanceAfter')}</th>
+                                <th className="px-4 py-2.5">{t('treasury.date')}</th>
+                                <th className="px-4 py-2.5">{t('treasury.description')}</th>
+                                <th className="px-4 py-2.5">{t('treasury.account')}</th>
+                                <th className="px-4 py-2.5">{t('treasury.history.counterparty')}</th>
+                                <th className="px-4 py-2.5 text-right">{t('treasury.amount')}</th>
+                                <th className="px-4 py-2.5 text-right">{t('treasury.history.balanceBefore')}</th>
+                                <th className="px-4 py-2.5 text-right">{t('treasury.history.balanceAfter')}</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="divide-y divide-[var(--border)]">
                             {isLoading ? (
                                 <TableSkeleton rows={8} columns={7} />
                             ) : paginated.length === 0 ? (
                                 <tr>
                                     <td colSpan={7}>
-                                        <EmptyState icon="finance" title={t('sidebar.financialHistory')} description={t('common.notAvailable')} />
+                                        <EmptyState icon="finance" title="Aucune opération trouvée sur ce registre" />
                                     </td>
                                 </tr>
                             ) : paginated.map(tx => {
@@ -129,18 +131,18 @@ const FinancialHistoryPage: React.FC = () => {
                                     <tr
                                         key={tx.id}
                                         onClick={() => setTracingTx(tx)}
-                                        className="bg-white border-b hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                                        className="bg-white hover:bg-slate-50/70 whitespace-nowrap cursor-pointer transition-colors"
                                         title={t('treasury.trace.title')}
                                     >
-                                        <td className="px-6 py-4">{new Date(tx.transactionDate).toLocaleDateString(language)}</td>
-                                        <td className="px-6 py-4 font-medium text-slate-800">{tx.description}</td>
-                                        <td className="px-6 py-4">{accountMap.get(matchedId) || '—'}</td>
-                                        <td className="px-6 py-4">{counterpartyName}</td>
-                                        <td className={`px-6 py-4 text-right tabular-nums font-bold ${activeTab === 'income' ? 'text-green-700' : 'text-red-700'}`}>
+                                        <td className="px-4 py-3 tabular-nums">{new Date(tx.transactionDate).toLocaleDateString(language)}</td>
+                                        <td className="px-4 py-3 font-medium text-slate-900">{tx.description}</td>
+                                        <td className="px-4 py-3">{accountMap.get(matchedId) || '—'}</td>
+                                        <td className="px-4 py-3">{counterpartyName}</td>
+                                        <td className={`px-4 py-3 text-right tabular-nums font-bold ${activeTab === 'income' ? 'text-emerald-700' : 'text-rose-700'}`}>
                                             {activeTab === 'income' ? '+' : '-'}{formatCurrency(Number(tx.amount))}
                                         </td>
-                                        <td className="px-6 py-4 text-right tabular-nums">{balanceBefore != null ? formatCurrency(balanceBefore) : '—'}</td>
-                                        <td className="px-6 py-4 text-right tabular-nums">{balanceAfter != null ? formatCurrency(balanceAfter) : '—'}</td>
+                                        <td className="px-4 py-3 text-right tabular-nums">{balanceBefore != null ? formatCurrency(balanceBefore) : '—'}</td>
+                                        <td className="px-4 py-3 text-right tabular-nums">{balanceAfter != null ? formatCurrency(balanceAfter) : '—'}</td>
                                     </tr>
                                 );
                             })}

@@ -10,6 +10,8 @@ import IconDocumentText from '../icons/IconDocumentText';
 import IconSearch from '../icons/IconSearch';
 import IconCancelX from '../icons/IconCancelX';
 import Pagination from '../common/Pagination';
+import { ErpKpiCard, ErpKpiTone, TabBar } from '../ui';
+import { Receipt } from 'lucide-react';
 
 interface TaxTransparencyViewProps {
     subsidiary: Subsidiary;
@@ -26,22 +28,22 @@ function getMonthOptions(language: string): { value: number; label: string }[] {
     }));
 }
 
-const MetricCard: React.FC<{ label: string; value: string; sub?: string; color?: 'lime' | 'blue' | 'purple' | 'dark' }> = ({ label, value, sub, color = 'lime' }) => {
-    const styles: Record<string, string> = {
-        lime: 'from-[#c6e911]/20 to-white border-[#c6e911]/40',
-        blue: 'from-blue-50 to-white border-blue-100',
-        purple: 'from-purple-50 to-white border-purple-100',
-        dark: 'from-slate-800 to-slate-700 border-slate-600 text-white',
-    };
-    const valueColor: Record<string, string> = { lime: 'text-[#7a8e00]', blue: 'text-blue-600', purple: 'text-purple-600', dark: 'text-white' };
-    return (
-        <div className={`bg-gradient-to-br ${styles[color]} border rounded-xl p-5 shadow-sm`}>
-            <div className={`text-sm mb-1 ${color === 'dark' ? 'text-slate-300' : 'text-slate-500'}`}>{label}</div>
-            <div className={`text-2xl font-bold ${valueColor[color]}`}>{value}</div>
-            {sub && <div className={`text-xs mt-2 ${color === 'dark' ? 'text-slate-400' : 'text-slate-400'}`}>{sub}</div>}
-        </div>
-    );
+const METRIC_TONES: Record<'lime' | 'blue' | 'purple' | 'dark', ErpKpiTone> = {
+    lime: 'lime',
+    blue: 'sky',
+    purple: 'indigo',
+    dark: 'amber',
 };
+
+const MetricCard: React.FC<{ label: string; value: string; sub?: string; color?: 'lime' | 'blue' | 'purple' | 'dark' }> = ({ label, value, sub, color = 'lime' }) => (
+    <ErpKpiCard
+        label={label}
+        value={value}
+        tone={METRIC_TONES[color]}
+        icon={<Receipt className="w-4 h-4" />}
+        hint={sub}
+    />
+);
 
 const TaxTransparencyView: React.FC<TaxTransparencyViewProps> = ({ subsidiary }) => {
     const { t, formatCurrency, language } = useI18n();
@@ -147,43 +149,40 @@ const TaxTransparencyView: React.FC<TaxTransparencyViewProps> = ({ subsidiary })
     ];
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <div className="bg-gradient-to-r from-white to-[#c6e911]/10 border-b border-slate-100">
-                <div className="p-6">
+        <div className="bg-white rounded-[var(--radius-lg)] shadow-2xs border border-[var(--border)] overflow-hidden">
+            <div className="border-b border-[var(--border)] bg-white">
+                <div className="px-6 pt-5 pb-4">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <div>
-                            <h3 className="text-xl font-bold text-slate-800">{t('taxTransparency.title')}</h3>
-                            <p className="text-sm text-slate-500 mt-1">{t('taxTransparency.subtitle')}</p>
+                            <h3 className="text-[15px] font-semibold text-slate-900">{t('taxTransparency.title')}</h3>
+                            <p className="text-xs text-slate-500 mt-0.5">{t('taxTransparency.subtitle')}</p>
                         </div>
-                        <div className="flex gap-3">
-                            <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911] capitalize">
+                        <div className="flex items-center gap-2.5">
+                            <select
+                                aria-label="Mois"
+                                value={month}
+                                onChange={(e) => setMonth(Number(e.target.value))}
+                                className="h-9 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-8 text-sm text-slate-700 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 capitalize"
+                            >
                                 {monthOptions.map((m) => <option key={m.value} value={m.value} className="capitalize">{m.label}</option>)}
                             </select>
                             <input
+                                aria-label="Année"
                                 type="number"
                                 value={year}
                                 onChange={(e) => setYear(Number(e.target.value) || now.getFullYear())}
-                                className="h-9 w-24 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
+                                className="h-9 w-24 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white px-3 text-sm tabular-nums text-slate-700 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40"
                             />
                         </div>
                     </div>
                 </div>
                 <div className="px-6">
-                    <div className="flex gap-1 overflow-x-auto">
-                        {TABS.map(tab => (
-                            <button
-                                key={tab.view}
-                                onClick={() => setActiveTab(tab.view)}
-                                className={`px-5 py-3 text-sm font-medium whitespace-nowrap transition-all duration-200 rounded-t-lg ${
-                                    activeTab === tab.view
-                                        ? 'bg-white text-[#7a8e00] border-b-2 border-[#c6e911] shadow-sm'
-                                        : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'
-                                }`}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-                    </div>
+                    <TabBar<TaxTab>
+                        variant="underline"
+                        active={activeTab}
+                        onChange={setActiveTab}
+                        tabs={TABS.map(tab => ({ value: tab.view, label: tab.label }))}
+                    />
                 </div>
             </div>
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../i18n';
 import { useAuth } from '../context/AuthContext';
 import CreditManagement from '../components/finance/CreditManagement';
+import { PageHeader } from '../components/ui';
 
 // Page autonome "Créances Clients" — même composant que l'onglet 'credit' de
 // Finance.tsx (réutilisation, comme gmo DebtsHistory), exposée en plus comme
@@ -13,8 +14,15 @@ const CreditHistoryPage: React.FC = () => {
     if (!subsidiary) return null;
 
     return (
-        <div className="space-y-6">
-            <h1 className="text-4xl font-bold text-slate-800">{t('sidebar.creditHistory')}</h1>
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Argent & Comptabilité', to: '/dashboard/finance' },
+                    { label: t('sidebar.creditHistory') },
+                ]}
+                title={t('sidebar.creditHistory')}
+                subtitle="Suivi des soldes débiteurs clients et encaissements différés."
+            />
             <CreditManagement subsidiary={subsidiary} />
         </div>
     );

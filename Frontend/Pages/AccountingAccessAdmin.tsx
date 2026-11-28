@@ -10,6 +10,7 @@ import TableSkeleton from '../components/ui/TableSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Pagination from '../components/common/Pagination';
 import { useClientPagination } from '../hooks/useClientPagination';
+import { PageHeader } from '../components/ui';
 
 const STATUS_LABELS: Record<AccountingAccessStatus, string> = {
   PENDING: 'En attente',
@@ -67,15 +68,15 @@ const AccountingAccessAdmin: React.FC = () => {
   const { pageItems: pageProcessed, meta: processedMeta, setPage: setProcessedPage } = useClientPagination(processed);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <ShieldCheck className="h-4 w-4 text-slate-400" />
-          <span className="text-xs font-medium text-slate-400 tracking-widest uppercase">Contrôle d'accès · Comptabilité</span>
-        </div>
-        <h2 className="text-3xl font-bold text-slate-800">Demandes d'accès comptabilité</h2>
-        <p className="text-sm text-slate-500 mt-1">Accès temporaire (JIT) au module comptabilité — réservé aux administrateurs du siège.</p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Argent & Comptabilité', to: '/dashboard/accounting' },
+          { label: "Demandes d'accès comptabilité" },
+        ]}
+        title="Demandes d'accès comptabilité"
+        subtitle="Accès temporaire (JIT) au module comptabilité — réservé aux administrateurs du siège."
+      />
 
       <>
           {/* Pending */}

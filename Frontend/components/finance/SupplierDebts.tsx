@@ -20,6 +20,8 @@ import EmptyState from '../ui/EmptyState';
 import PaySupplierDebtModal from './PaySupplierDebtModal';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import { ErpKpiCard, SegmentedProgressBar } from '../ui';
+import { Receipt } from 'lucide-react';
 
 interface SupplierDebtsProps {
     // `null` = vue consolidée toutes filiales (SUPER_ADMIN, "Toutes les
@@ -154,14 +156,64 @@ const SupplierDebts: React.FC<SupplierDebtsProps> = ({ subsidiary, supplierDebts
         exportToPdf(t('supplierDebts.trackingTitle'), exportHeaders, data, 'dettes_fournisseurs');
     };
 
+    const paidDebts = supplierDebts.filter(d => d.status === DebtStatus.PAYER);
+    const partialDebts = supplierDebts.filter(d => d.status === DebtStatus.PARTIELLEMENT_PAYE);
+    const unpaidDebts = supplierDebts.filter(d => d.status === DebtStatus.A_PAYER || d.status === DebtStatus.EN_ATTENTE);
+    const paidAmount = paidDebts.reduce((sum, d) => sum + Number(d.amount), 0);
+    const partialAmount = partialDebts.reduce((sum, d) => sum + Number(d.amount), 0);
+    const unpaidAmount = unpaidDebts.reduce((sum, d) => sum + Number(d.amount), 0);
+    const allDebtsAmount = paidAmount + partialAmount + unpaidAmount;
+
     return (
         <div className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 no-print">
-                 <div className="md:col-span-1 bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('supplierDebts.totalDebts')}</h4>
-                    <p className="text-2xl font-bold tabular-nums text-slate-900 mt-2">{formatCurrency(totalDebts)}</p>
-                    <p className="text-xs text-slate-400 mt-1">{t('supplierDebts.totalDebtsDesc')}</p>
-                </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 no-print items-stretch">
+                 <div className="lg:col-span-4">
+                    <ErpKpiCard
+                        label={t('supplierDebts.totalDebts')}
+                        value={formatCurrency(totalDebts)}
+                        icon={<Receipt className="w-5 h-5" />}
+                        tone="amber"
+                        hint={t('supplierDebts.totalDebtsDesc')}
+                        className="h-full"
+                    />
+                 </div>
+                 <div className="lg:col-span-8">
+                    <SegmentedProgressBar
+                        title="Répartition des factures fournisseurs"
+                        totalLabel={`${supplierDebts.length} facture(s)`}
+                        totalValue={formatCurrency(allDebtsAmount)}
+                        className="h-full flex flex-col justify-between"
+                        segments={[
+                            {
+                                key: 'paid',
+                                label: 'Payées',
+                                countLabel: `${paidDebts.length} fact.`,
+                                value: paidAmount,
+                                formattedValue: formatCurrency(paidAmount),
+                                barClass: 'bg-emerald-500',
+                                dotClass: 'bg-emerald-500',
+                            },
+                            {
+                                key: 'partial',
+                                label: 'Partiellement payées',
+                                countLabel: `${partialDebts.length} fact.`,
+                                value: partialAmount,
+                                formattedValue: formatCurrency(partialAmount),
+                                barClass: 'bg-amber-400',
+                                dotClass: 'bg-amber-400',
+                            },
+                            {
+                                key: 'unpaid',
+                                label: 'À payer',
+                                countLabel: `${unpaidDebts.length} fact.`,
+                                value: unpaidAmount,
+                                formattedValue: formatCurrency(unpaidAmount),
+                                barClass: 'bg-rose-500',
+                                dotClass: 'bg-rose-500',
+                            },
+                        ]}
+                    />
+                 </div>
             </div>
 
             <div className="bg-white p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">

@@ -9,6 +9,7 @@ import { getBanks } from '../../services/apiFinance/apiBanks';
 import AccountHistoryModal from './AccountHistoryModal';
 import IconEye from '../icons/IconEye';
 import EmptyState from '../ui/EmptyState';
+import { TabBar } from '../ui';
 
 type TreasuryTab = 'banks' | 'safes' | 'cash_registers' | 'expense_box';
 
@@ -104,13 +105,18 @@ const TreasuryManagement: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row justify-start items-center gap-4">
-        <div className="flex flex-wrap gap-1 p-1 bg-[var(--muted)] border border-[var(--border)] rounded-[var(--radius-md)]">
-          <button onClick={() => setActiveTab('banks')} className={`px-3.5 py-1.5 text-[13px] rounded-[var(--radius-sm)] transition-colors cursor-pointer ${activeTab === 'banks' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'font-medium text-slate-500 hover:text-slate-800'}`}>{t('analytics.tabs.banks')}</button>
-          <button onClick={() => setActiveTab('safes')} className={`px-3.5 py-1.5 text-[13px] rounded-[var(--radius-sm)] transition-colors cursor-pointer ${activeTab === 'safes' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'font-medium text-slate-500 hover:text-slate-800'}`}>{t('analytics.tabs.safe')}</button>
-          <button onClick={() => setActiveTab('cash_registers')} className={`px-3.5 py-1.5 text-[13px] rounded-[var(--radius-sm)] transition-colors cursor-pointer ${activeTab === 'cash_registers' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'font-medium text-slate-500 hover:text-slate-800'}`}>{t('sidebar.cashRegister')}</button>
-          <button onClick={() => setActiveTab('expense_box')} className={`px-3.5 py-1.5 text-[13px] rounded-[var(--radius-sm)] transition-colors cursor-pointer ${activeTab === 'expense_box' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'font-medium text-slate-500 hover:text-slate-800'}`}>{t('expenseBoxDisbursement.title')}</button>
-        </div>
+      <div className="bg-white px-5 py-3 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+        <TabBar<TreasuryTab>
+          variant="underline"
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { value: 'banks', label: t('analytics.tabs.banks') },
+            { value: 'safes', label: t('analytics.tabs.safe') },
+            { value: 'cash_registers', label: t('sidebar.cashRegister') },
+            { value: 'expense_box', label: t('expenseBoxDisbursement.title') },
+          ]}
+        />
       </div>
 
       {activeTab === 'banks' ? (

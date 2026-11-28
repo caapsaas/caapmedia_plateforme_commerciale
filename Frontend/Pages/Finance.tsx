@@ -22,6 +22,7 @@ import TreasuryManagement from '../components/finance/TreasuryManagement';
 import PendingTransactionsPanel from '../components/finance/PendingTransactionsPanel';
 import CashflowProfitabilityView from '../components/finance/CashflowProfitabilityView';
 import TabBar, { TabItem } from '../components/ui/TabBar';
+import { PageHeader } from '../components/ui';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 
 import IconCoins from '../components/icons/IconCoins';
@@ -152,27 +153,31 @@ const Finance: React.FC = () => {
 
     return (
         <div className="space-y-4">
-            {/* En-tête */}
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h2 className="text-xl font-bold text-slate-800">{t('finance.title')}</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Gestion des charges, dettes et rapports fiscaux.</p>
-                </div>
-                {isSuperAdmin && subsidiaries.length > 0 && (
-                    <select
-                        value={subsidiaryFilter}
-                        onChange={e => setSubsidiaryFilter(e.target.value)}
-                        className="text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                    >
-                        <option value="">Toutes les filiales</option>
-                        {subsidiaries.map(s => (
-                            <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                        ))}
-                    </select>
-                )}
-            </div>
-
-            <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Argent & Comptabilité' },
+                    { label: t('finance.title') },
+                ]}
+                title={t('finance.title')}
+                subtitle="Gestion des charges, dettes, trésorerie et rapports fiscaux."
+                actions={
+                    isSuperAdmin && subsidiaries.length > 0 ? (
+                        <select
+                            aria-label="Filtrer par filiale"
+                            value={subsidiaryFilter}
+                            onChange={e => setSubsidiaryFilter(e.target.value)}
+                            className="h-9 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] pl-3 pr-9 bg-white text-slate-700 shadow-2xs cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400"
+                        >
+                            <option value="">Toutes les filiales</option>
+                            {subsidiaries.map(s => (
+                                <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
+                            ))}
+                        </select>
+                    ) : undefined
+                }
+            >
+                <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
+            </PageHeader>
 
             {/* Panel de validation des paiements bancaires (SUPER_ADMIN uniquement) */}
             {isSuperAdmin && (

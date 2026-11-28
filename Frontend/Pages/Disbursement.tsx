@@ -7,19 +7,9 @@ import TreasuryAccountTypeView from '../components/analytics/TreasuryAccountType
 import SafeDisbursementModal from '../components/finance/SafeDisbursementModal';
 import BankDisbursementModal from '../components/finance/BankDisbursementModal';
 import { PeriodFilter as PeriodFilterType } from '../services/apiStatistic/apiAnalytics';
+import { PageHeader, TabBar, TabItem } from '../components/ui';
 
 type DisbursementTab = 'banks' | 'safe';
-
-const TabButton: React.FC<{ label: string; isActive: boolean; onClick: () => void }> = ({ label, isActive, onClick }) => (
-    <button
-        onClick={onClick}
-        className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors duration-200 focus:outline-none whitespace-nowrap ${
-            isActive ? 'bg-[#c6e911] text-slate-900 shadow' : 'bg-white text-slate-600 hover:bg-slate-100'
-        }`}
-    >
-        {label}
-    </button>
-);
 
 // Page autonome "Décaissement" — réservée au SUPER_ADMIN (Coffre-fort et
 // Banques sont centralisés au siège, voir TreasuryService.createAccount) :
@@ -75,27 +65,33 @@ const Disbursement: React.FC = () => {
         );
     }
 
-    return (
-        <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                <h2 className="text-3xl font-bold text-slate-800">{t('sidebar.disbursement')}</h2>
-                <div className="flex items-center space-x-2 p-1 bg-slate-200 rounded-lg self-start sm:self-center">
-                    {TABS.map(tab => (
-                        <TabButton key={tab.view} label={tab.label} isActive={activeTab === tab.view} onClick={() => setActiveTab(tab.view)} />
-                    ))}
-                </div>
-            </div>
+    const tabItems: TabItem<DisbursementTab>[] = TABS.map(tab => ({
+        value: tab.view,
+        label: tab.label,
+    }));
 
-            <div className="flex justify-end">
-                <PeriodFilter
-                    period={selectedPeriod}
-                    onPeriodChange={handlePeriodChange}
-                    startDate={startDate}
-                    onStartDateChange={handleStartDateChange}
-                    endDate={endDate}
-                    onEndDateChange={handleEndDateChange}
-                />
-            </div>
+    return (
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Argent & Comptabilité', to: '/dashboard/finance' },
+                    { label: t('sidebar.disbursement') },
+                ]}
+                title={t('sidebar.disbursement')}
+                subtitle={activeConfig.subtitle}
+                actions={
+                    <PeriodFilter
+                        period={selectedPeriod}
+                        onPeriodChange={handlePeriodChange}
+                        startDate={startDate}
+                        onStartDateChange={handleStartDateChange}
+                        endDate={endDate}
+                        onEndDateChange={handleEndDateChange}
+                    />
+                }
+            >
+                <TabBar tabs={tabItems} active={activeTab} onChange={setActiveTab} />
+            </PageHeader>
 
             <TreasuryAccountTypeView
                 accountType={activeConfig.accountType}
