@@ -31,6 +31,7 @@ import BonEntree from '../../Pages/BonEntree';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import { PageHeader, TabBar } from '../ui';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmtDate = (d?: string | null) => {
@@ -187,38 +188,38 @@ const Purchasing: React.FC = () => {
     const receiptsColSpan = isSuperAdmin ? 6 : 5;
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                <h2 className="text-3xl font-bold text-slate-800">{t('purchasing.title')}</h2>
-                <div className="flex items-center gap-3 self-start sm:self-center">
-                    <div className="flex items-center space-x-2 p-1 bg-slate-200 rounded-lg">
-                        <button
-                            onClick={() => setActiveTab('orders')}
-                            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors duration-200 ${activeTab === 'orders' ? 'bg-[#c6e911] text-slate-800 shadow' : 'bg-white text-slate-600 hover:bg-slate-100'}`}
-                        >
-                            {t('purchasing.tabs.orders')}
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('receipts')}
-                            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors duration-200 ${activeTab === 'receipts' ? 'bg-[#c6e911] text-slate-800 shadow' : 'bg-white text-slate-600 hover:bg-slate-100'}`}
-                        >
-                            {t('purchasing.tabs.receipts')}
-                        </button>
-                    </div>
-                    {canManageOrders && activeTab === 'orders' && (
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Production & Opérations' },
+                    { label: t('purchasing.title') },
+                ]}
+                title={t('purchasing.title')}
+                subtitle="Bons de commande fournisseurs, réceptions et paiements."
+                actions={
+                    canManageOrders && activeTab === 'orders' ? (
                         <button
                             onClick={() => openModal(null, 'form')}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-bold rounded-lg hover:bg-[#adc40f] transition-colors"
+                            className="h-9 flex items-center gap-2 px-3.5 bg-[#c6e911] text-slate-900 text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-[#adc40f] transition-colors cursor-pointer"
                         >
                             <IconPlus className="h-4 w-4" />
                             {t('purchasing.newOrder')}
                         </button>
-                    )}
-                </div>
-            </div>
+                    ) : undefined
+                }
+            >
+                <TabBar<'orders' | 'receipts'>
+                    active={activeTab}
+                    onChange={setActiveTab}
+                    tabs={[
+                        { value: 'orders', label: t('purchasing.tabs.orders') },
+                        { value: 'receipts', label: t('purchasing.tabs.receipts') },
+                    ]}
+                />
+            </PageHeader>
 
             {activeTab === 'orders' ? (
-            <div className="bg-white rounded-xl shadow-md p-6 pt-0 space-y-4">
+            <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs p-5 pt-0 space-y-4">
                 <button
                     onClick={() => setShowHistory(!showHistory)}
                     className="w-full p-4 text-left flex justify-between items-center"

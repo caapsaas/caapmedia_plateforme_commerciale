@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import TableSkeleton from '../components/ui/TableSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
+import { EntityCell, PageHeader } from '../components/ui';
 
 const Clients: React.FC = () => {
     const { t } = useI18n();
@@ -106,61 +107,68 @@ const Clients: React.FC = () => {
     const { pageItems, meta, setPage } = useClientPagination(contacts);
 
     return (
-        <div className="space-y-6">
-            <h2 className="text-3xl font-bold text-slate-800">{t('clients.title')}</h2>
-            <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-xl font-semibold text-slate-800">{t('clients.listTitle')}</h3>
-                    <div className="flex space-x-2 no-print">
-                        <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Commerce & Clients', to: '/dashboard/crm' },
+                    { label: t('clients.title') },
+                ]}
+                title={t('clients.title')}
+                subtitle="Répertoire des clients et coordonnées enregistrées."
+            />
+            <div className="bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+                    <h3 className="text-[13px] font-semibold text-slate-900">{t('clients.listTitle')}</h3>
+                    <div className="flex flex-wrap items-center gap-2 no-print">
+                        <button onClick={handleOpenAddModal} className="h-9 flex items-center space-x-2 px-3.5 bg-[#c6e911] text-slate-900 text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-[#adc40f] transition-colors cursor-pointer">
                             <IconPlus className="h-4 w-4" />
                             <span>{t('clients.addCustomer')}</span>
                         </button>
-                        <button onClick={handlePrint} className="flex items-center space-x-2 px-3 py-2 bg-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-300 transition-colors">
-                            <IconPrint className="h-4 w-4" />
+                        <button onClick={handlePrint} className="h-9 flex items-center space-x-1.5 px-3 bg-slate-100 border border-[var(--border)] text-slate-700 text-xs font-medium rounded-[var(--radius-sm)] hover:bg-slate-200 transition-colors cursor-pointer">
+                            <IconPrint className="h-3.5 w-3.5" />
                             <span>{t('common.print')}</span>
                         </button>
-                        <button onClick={handleExport} className="flex items-center space-x-2 px-3 py-2 bg-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-300 transition-colors">
-                            <IconExport className="h-4 w-4" />
+                        <button onClick={handleExport} className="h-9 flex items-center space-x-1.5 px-3 bg-slate-100 border border-[var(--border)] text-slate-700 text-xs font-medium rounded-[var(--radius-sm)] hover:bg-slate-200 transition-colors cursor-pointer">
+                            <IconExport className="h-3.5 w-3.5" />
                             <span>{t('common.export')}</span>
                         </button>
-                         <button onClick={handleExportPdf} className="flex items-center space-x-2 px-3 py-2 bg-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-300 transition-colors">
-                            <IconPdf className="h-4 w-4" />
+                         <button onClick={handleExportPdf} className="h-9 flex items-center space-x-1.5 px-3 bg-slate-100 border border-[var(--border)] text-slate-700 text-xs font-medium rounded-[var(--radius-sm)] hover:bg-slate-200 transition-colors cursor-pointer">
+                            <IconPdf className="h-3.5 w-3.5" />
                             <span>{t('common.exportPdf')}</span>
                         </button>
                     </div>
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left text-slate-500">
-                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)]">
+                    <table className="w-full text-xs text-left text-slate-600">
+                        <thead className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide bg-slate-50/90 border-b border-[var(--border)]">
                             <tr>
-                                <th scope="col" className="px-6 py-3">{t('clients.customerId')}</th>
-                                <th scope="col" className="px-6 py-3">{t('clients.name')}</th>
-                                <th scope="col" className="px-6 py-3">{t('clients.company')}</th>
-                                <th scope="col" className="px-6 py-3">{t('clients.email')}</th>
-                                <th scope="col" className="px-6 py-3">{t('clients.phone')}</th>
-                                <th scope="col" className="px-6 py-3">{t('clients.customerSince')}</th>
-                                <th scope="col" className="px-6 py-3 text-center no-print">{t('common.actions')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('clients.customerId')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('clients.name')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('clients.email')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('clients.phone')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('clients.customerSince')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-center no-print">{t('common.actions')}</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="divide-y divide-[var(--border)]">
                             {isLoading ? (
-                                <TableSkeleton rows={7} columns={7} />
+                                <TableSkeleton rows={7} columns={6} />
                             ) : contacts.length === 0 ? (
                                 <tr>
-                                    <td colSpan={7}>
-                                        <EmptyState icon="inbox" title={t('clients.listTitle')} description={t('common.notAvailable')} />
+                                    <td colSpan={6}>
+                                        <EmptyState icon="inbox" title="Aucun client enregistré" />
                                     </td>
                                 </tr>
                             ) : pageItems.map((contact) => (
-                                <tr key={contact.id} className="bg-white border-b hover:bg-slate-50">
-                                    <th scope="row" className="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">{contact.id}</th>
-                                    <td className="px-6 py-4">{contact.contactName}</td>
-                                    <td className="px-6 py-4">{contact.company}</td>
-                                    <td className="px-6 py-4">{contact.email}</td>
-                                    <td className="px-6 py-4">{contact.phone}</td>
-                                    <td className="px-6 py-4">{contact.since}</td>
-                                    <td className="px-6 py-4 text-center space-x-2 no-print">
+                                <tr key={contact.id} className="bg-white hover:bg-slate-50/70 transition-colors">
+                                    <th scope="row" className="px-4 py-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">{contact.id.slice(0, 8)}</th>
+                                    <td className="px-4 py-3">
+                                        <EntityCell name={contact.contactName} subtitle={contact.company || 'Particulier'} size="sm" />
+                                    </td>
+                                    <td className="px-4 py-3">{contact.email || '—'}</td>
+                                    <td className="px-4 py-3">{contact.phone || '—'}</td>
+                                    <td className="px-4 py-3 tabular-nums">{contact.since ? new Date(contact.since).toLocaleDateString('fr-FR') : '—'}</td>
+                                    <td className="px-4 py-3 text-center space-x-2 no-print">
                                         <button onClick={() => handleOpenEditModal(contact)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
                                             <IconEdit className="h-5 w-5" />
                                         </button>

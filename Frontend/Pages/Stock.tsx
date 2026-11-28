@@ -24,19 +24,13 @@ import InventoryAdjustmentForm from '../components/purchasing/InventoryAdjustmen
 import { useToast } from '../context/ToastContext';
 import Pagination from '../components/common/Pagination';
 import { useClientPagination } from '../hooks/useClientPagination';
+import { ErpKpiCard, PageHeader, SegmentedProgressBar, TabBar, TabItem } from '../components/ui';
+import { AlertTriangle, Boxes, PackageCheck } from 'lucide-react';
 
 type StockView = 'levels' | 'movements' | 'inventory';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const isLowStock = (item: StockItem) => item.minThreshold != null && item.stock < item.minThreshold;
-
-const KpiCard: React.FC<{ label: string; value: string; sub?: string; alert?: boolean }> = ({ label, value, sub, alert }) => (
-    <div className={`bg-white rounded-xl border p-5 ${alert ? 'border-red-200 bg-red-50/30' : 'border-slate-200'}`}>
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{label}</p>
-        <p className={`text-2xl font-bold mt-1 ${alert ? 'text-red-600' : 'text-slate-800'}`}>{value}</p>
-        {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
-    </div>
-);
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 const Stock: React.FC = () => {
@@ -120,45 +114,43 @@ const Stock: React.FC = () => {
         ], filteredItems.map(p => ({ ...p, category: t(categoryToKeyMap[p.category] || p.category), costPrice: p.costPrice != null ? formatCurrency(Number(p.costPrice)) : '—' })), 'stock');
     };
 
-    const TabButton: React.FC<{ view: StockView; label: string }> = ({ view, label }) => (
-        <button
-            onClick={() => setActiveTab(view)}
-            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors ${
-                activeTab === view ? 'bg-[#c6e911] text-slate-800 shadow' : 'text-slate-600 hover:bg-slate-200'
-            }`}
-        >
-            {label}
-        </button>
-    );
+    const stockTabs: TabItem<StockView>[] = [
+        { value: 'levels', label: t('stockMovements.tabs.levels') },
+        { value: 'movements', label: t('stockMovements.tabs.movements') },
+        ...(!isSuperAdmin ? [{ value: 'inventory' as StockView, label: t('stockMovements.tabs.inventory') }] : []),
+    ];
 
+    const outOfStockCount = useMemo(() => filteredItems.filter(i => i.stock <= 0).length, [filteredItems]);
+    const warningStockCount = useMemo(() => filteredItems.filter(i => i.stock > 0 && isLowStock(i)).length, [filteredItems]);
+    const healthyStockCount = Math.max(0, filteredItems.length - outOfStockCount - warningStockCount);
 
     return (
-        <div className="space-y-6">
-            {/* En-tête */}
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-2xl font-bold text-slate-800">{t('stock.title')}</h2>
-                <div className="flex items-center gap-3 flex-wrap">
-                    {/* Filtre filiale (SUPER_ADMIN) */}
-                    {isSuperAdmin && subsidiaries.length > 0 && (
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Production & Opérations' },
+                    { label: t('stock.title') },
+                ]}
+                title={t('stock.title')}
+                subtitle="Niveaux par entrepôt, mouvements et alertes de réapprovisionnement."
+                actions={
+                    isSuperAdmin && subsidiaries.length > 0 ? (
                         <select
+                            aria-label="Filtrer par filiale"
                             value={subsidiaryFilter}
                             onChange={e => setSubsidiaryFilter(e.target.value)}
-                            className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
+                            className="h-9 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] pl-3 pr-9 bg-white text-slate-700 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40"
                         >
                             <option value="">Toutes les filiales</option>
                             {subsidiaries.map(s => (
                                 <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
                             ))}
                         </select>
-                    )}
-                    {/* Tabs */}
-                    <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                        <TabButton view="levels" label={t('stockMovements.tabs.levels')} />
-                        <TabButton view="movements" label={t('stockMovements.tabs.movements')} />
-                        {!isSuperAdmin && <TabButton view="inventory" label={t('stockMovements.tabs.inventory')} />}
-                    </nav>
-                </div>
-            </div>
+                    ) : undefined
+                }
+            >
+                <TabBar tabs={stockTabs} active={activeTab} onChange={setActiveTab} />
+            </PageHeader>
 
             {/* Onglet Mouvements */}
             {activeTab === 'movements' && (
@@ -173,24 +165,50 @@ const Stock: React.FC = () => {
             {/* Onglet Niveaux de stock */}
             {activeTab === 'levels' && (
                         <>
-                            {/* KPI */}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <KpiCard
-                                    label="Valeur totale du stock"
-                                    value={formatCurrency(totalValue)}
-                                    sub={`${filteredItems.length} référence${filteredItems.length > 1 ? 's' : ''}`}
-                                />
-                                <KpiCard
-                                    label="Produits en rupture"
-                                    value={String(lowStockCount)}
-                                    sub={t('stock.belowThreshold')}
-                                    alert={lowStockCount > 0}
-                                />
-                                <KpiCard
-                                    label="Références en stock"
-                                    value={String(totalRefsInStock)}
-                                    sub={`sur ${filteredItems.length} référence${filteredItems.length > 1 ? 's' : ''}`}
-                                />
+                            {/* KPI + Barre de santé du stock */}
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                                <div className="lg:col-span-3">
+                                    <ErpKpiCard
+                                        label="Valeur totale du stock"
+                                        value={formatCurrency(totalValue)}
+                                        icon={<Boxes className="w-5 h-5" />}
+                                        tone="indigo"
+                                        hint={`${filteredItems.length} référence${filteredItems.length > 1 ? 's' : ''}`}
+                                        className="h-full"
+                                    />
+                                </div>
+                                <div className="lg:col-span-3">
+                                    <ErpKpiCard
+                                        label="Alertes seuil / rupture"
+                                        value={String(lowStockCount)}
+                                        icon={<AlertTriangle className="w-5 h-5" />}
+                                        tone={lowStockCount > 0 ? 'rose' : 'emerald'}
+                                        hint={t('stock.belowThreshold')}
+                                        className="h-full"
+                                    />
+                                </div>
+                                <div className="lg:col-span-2">
+                                    <ErpKpiCard
+                                        label="En stock"
+                                        value={String(totalRefsInStock)}
+                                        icon={<PackageCheck className="w-5 h-5" />}
+                                        tone="lime"
+                                        hint={`sur ${filteredItems.length} réf.`}
+                                        className="h-full"
+                                    />
+                                </div>
+                                <div className="lg:col-span-4">
+                                    <SegmentedProgressBar
+                                        title="Santé du catalogue stock"
+                                        totalValue={`${filteredItems.length} réf.`}
+                                        className="h-full flex flex-col justify-between"
+                                        segments={[
+                                            { key: 'healthy', label: 'Sain', value: healthyStockCount, barClass: 'bg-emerald-500', dotClass: 'bg-emerald-500' },
+                                            { key: 'warning', label: 'Sous seuil', value: warningStockCount, barClass: 'bg-amber-400', dotClass: 'bg-amber-400' },
+                                            { key: 'empty', label: 'Rupture', value: outOfStockCount, barClass: 'bg-rose-500', dotClass: 'bg-rose-500' },
+                                        ]}
+                                    />
+                                </div>
                             </div>
 
                             {/* Bandeau alerte ruptures */}

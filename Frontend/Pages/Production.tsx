@@ -13,6 +13,7 @@ import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { canManageProduction, canAdvanceProduction, isKanbanOrder } from '../utils/orderWorkflow';
+import { PageHeader, TabBar } from '../components/ui';
 
 type Tab = 'validation' | 'kanban';
 
@@ -106,38 +107,26 @@ const Production: React.FC = () => {
     ];
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-                <h2 className="text-3xl font-bold text-slate-800">{t('production.title')}</h2>
-
-                {/* Onglets — visibles pour le directeur de production */}
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Production & Opérations' },
+                    { label: t('production.title') },
+                ]}
+                title={t('production.title')}
+                subtitle={t(activeTab === 'validation' && isProductionDirector ? 'production.validationHelp' : 'production.kanbanHelp')}
+            >
                 {isProductionDirector && (
-                    <div className="flex gap-1 p-1 bg-slate-100 rounded-lg">
-                        <button
-                            onClick={() => setActiveTab('validation')}
-                            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors ${
-                                activeTab === 'validation'
-                                    ? 'bg-[#c6e911] text-slate-800 shadow'
-                                    : 'text-slate-600 hover:bg-slate-200'
-                            }`}
-                        >
-                            Validation
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('kanban')}
-                            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors ${
-                                activeTab === 'kanban'
-                                    ? 'bg-[#c6e911] text-slate-800 shadow'
-                                    : 'text-slate-600 hover:bg-slate-200'
-                            }`}
-                        >
-                            Kanban production
-                        </button>
-                    </div>
+                    <TabBar<Tab>
+                        active={activeTab}
+                        onChange={setActiveTab}
+                        tabs={[
+                            { value: 'validation', label: 'Validation' },
+                            { value: 'kanban', label: 'Kanban production' },
+                        ]}
+                    />
                 )}
-            </div>
-
-            <p className="text-sm text-slate-500">{t(activeTab === 'validation' && isProductionDirector ? 'production.validationHelp' : 'production.kanbanHelp')}</p>
+            </PageHeader>
 
             {/* Vue Validation */}
             {(activeTab === 'validation' && isProductionDirector) && (

@@ -29,6 +29,7 @@ import PipelineSkeleton from '../components/ui/PipelineSkeleton';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { PageHeader, TabBar, TabItem } from '../components/ui';
 
 // Les Proformas ne sont plus un onglet CRM — page autonome dans le sidebar
 // (Pages/ProformaPage.tsx), même découpage que gmo.
@@ -298,33 +299,35 @@ const Crm: React.FC = () => {
         }
     };
 
-    const TabButton: React.FC<{ view: CrmView; label: string }> = ({ view, label }) => (
-        <button
-            onClick={() => setActiveTab(view)}
-            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#c6e911] ${
-                activeTab === view
-                    ? 'bg-[#c6e911] text-slate-800 shadow'
-                    : 'bg-white text-slate-600 hover:bg-slate-100'
-            }`}
-        >
-            {label}
-        </button>
-    );
+    const crmTabs: TabItem<CrmView>[] = [
+        { value: 'dashboard', label: t('crm.tabs.dashboard') },
+        ...(!isFinancialDirector ? [
+            { value: 'leads' as CrmView, label: t('crm.tabs.leads') },
+            { value: 'accounts' as CrmView, label: t('crm.tabs.accounts') },
+            { value: 'contacts' as CrmView, label: t('crm.tabs.contacts') },
+            { value: 'contracts' as CrmView, label: t('crm.tabs.contracts') },
+            { value: 'pipeline' as CrmView, label: t('crm.tabs.pipeline') },
+            { value: 'activities' as CrmView, label: t('crm.tabs.tasks') },
+        ] : []),
+    ];
 
-    const selectClass = 'h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400';
+    const selectClass = 'h-9 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-9 text-sm text-slate-700 shadow-2xs cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400';
 
     return (
-        <div className="space-y-6">
-            <p className="text-sm text-slate-600">{t('crmJourney.guide')}</p>
-            <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-4">
-                <h2 className="text-3xl font-bold text-slate-800">{t('crm.title')}</h2>
-
-                <div className="flex flex-col items-end gap-3">
-                    {/* Filtres filiale + commercial */}
-                    {(hasGlobalScope || canFilterByCommercial) && (
-                        <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Commerce & Clients' },
+                    { label: t('crm.title') },
+                ]}
+                title={t('crm.title')}
+                subtitle={t('crmJourney.guide')}
+                actions={
+                    (hasGlobalScope || canFilterByCommercial) ? (
+                        <>
                             {hasGlobalScope && subsidiariesList && subsidiariesList.length > 0 && (
                                 <select
+                                    aria-label={t('crm.allSubsidiaries')}
                                     value={selectedSubsidiaryId}
                                     onChange={e => {
                                         setSelectedSubsidiaryId(e.target.value);
@@ -340,6 +343,7 @@ const Crm: React.FC = () => {
                             )}
                             {canFilterByCommercial && commercialUsers.length > 0 && (
                                 <select
+                                    aria-label={t('crm.allCommercials')}
                                     value={selectedSalesRepId}
                                     onChange={e => setSelectedSalesRepId(e.target.value)}
                                     className={selectClass}
@@ -352,29 +356,19 @@ const Crm: React.FC = () => {
                             )}
                             {(selectedSubsidiaryId || selectedSalesRepId) && (
                                 <button
+                                    type="button"
                                     onClick={() => { setSelectedSubsidiaryId(''); setSelectedSalesRepId(''); }}
-                                    className="h-9 px-3 text-sm text-slate-500 hover:text-slate-800 border border-slate-200 rounded-md bg-white hover:bg-slate-50 transition-colors"
+                                    className="h-9 px-3 text-sm text-slate-600 hover:text-slate-900 border border-[var(--border-strong)] rounded-[var(--radius-sm)] bg-white hover:bg-slate-50 transition-colors cursor-pointer"
                                 >
                                     {t('filter.reset')}
                                 </button>
                             )}
-                        </div>
-                    )}
-
-                    {/* Onglets */}
-                    <div className="flex items-center flex-wrap gap-2 p-1 bg-slate-200 rounded-lg self-start sm:self-auto">
-                        <TabButton view="dashboard" label={t('crm.tabs.dashboard')} />
-                        {!isFinancialDirector && <>
-                            <TabButton view="leads" label={t('crm.tabs.leads')} />
-                            <TabButton view="accounts" label={t('crm.tabs.accounts')} />
-                            <TabButton view="contacts" label={t('crm.tabs.contacts')} />
-                            <TabButton view="contracts" label={t('crm.tabs.contracts')} />
-                            <TabButton view="pipeline" label={t('crm.tabs.pipeline')} />
-                            <TabButton view="activities" label={t('crm.tabs.tasks')} />
-                        </>}
-                    </div>
-                </div>
-            </div>
+                        </>
+                    ) : undefined
+                }
+            >
+                <TabBar tabs={crmTabs} active={activeTab} onChange={setActiveTab} />
+            </PageHeader>
 
             <div>
                 {renderActiveView()}

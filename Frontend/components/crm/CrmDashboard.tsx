@@ -1,14 +1,12 @@
 import React, { useMemo } from 'react';
 import { Subsidiary, Contact, Interaction, CrmTask, CrmTaskStatus, Opportunity, OpportunityStage } from '../../types';
 import { useI18n } from '../../i18n';
-import KpiCard from '../../Pages/KpiCard';
-import IconCurrency from '../icons/IconCurrency';
 import IconFunnel from '../icons/IconFunnel';
-import IconBullhorn from '../icons/IconBullhorn';
 import IconClipboardCheck from '../icons/IconClipboardCheck';
 import IconChatBubbleLeftRight from '../icons/IconChatBubbleLeftRight';
-import IconTrendingUp from '../icons/IconTrendingUp';
 import EmptyState from '../ui/EmptyState';
+import { ErpKpiCard } from '../ui';
+import { Briefcase, Target, TrendingUp } from 'lucide-react';
 
 interface CrmDashboardProps {
     subsidiary: Subsidiary;
@@ -84,38 +82,38 @@ const CrmDashboard: React.FC<CrmDashboardProps> = ({
     );
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
             {/* KPIs */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                <KpiCard
-                    titleKey="crm.dashboard.pipelineValue"
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <ErpKpiCard
+                    label={t('crm.dashboard.pipelineValue')}
                     value={formatCurrency(kpis.pipelineValue)}
-                    change=""
-                    changeType="increase"
-                    icon={<IconCurrency className="h-8 w-8 text-blue-500" />}
+                    icon={<Briefcase className="w-5 h-5" />}
+                    tone="indigo"
+                    hint="Opportunités ouvertes"
                 />
-                <KpiCard
-                    titleKey="crm.dashboard.conversionRate"
+                <ErpKpiCard
+                    label={t('crm.dashboard.conversionRate')}
                     value={`${kpis.conversionRate.toFixed(1)}%`}
-                    change=""
-                    changeType="increase"
-                    icon={<IconTrendingUp className="h-8 w-8 text-green-500" />}
+                    icon={<TrendingUp className="w-5 h-5" />}
+                    tone="emerald"
+                    hint="Affaires gagnées vs closes"
                 />
-                <KpiCard
-                    titleKey="crm.dashboard.newOpportunities"
+                <ErpKpiCard
+                    label={t('crm.dashboard.newOpportunities')}
                     value={kpis.newOpportunities.toString()}
-                    change=""
-                    changeType="increase"
-                    icon={<IconBullhorn className="h-8 w-8 text-indigo-500" />}
+                    icon={<Target className="w-5 h-5" />}
+                    tone="lime"
+                    hint="En cours de traitement"
                 />
             </div>
 
             {/* Funnel + Tasks */}
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
                 {/* Sales Funnel */}
-                <div className="lg:col-span-3 bg-white p-6 rounded-xl shadow-md">
-                    <h3 className="font-semibold text-lg mb-5 text-slate-700 flex items-center gap-2">
-                        <IconFunnel className="h-6 w-6 text-slate-500" />
+                <div className="lg:col-span-3 bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+                    <h3 className="text-[13px] font-semibold mb-4 text-slate-900 flex items-center gap-2">
+                        <IconFunnel className="h-4 w-4 text-slate-500" />
                         {t('crm.dashboard.salesFunnel')}
                     </h3>
                     {opportunities.length === 0 ? (
@@ -148,30 +146,30 @@ const CrmDashboard: React.FC<CrmDashboardProps> = ({
                 </div>
 
                 {/* Pending Tasks */}
-                <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-md">
-                    <h3 className="font-semibold text-lg mb-4 text-slate-700 flex items-center gap-2">
-                        <IconClipboardCheck className="h-6 w-6 text-slate-500" />
+                <div className="lg:col-span-2 bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+                    <h3 className="text-[13px] font-semibold mb-4 text-slate-900 flex items-center gap-2">
+                        <IconClipboardCheck className="h-4 w-4 text-slate-500" />
                         {t('crm.dashboard.myTasks')}
                     </h3>
                     {pendingTasks.length === 0 ? (
                         <EmptyState icon="document" title={t('common.noData')} />
                     ) : (
-                        <ul className="space-y-3 overflow-y-auto max-h-72">
+                        <ul className="space-y-2.5 overflow-y-auto max-h-72">
                             {pendingTasks.map(task => (
                                 <li
                                     key={task.id}
-                                    className="flex items-start justify-between p-2 bg-slate-50 rounded-md gap-2"
+                                    className="flex items-start justify-between p-2.5 bg-slate-50/70 border border-[var(--border)] rounded-[var(--radius-md)] gap-2"
                                 >
                                     <div className="min-w-0">
-                                        <p className="font-semibold text-sm truncate">{task.title}</p>
-                                        <p className="text-xs text-slate-500 truncate">
+                                        <p className="font-medium text-xs text-slate-900 truncate">{task.title}</p>
+                                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
                                             {contactMap.get(task.contactId) ?? '—'} · {fmtDate(task.dueDate, language)}
                                         </p>
                                     </div>
                                     {!readOnly && (
                                         <button
                                             onClick={() => onUpdateTaskStatus(task.id, CrmTaskStatus.DONE)}
-                                            className="shrink-0 text-xs font-semibold text-green-600 hover:underline"
+                                            className="shrink-0 text-xs font-semibold text-emerald-600 hover:underline cursor-pointer"
                                         >
                                             {t('crm.tasks.complete')}
                                         </button>
@@ -184,9 +182,9 @@ const CrmDashboard: React.FC<CrmDashboardProps> = ({
             </div>
 
             {/* Recent Activity */}
-            <div className="bg-white p-6 rounded-xl shadow-md">
-                <h3 className="font-semibold text-lg mb-4 text-slate-700 flex items-center gap-2">
-                    <IconChatBubbleLeftRight className="h-6 w-6 text-slate-500" />
+            <div className="bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+                <h3 className="text-[13px] font-semibold mb-4 text-slate-900 flex items-center gap-2">
+                    <IconChatBubbleLeftRight className="h-4 w-4 text-slate-500" />
                     {t('crm.dashboard.recentActivity')}
                 </h3>
                 {recentInteractions.length === 0 ? (

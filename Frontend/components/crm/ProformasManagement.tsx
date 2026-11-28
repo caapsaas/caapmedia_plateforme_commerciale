@@ -28,6 +28,7 @@ import ProformaTemplateModal from './ProformaTemplateModal';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
+import { TabBar } from '../ui';
 
 const PROFORMAS_PAGE_SIZE = 10;
 const statusActionClass =
@@ -213,27 +214,17 @@ const ProformasManagement: React.FC = () => {
         )}
       </header>
 
-      <div className="flex flex-wrap gap-2 border-y border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
-        {tabs.map(({ tab, label, count }) => (
-          <button
-            type="button"
-            key={tab}
-            aria-pressed={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-slate-600 ${
-              activeTab === tab
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-            }`}
-          >
-            {label}
-            <span
-              className={`min-w-5 rounded-md px-1 text-center text-xs tabular-nums ${activeTab === tab ? 'bg-[#c6e911] text-slate-900' : 'bg-slate-200/70 text-slate-700'}`}
-            >
-              {count}
-            </span>
-          </button>
-        ))}
+      <div className="border-y border-[var(--border)] bg-white px-4 pt-2 sm:px-6">
+        <TabBar<ProformaTab>
+          variant="underline"
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={tabs.map(({ tab, label, count }) => ({
+            value: tab,
+            label,
+            badge: count,
+          }))}
+        />
       </div>
 
       <div className="overflow-x-auto" aria-busy={isLoading}>
