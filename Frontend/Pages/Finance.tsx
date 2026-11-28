@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FinanceView, Subsidiary, UserRole } from '../types';
 import { useI18n } from '../i18n';
 import { useAuth } from '../context/AuthContext';
@@ -21,38 +21,28 @@ import CashRemittanceManagement from '../components/finance/CashRemittanceManage
 import TreasuryManagement from '../components/finance/TreasuryManagement';
 import PendingTransactionsPanel from '../components/finance/PendingTransactionsPanel';
 import CashflowProfitabilityView from '../components/finance/CashflowProfitabilityView';
-import TabBar, { TabItem } from '../components/ui/TabBar';
-import { PageHeader } from '../components/ui';
+import { PageHeader, TabBar, TabItem } from '../components/ui';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 
 import IconCoins from '../components/icons/IconCoins';
 import IconTruckCoins from '../components/icons/IconTruckCoins';
 import IconDocumentText from '../components/icons/IconDocumentText';
-import IconCurrency from '../components/icons/IconCurrency';
 import IconScale from '../components/icons/IconScale';
-import IconWallet from '../components/icons/IconWallet';
-import IconCash from '../components/icons/IconCash';
 import IconFinance from '../components/icons/IconFinance';
 
-// Trésorerie/Décaissement, Créances Clients et rapports Bilan/Compte de
-// résultat sont désormais des pages autonomes du sidebar (Analyse,
-// Décaissement, Créances Clients — voir Pages/Disbursement.tsx,
-// Pages/CreditHistoryPage.tsx) : retirés d'ici pour ne pas dupliquer le même
-// contenu à deux endroits.
+type FinanceDomain = 'pilotage' | 'debts' | 'treasury' | 'expenses' | 'taxes';
+
 const Finance: React.FC = () => {
     const { t } = useI18n();
     const { subsidiary, user } = useAuth();
     const activeRole = user?.activeRole ?? user?.userRole;
-    // Le CAISSIER n'a accès qu'aux remises de caisse (voir CashRemittanceManagement) —
-    // même logique de restriction par onglet que gmo (components/Finance.tsx::availableTabs).
     const isCaissier = activeRole === UserRole.CAISSIER;
+    const isSuperAdmin = activeRole === UserRole.SUPER_ADMIN;
+
     const [activeTab, setActiveTab] = useState<FinanceView>(
         isCaissier ? FinanceView.CASH_REMITTANCES : FinanceView.SUPPLIERS,
     );
     const [subsidiaryFilter, setSubsidiaryFilter] = useState('');
-
-    // activeRole prime sur userRole (apercu de role SUPER_ADMIN, voir Purchasing.tsx pour le meme correctif).
-    const isSuperAdmin = (user?.activeRole ?? user?.userRole) === UserRole.SUPER_ADMIN;
 
     const { data: subsidiaries = [] } = useQuery<Subsidiary[]>({
         queryKey: ['subsidiaries-list'],
@@ -64,16 +54,9 @@ const Finance: React.FC = () => {
         ? (subsidiaries.find(s => s.id === subsidiaryFilter) ?? subsidiaries[0] ?? null)
         : (subsidiary ?? null);
 
-    // Dettes fournisseur : contrairement aux autres onglets (qui exigent une
-    // filiale précise), le SUPER_ADMIN doit pouvoir voir une vue consolidée
-    // "Toutes les filiales" — sinon le sélecteur retombe silencieusement sur
-    // subsidiaries[0] et les dettes (payées ou non) des autres filiales
-    // semblent "ne jamais s'afficher". `null` = consolidé, voir SupplierDebts.tsx.
     const supplierDebtsSubsidiary: Subsidiary | null =
         isSuperAdmin && !subsidiaryFilter ? null : effectiveSubsidiary;
 
-    // Le CAISSIER n'a droit qu'aux remises de caisse — pas la peine de charger
-    // le reste (endpoints de toute façon inaccessibles à ce rôle).
     const { data: expenseRecords = [], isLoading: isLoadingExpenses } = useQuery<ExpenseRecord[]>({
         queryKey: ['expenseRecords', effectiveSubsidiary?.id],
         queryFn: ({ signal }) => getExpenses(effectiveSubsidiary?.id, signal),
@@ -98,27 +81,68 @@ const Finance: React.FC = () => {
         enabled: !!effectiveSubsidiary && !isCaissier,
     });
 
-    const allTabs: TabItem<FinanceView>[] = [
-        { value: FinanceView.PILOTAGE,              label: t('finance.pilotage.tabTitle'),    icon: <IconScale className="h-4 w-4" /> },
-        { value: FinanceView.SUPPLIERS,             label: t('finance.supplierDebts'),        icon: <IconTruckCoins className="h-4 w-4" /> },
-        { value: FinanceView.LONG_TERM_DEBTS,       label: t('supplierDebts.longTerm.tabTitle'), icon: <IconTruckCoins className="h-4 w-4" /> },
-        { value: FinanceView.PREFINANCEMENT,        label: t('finance.prefinancement'),       icon: <IconCoins className="h-4 w-4" /> },
-        // Trésorerie (comptes cliquables pour l'historique) : réservée au
-        // SUPER_ADMIN — vue consolidée multi-filiales, comme gmo
-        // (Finance.tsx::treasury, restreint au siège).
-        ...(isSuperAdmin ? [{ value: FinanceView.TREASURY, label: t('treasury.management.title'), icon: <IconFinance className="h-4 w-4" /> }] : []),
-        { value: FinanceView.EXPENSE_BOX,           label: t('expenseBoxDisbursement.title'), icon: <IconWallet className="h-4 w-4" /> },
-        { value: FinanceView.CASH_REMITTANCES,      label: t('cashRemittance.title'),         icon: <IconCash className="h-4 w-4" /> },
-        { value: FinanceView.EXPENSES,              label: t('finance.expenses'),             icon: <IconDocumentText className="h-4 w-4" /> },
-        { value: FinanceView.RECURRING_EXPENSES,    label: t('recurringExpenses.title'),      icon: <IconDocumentText className="h-4 w-4" /> },
-        { value: FinanceView.TAX_TRANSPARENCY,      label: t('taxTransparency.title'),        icon: <IconScale className="h-4 w-4" /> },
-        { value: FinanceView.EXTERNAL_TRANSACTIONS, label: t('finance.externalTransactions'), icon: <IconCurrency className="h-4 w-4" /> },
-    ];
+    // Regroupement ergonomique en 5 pôles (1 seule ligne lisible au lieu de 11 onglets)
+    // + sous-onglets underline contextuels uniquement lorsqu'un pôle regroupe plusieurs vues.
+    const domainByView: Partial<Record<FinanceView, FinanceDomain>> = {
+        [FinanceView.PILOTAGE]: 'pilotage',
+        [FinanceView.SUPPLIERS]: 'debts',
+        [FinanceView.LONG_TERM_DEBTS]: 'debts',
+        [FinanceView.PREFINANCEMENT]: 'debts',
+        [FinanceView.TREASURY]: 'treasury',
+        [FinanceView.EXPENSE_BOX]: 'treasury',
+        [FinanceView.CASH_REMITTANCES]: 'treasury',
+        [FinanceView.EXTERNAL_TRANSACTIONS]: 'treasury',
+        [FinanceView.EXPENSES]: 'expenses',
+        [FinanceView.RECURRING_EXPENSES]: 'expenses',
+        [FinanceView.TAX_TRANSPARENCY]: 'taxes',
+    };
 
-    // Le CAISSIER ne voit que les remises de caisse, comme sur gmo.
-    const tabs = isCaissier
-        ? allTabs.filter(tab => tab.value === FinanceView.CASH_REMITTANCES)
-        : allTabs;
+    const subTabsByDomain = useMemo<Record<FinanceDomain, TabItem<FinanceView>[]>>(() => ({
+        pilotage: [
+            { value: FinanceView.PILOTAGE, label: t('finance.pilotage.tabTitle') },
+        ],
+        debts: [
+            { value: FinanceView.SUPPLIERS, label: t('finance.supplierDebts') },
+            { value: FinanceView.LONG_TERM_DEBTS, label: t('supplierDebts.longTerm.tabTitle') },
+            { value: FinanceView.PREFINANCEMENT, label: t('finance.prefinancement') },
+        ],
+        treasury: [
+            ...(isSuperAdmin ? [{ value: FinanceView.TREASURY, label: t('treasury.management.title') }] : []),
+            { value: FinanceView.EXPENSE_BOX, label: t('expenseBoxDisbursement.title') },
+            { value: FinanceView.CASH_REMITTANCES, label: t('cashRemittance.title') },
+            { value: FinanceView.EXTERNAL_TRANSACTIONS, label: t('finance.externalTransactions') },
+        ],
+        expenses: [
+            { value: FinanceView.EXPENSES, label: t('finance.expenses') },
+            { value: FinanceView.RECURRING_EXPENSES, label: t('recurringExpenses.title') },
+        ],
+        taxes: [
+            { value: FinanceView.TAX_TRANSPARENCY, label: t('taxTransparency.title') },
+        ],
+    }), [isSuperAdmin, t]);
+
+    const domainTabs: TabItem<FinanceDomain>[] = useMemo(() => {
+        if (isCaissier) {
+            return [{ value: 'treasury', label: t('cashRemittance.title'), icon: <IconFinance className="h-4 w-4" /> }];
+        }
+        return [
+            { value: 'pilotage', label: t('finance.pilotage.tabTitle'), icon: <IconScale className="h-4 w-4" /> },
+            { value: 'debts', label: 'Dettes & Engagements', icon: <IconTruckCoins className="h-4 w-4" /> },
+            { value: 'treasury', label: 'Trésorerie & Caisses', icon: <IconCoins className="h-4 w-4" /> },
+            { value: 'expenses', label: 'Charges & Dépenses', icon: <IconDocumentText className="h-4 w-4" /> },
+            { value: 'taxes', label: t('taxTransparency.title'), icon: <IconScale className="h-4 w-4" /> },
+        ];
+    }, [isCaissier, t]);
+
+    const activeDomain: FinanceDomain = isCaissier ? 'treasury' : (domainByView[activeTab] ?? 'debts');
+    const currentSubTabs = isCaissier ? [] : (subTabsByDomain[activeDomain] ?? []);
+
+    const handleDomainChange = (nextDomain: FinanceDomain) => {
+        const candidates = subTabsByDomain[nextDomain];
+        if (candidates && candidates.length > 0) {
+            setActiveTab(candidates[0].value);
+        }
+    };
 
     const renderContent = () => {
         if (activeTab === FinanceView.PILOTAGE) {
@@ -159,7 +183,7 @@ const Finance: React.FC = () => {
                     { label: t('finance.title') },
                 ]}
                 title={t('finance.title')}
-                subtitle="Gestion des charges, dettes, trésorerie et rapports fiscaux."
+                subtitle="Gestion des dettes, trésorerie, charges et obligations fiscales."
                 actions={
                     isSuperAdmin && subsidiaries.length > 0 ? (
                         <select
@@ -176,19 +200,32 @@ const Finance: React.FC = () => {
                     ) : undefined
                 }
             >
-                <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
+                <TabBar<FinanceDomain>
+                    tabs={domainTabs}
+                    active={activeDomain}
+                    onChange={handleDomainChange}
+                />
             </PageHeader>
 
-            {/* Panel de validation des paiements bancaires (SUPER_ADMIN uniquement) */}
+            {currentSubTabs.length > 1 && (
+                <div className="bg-white px-5 pt-2 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+                    <TabBar<FinanceView>
+                        variant="underline"
+                        tabs={currentSubTabs}
+                        active={activeTab}
+                        onChange={setActiveTab}
+                    />
+                </div>
+            )}
+
             {isSuperAdmin && (
                 <PendingTransactionsPanel subsidiaryId={subsidiaryFilter || undefined} />
             )}
 
-            {/* Contenu */}
             {activeTab === FinanceView.TREASURY ? (
                 renderContent()
             ) : isSuperAdmin && !effectiveSubsidiary ? (
-                <div className="flex flex-col items-center justify-center py-20 bg-white border border-dashed border-slate-200 rounded-xl text-center">
+                <div className="flex flex-col items-center justify-center py-20 bg-white border border-dashed border-slate-200 rounded-[var(--radius-lg)] text-center">
                     <IconScale className="h-8 w-8 text-slate-300 mb-3" />
                     <p className="text-sm font-semibold text-slate-500">Sélectionnez une filiale</p>
                     <p className="text-xs text-slate-400 mt-1">Choisissez une filiale pour consulter ses données financières.</p>
@@ -196,7 +233,7 @@ const Finance: React.FC = () => {
                         <select
                             value={subsidiaryFilter}
                             onChange={e => setSubsidiaryFilter(e.target.value)}
-                            className="mt-4 text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
+                            className="mt-4 h-9 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] px-3 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
                         >
                             <option value="">Toutes les filiales</option>
                             {subsidiaries.map(s => (

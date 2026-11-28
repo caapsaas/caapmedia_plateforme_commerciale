@@ -16,6 +16,7 @@ import EmployeeDatabaseModern from '../components/hr/EmployeeDatabaseModern';
 import PreHireTrainingManagement from '../components/hr/PreHireTrainingManagement';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
+import { PageHeader, TabBar } from '../components/ui';
 
 type HrView = 'employees' | 'pre-hire-training' | 'attendance-cards' | 'attendance-history' | 'payroll' | 'absences';
 
@@ -123,47 +124,45 @@ const HrManagement: React.FC = () => {
         }
     };
 
-    const TabButton: React.FC<{ view: HrView; label: string }> = ({ view, label }) => (
-        <button
-            onClick={() => setActiveTab(view)}
-            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#c6e911] ${
-                activeTab === view
-                    ? 'bg-[#c6e911] text-slate-800 shadow'
-                    : 'bg-white text-slate-600 hover:bg-slate-100'
-            }`}
-        >
-            {label}
-        </button>
-    );
-
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
             {/* N'afficher les onglets et le contenu que si on n'est pas sur une route enfant */}
             {!isChildRoute && (
                 <>
-                    <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                        <div>
-                            <h2 className="text-3xl font-bold text-slate-800">{t('hr.title')}</h2>
-                            <p className="mt-1 text-sm text-slate-500">{t('hr.activeSubsidiary')} : <span className="font-semibold text-slate-700">{activeSubsidiary?.subsidiaryName || activeSubsidiary?.name}</span></p>
-                        </div>
-                        {isSuperAdmin && (
-                            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                                {t('hr.activeSubsidiary')}
-                                <select value={selectedSubsidiaryId} onChange={(event) => setSelectedSubsidiaryId(event.target.value)} className="min-w-56 rounded-md border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#c6e911]">
+                    <PageHeader
+                        breadcrumbs={[
+                            { label: 'RH, Projets & Secrétariat' },
+                            { label: t('hr.title') },
+                        ]}
+                        title={t('hr.title')}
+                        subtitle={`${t('hr.activeSubsidiary')} : ${activeSubsidiary?.subsidiaryName || activeSubsidiary?.name}`}
+                        actions={
+                            isSuperAdmin ? (
+                                <select
+                                    aria-label={t('hr.activeSubsidiary')}
+                                    value={selectedSubsidiaryId}
+                                    onChange={(event) => setSelectedSubsidiaryId(event.target.value)}
+                                    className="h-9 min-w-52 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-9 text-sm text-slate-700 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40"
+                                >
                                     <option value="" disabled>{t('hr.selectSubsidiary')}</option>
                                     {subsidiaries.map((item) => <option key={item.id} value={item.id}>{item.subsidiaryName || item.name}</option>)}
                                 </select>
-                            </label>
-                        )}
-                        <div className="flex items-center flex-wrap gap-2 p-1 bg-slate-200 rounded-lg self-start sm:self-center">
-                            <TabButton view="employees" label={t('hr.tabs.employees')} />
-                            <TabButton view="pre-hire-training" label={t('hr.tabs.preHireTraining')} />
-                            <TabButton view="attendance-cards" label={t('hr.tabs.attendance_cards')} />
-                            <TabButton view="attendance-history" label={t('hr.tabs.attendance_history')} />
-                            <TabButton view="absences" label={t('hr.tabs.absences')} />
-                            <TabButton view="payroll" label={t('hr.tabs.payroll')} />
-                        </div>
-                    </div>
+                            ) : undefined
+                        }
+                    >
+                        <TabBar<HrView>
+                            active={activeTab}
+                            onChange={setActiveTab}
+                            tabs={[
+                                { value: 'employees', label: t('hr.tabs.employees') },
+                                { value: 'pre-hire-training', label: t('hr.tabs.preHireTraining') },
+                                { value: 'attendance-cards', label: t('hr.tabs.attendance_cards') },
+                                { value: 'attendance-history', label: t('hr.tabs.attendance_history') },
+                                { value: 'absences', label: t('hr.tabs.absences') },
+                                { value: 'payroll', label: t('hr.tabs.payroll') },
+                            ]}
+                        />
+                    </PageHeader>
 
                     <div>
                         {renderActiveView()}

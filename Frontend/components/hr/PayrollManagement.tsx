@@ -21,6 +21,8 @@ import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import { ErpKpiCard, SegmentedProgressBar } from '../ui';
+import { Banknote, Clock, Users, Wallet } from 'lucide-react';
 
 interface ProcessPayrollResponse {
   count: number;
@@ -413,39 +415,65 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
         </div>
       </section>
 
-      {/* Résumé */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">{t('hr.payroll.records')}</p>
-          <p className="mt-2 text-xl font-semibold text-slate-900">
-            {filteredPayrolls.length}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">{t('hr.payroll.totalGross')}</p>
-          <p className="mt-2 text-lg font-semibold text-slate-900">
-            {formatCurrency(summary.totalGross)}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">{t('hr.payroll.totalDeductions')}</p>
-          <p className="mt-2 text-lg font-semibold text-slate-900">
-            {formatCurrency(summary.totalDeductions)}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/60 p-4 shadow-sm">
-          <p className="text-xs font-medium text-emerald-700">{t('hr.payroll.totalNet')}</p>
-          <p className="mt-2 text-lg font-semibold text-emerald-900">
-            {formatCurrency(summary.totalNet)}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-4 shadow-sm">
-          <p className="text-xs font-medium text-amber-700">{t('hr.payroll.pending')}</p>
-          <p className="mt-2 text-xl font-semibold text-amber-900">
-            {summary.pendingCount}
-          </p>
-        </div>
+      {/* Résumé Paie ERP (modèle Payroll Overview) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <ErpKpiCard
+          label={t('hr.payroll.records')}
+          value={filteredPayrolls.length}
+          icon={<Users className="w-5 h-5" />}
+          tone="indigo"
+          hint={`${summary.paidCount} payée(s) · ${summary.pendingCount} en attente`}
+        />
+        <ErpKpiCard
+          label={t('hr.payroll.totalGross')}
+          value={formatCurrency(summary.totalGross)}
+          icon={<Wallet className="w-5 h-5" />}
+          tone="sky"
+          hint={`Retenues : ${formatCurrency(summary.totalDeductions)}`}
+        />
+        <ErpKpiCard
+          label={t('hr.payroll.totalNet')}
+          value={formatCurrency(summary.totalNet)}
+          icon={<Banknote className="w-5 h-5" />}
+          tone="emerald"
+          hint="Net à verser"
+        />
+        <ErpKpiCard
+          label={t('hr.payroll.pending')}
+          value={summary.pendingCount}
+          icon={<Clock className="w-5 h-5" />}
+          tone={summary.pendingCount > 0 ? 'amber' : 'lime'}
+          hint={summary.pendingCount > 0 ? 'Signatures en attente' : 'Toutes soldées'}
+          actionLabel={summary.pendingCount > 0 ? 'Signer' : undefined}
+          onClick={summary.pendingCount > 0 ? () => navigate({ to: '/dashboard/hr/signing' }) : undefined}
+        />
       </div>
+
+      <SegmentedProgressBar
+        title="Avancement des versements de paie"
+        totalLabel={`${filteredPayrolls.length} bulletin(s)`}
+        totalValue={formatCurrency(summary.totalNet)}
+        segments={[
+          {
+            key: 'paid',
+            label: 'Payées',
+            countLabel: `${summary.paidCount} bull.`,
+            value: summary.paidCount,
+            formattedValue: `${summary.paidCount}`,
+            barClass: 'bg-emerald-500',
+            dotClass: 'bg-emerald-500',
+          },
+          {
+            key: 'pending',
+            label: 'En attente',
+            countLabel: `${summary.pendingCount} bull.`,
+            value: summary.pendingCount,
+            formattedValue: `${summary.pendingCount}`,
+            barClass: 'bg-amber-400',
+            dotClass: 'bg-amber-400',
+          },
+        ]}
+      />
 
       {/* Recherche */}
       <div className="no-print">

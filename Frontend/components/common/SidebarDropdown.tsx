@@ -41,7 +41,7 @@ const SidebarDropdown: React.FC<SidebarDropdownProps> = ({
   const isItemActive = (item: SidebarDropdownItem) =>
     item.to === '/dashboard/' ? currentPath === '/dashboard'
       : item.exact ? currentPath === item.to
-      : currentPath.startsWith(item.to);
+      : currentPath === item.to || currentPath.startsWith(`${item.to}/`);
   const hasActiveItem = items.some(isItemActive);
 
   useEffect(() => {

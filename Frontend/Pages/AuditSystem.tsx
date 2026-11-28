@@ -7,6 +7,7 @@ import {
   Card,
   DataTable,
   DataTableColumn,
+  PageHeader,
   TabBar,
 } from '../components/ui';
 import IntegrationSettings from './IntegrationSettings';
@@ -165,41 +166,39 @@ const AuditSystem: React.FC = () => {
   const authTotal = authAuditQuery.data?.total ?? 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--foreground)]">
-            {t('auditPage.title')}
-          </h1>
-          <p className="text-sm text-[var(--muted-foreground)] mt-1">
-            {t('auditPage.subtitle')}
-          </p>
-        </div>
-      </div>
-
-      <TabBar<AuditTab>
-        active={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          {
-            value: 'business',
-            label: t('auditPage.tabs.businessAudit'),
-            icon: <ShieldCheck className="w-4 h-4" />,
-            badge: activeTab === 'business' ? businessTotal : undefined,
-          },
-          {
-            value: 'auth',
-            label: t('auditPage.tabs.authSecurity'),
-            icon: <KeyRound className="w-4 h-4" />,
-            badge: activeTab === 'auth' ? authTotal : undefined,
-          },
-          {
-            value: 'integrations',
-            label: t('auditPage.tabs.integrations'),
-            icon: <Plug className="w-4 h-4" />,
-          },
+    <div className="space-y-5">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Gouvernance & Paramètres', to: '/dashboard/configuration' },
+          { label: t('auditPage.title') },
         ]}
-      />
+        title={t('auditPage.title')}
+        subtitle={t('auditPage.subtitle')}
+      >
+        <TabBar<AuditTab>
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            {
+              value: 'business',
+              label: t('auditPage.tabs.businessAudit'),
+              icon: <ShieldCheck className="w-4 h-4" />,
+              badge: activeTab === 'business' ? businessTotal : undefined,
+            },
+            {
+              value: 'auth',
+              label: t('auditPage.tabs.authSecurity'),
+              icon: <KeyRound className="w-4 h-4" />,
+              badge: activeTab === 'auth' ? authTotal : undefined,
+            },
+            {
+              value: 'integrations',
+              label: t('auditPage.tabs.integrations'),
+              icon: <Plug className="w-4 h-4" />,
+            },
+          ]}
+        />
+      </PageHeader>
 
       {activeTab === 'business' && (
         <div className="space-y-4">
@@ -217,7 +216,7 @@ const AuditSystem: React.FC = () => {
                     setBusinessPage(0);
                   }}
                   placeholder="Ex: TREASURY_VALIDATED, USER_TRANSFER"
-                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-[var(--radius-sm)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                  className="w-full h-9 px-3 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 />
               </div>
               <div>
@@ -232,7 +231,7 @@ const AuditSystem: React.FC = () => {
                     setBusinessPage(0);
                   }}
                   placeholder="Ex: FinancialTransaction, Supplier, User"
-                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-[var(--radius-sm)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                  className="w-full h-9 px-3 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 />
               </div>
               <div>
@@ -248,15 +247,15 @@ const AuditSystem: React.FC = () => {
                       setActorEmailFilter(e.target.value);
                       setBusinessPage(0);
                     }}
-                    placeholder="admin@caapmedia.com"
-                    className="w-full pl-9 pr-3 py-2 text-sm border border-[var(--border)] rounded-[var(--radius-sm)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                    placeholder="Ex: utilisateur@domaine.com"
+                    className="w-full h-9 pl-9 pr-3 text-sm border border-[var(--border-strong)] rounded-[var(--radius-sm)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   />
                 </div>
               </div>
               <div className="flex justify-end">
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
                   onClick={() => {
                     setActionFilter('');
