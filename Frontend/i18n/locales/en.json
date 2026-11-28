@@ -1908,6 +1908,7 @@
     }
   },
   "analytics": {
+    "subtitle": "Commercial, operational and treasury overview.",
     "allSubsidiaries": "All subsidiaries",
     "periods": {
       "selectDates": "Select a start date and an end date.",

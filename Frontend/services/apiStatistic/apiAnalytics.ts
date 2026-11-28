@@ -32,11 +32,70 @@ export interface StockByCategoryData {
     };
 }
 
+export interface DashboardStockSummary {
+    totalItems: number;
+    totalQuantity: number;
+    lowStockCount: number;
+    outOfStockCount: number;
+}
+
+export interface DashboardAlerts {
+    pendingBankTransactionsCount: number;
+    pendingOrdersValidationCount: number;
+    pendingPurchaseOrdersCount: number;
+    lowStockCount: number;
+    overdueSupplierDebtsCount: number;
+    overdueSupplierDebtsAmount: number;
+    pendingAccountingRequestsCount: number;
+}
+
+export interface DashboardSummaries {
+    topSellingProducts: {
+        productName: string;
+        quantity: number;
+        revenue: number;
+    }[];
+    productionOrdersProgress: {
+        id: string;
+        reference: string;
+        customerName: string;
+        totalAmount: number;
+        status: string;
+        productionStatus: string;
+        progressPct: number;
+        orderDate: string;
+    }[];
+    upcomingSupplierDebts: {
+        id: string;
+        supplierName: string;
+        invoiceId: string;
+        dueDate: string;
+        amount: number;
+        status: string;
+    }[];
+    lowStockAlerts: {
+        id: string;
+        name: string;
+        category: string;
+        stock: number;
+        minThreshold: number;
+    }[];
+}
+
 export interface DashboardStats {
     totalSales: number;
     netRevenue: number;
+    salesDeltaPct?: number | null;
+    totalPurchases?: number;
+    purchasesDeltaPct?: number | null;
     newCustomers: number;
+    customersDeltaPct?: number | null;
+    treasuryTotal?: number;
+    activeOrdersCount?: number;
     stockValue: number;
+    stockSummary?: DashboardStockSummary;
+    alerts?: DashboardAlerts;
+    summaries?: DashboardSummaries;
     salesPerformance: SalesPerformanceData[];
     stockDistribution: Record<string, number>;
     stockByCategory: StockByCategoryData[];

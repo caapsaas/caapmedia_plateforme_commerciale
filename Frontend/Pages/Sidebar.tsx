@@ -124,7 +124,7 @@ const NavLink: React.FC<{
 const isNavItemActive = (item: NavItem, currentPath: string): boolean =>
   item.to === '/dashboard/' ? currentPath === '/dashboard'
     : item.exact ? currentPath === item.to
-    : currentPath.startsWith(item.to);
+    : currentPath === item.to || currentPath.startsWith(`${item.to}/`);
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 

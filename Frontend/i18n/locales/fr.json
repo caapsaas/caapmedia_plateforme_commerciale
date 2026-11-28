@@ -1908,6 +1908,7 @@
     }
   },
   "analytics": {
+    "subtitle": "Vue d’ensemble commerciale, opérationnelle et trésorerie.",
     "allSubsidiaries": "Toutes les filiales",
     "periods": {
       "selectDates": "Sélectionnez une date de début et une date de fin.",

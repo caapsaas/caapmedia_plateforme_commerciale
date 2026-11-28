@@ -11,6 +11,7 @@ import IconPrint from '../icons/IconPrint';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
+import { TabBar } from '../ui';
 
 interface TreasuryAccountsAndTransactionsProps {
   subsidiary: Subsidiary;
@@ -105,29 +106,21 @@ const TreasuryAccountsAndTransactions: React.FC<TreasuryAccountsAndTransactionsP
 
   return (
     <div className="space-y-5">
-      <div className="bg-white p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-5">
-          <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
-          <div className="flex space-x-1 p-1 bg-[var(--muted)] border border-[var(--border)] rounded-[var(--radius-md)]">
-            <button
-              type="button"
-              onClick={() => setSubTab('accounts')}
-              className={`px-3.5 py-1.5 text-[13px] rounded-[var(--radius-sm)] transition-colors cursor-pointer ${
-                subTab === 'accounts' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'font-medium text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {title}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setSubTab('transactions'); setPage(1); }}
-              className={`px-3.5 py-1.5 text-[13px] rounded-[var(--radius-sm)] transition-colors cursor-pointer ${
-                subTab === 'transactions' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'font-medium text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {t('sidebar.transactions')}
-            </button>
-          </div>
+      <div className="bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
+          <h3 className="text-[13px] font-semibold text-slate-900">{title}</h3>
+          <TabBar<'accounts' | 'transactions'>
+            variant="underline"
+            active={subTab}
+            onChange={(val) => {
+              setSubTab(val);
+              if (val === 'transactions') setPage(1);
+            }}
+            tabs={[
+              { value: 'accounts', label: title },
+              { value: 'transactions', label: t('sidebar.transactions') },
+            ]}
+          />
         </div>
 
         {subTab === 'accounts' ? (

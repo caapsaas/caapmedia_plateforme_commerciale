@@ -7,8 +7,9 @@ import PeriodFilter from '../components/filters/PeriodFilter';
 import DashboardView from '../components/analytics/DashboardView';
 import TreasuryAccountsAndTransactions from '../components/analytics/TreasuryAccountsAndTransactions';
 import DashboardViewSkeleton from '../components/analytics/DashboardViewSkeleton';
-import { getDashboardStats, PeriodFilter as PeriodFilterType } from '../services/apiStatistic/apiAnalytics';
+import { PeriodFilter as PeriodFilterType, getDashboardStats } from '../services/apiStatistic/apiAnalytics';
 import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
+import { PageHeader, TabBar, TabItem } from '../components/ui';
 
 // "Analyse" — Tableau de bord + suivi des comptes de trésorerie (Banque,
 // Coffre-fort, Caisse, Caisse dépense). L'analyse des ventes/achats vit
@@ -83,7 +84,7 @@ const Analytics: React.FC = () => {
 
         switch (activeTab) {
             case 'dashboard':
-                return dashboardData ? <DashboardView data={dashboardData} /> : null;
+                return dashboardData ? <DashboardView data={dashboardData} onNavigateTab={setActiveTab} /> : null;
             case 'banks':
                 return <TreasuryAccountsAndTransactions subsidiary={subsidiary} accountType={AccountType.BANQUE} title={t('analytics.tabs.banks')} period={selectedPeriod} startDate={startDate || undefined} endDate={endDate || undefined} />;
             case 'safe':
@@ -95,70 +96,57 @@ const Analytics: React.FC = () => {
             case 'expenseBox':
                 return <TreasuryAccountsAndTransactions subsidiary={subsidiary} accountType={AccountType.EXPENSE_BOX} title={t('analytics.tabs.expenseBox')} period={selectedPeriod} startDate={startDate || undefined} endDate={endDate || undefined} />;
             default:
-                return dashboardData ? <DashboardView data={dashboardData} /> : null;
+                return dashboardData ? <DashboardView data={dashboardData} onNavigateTab={setActiveTab} /> : null;
         }
     };
 
-    const TABS: { view: AnalyticsView; label: string }[] = [
-        { view: 'dashboard', label: t('analytics.tabs.dashboard') },
-        { view: 'banks', label: t('analytics.tabs.banks') },
-        { view: 'safe', label: t('analytics.tabs.safe') },
-        { view: 'cash', label: t('analytics.tabs.cash') },
-        { view: 'expenseBox', label: t('analytics.tabs.expenseBox') },
+    const TABS: TabItem<AnalyticsView>[] = [
+        { value: 'dashboard', label: t('analytics.tabs.dashboard') },
+        { value: 'banks', label: t('analytics.tabs.banks') },
+        { value: 'safe', label: t('analytics.tabs.safe') },
+        { value: 'cash', label: t('analytics.tabs.cash') },
+        { value: 'expenseBox', label: t('analytics.tabs.expenseBox') },
     ];
-
-    const TabButton: React.FC<{ view: AnalyticsView; label: string }> = ({ view, label }) => {
-        const isActive = activeTab === view;
-        return (
-            <button
-                type="button"
-                onClick={() => setActiveTab(view)}
-                className={`whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-[var(--radius-sm)] text-[13px] cursor-pointer transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                    isActive
-                        ? 'bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold shadow-2xs'
-                        : 'font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-white/80'
-                }`}
-            >
-                {label}
-            </button>
-        );
-    };
 
     return (
         <div className="space-y-5">
-            <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('analytics.title')}</h1>
-                <div className="flex flex-wrap items-center gap-3">
-                    {hasGlobalScope && subsidiariesList && subsidiariesList.length > 0 && (
-                        <select
-                            value={selectedSubsidiaryId}
-                            onChange={e => setSelectedSubsidiaryId(e.target.value)}
-                            className="h-9 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-9 text-sm text-slate-700 shadow-2xs cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400"
-                        >
-                            <option value="">{t('analytics.allSubsidiaries')}</option>
-                            {subsidiariesList.map(s => (
-                                <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                            ))}
-                        </select>
-                    )}
-                    <PeriodFilter
-                        period={selectedPeriod}
-                        onPeriodChange={handlePeriodChange}
-                        startDate={startDate}
-                        onStartDateChange={handleStartDateChange}
-                        endDate={endDate}
-                        onEndDateChange={handleEndDateChange}
-                    />
-                </div>
-            </div>
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'Cockpit' },
+                    { label: t('analytics.title') },
+                ]}
+                title={t('analytics.title')}
+                subtitle={t('analytics.subtitle')}
+                actions={
+                    <>
+                        {hasGlobalScope && subsidiariesList && subsidiariesList.length > 0 && (
+                            <select
+                                aria-label={t('analytics.allSubsidiaries')}
+                                value={selectedSubsidiaryId}
+                                onChange={e => setSelectedSubsidiaryId(e.target.value)}
+                                className="h-9 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white pl-3 pr-9 text-sm text-slate-700 shadow-2xs cursor-pointer hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400"
+                            >
+                                <option value="">{t('analytics.allSubsidiaries')}</option>
+                                {subsidiariesList.map(s => (
+                                    <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
+                                ))}
+                            </select>
+                        )}
+                        <PeriodFilter
+                            period={selectedPeriod}
+                            onPeriodChange={handlePeriodChange}
+                            startDate={startDate}
+                            onStartDateChange={handleStartDateChange}
+                            endDate={endDate}
+                            onEndDateChange={handleEndDateChange}
+                        />
+                    </>
+                }
+            >
+                <TabBar tabs={TABS} active={activeTab} onChange={setActiveTab} />
+            </PageHeader>
 
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--muted)] border border-[var(--border)] rounded-[var(--radius-md)]" role="tablist" aria-label="Tabs">
-                {TABS.map(tab => (
-                    <TabButton key={tab.view} view={tab.view} label={tab.label} />
-                ))}
-            </div>
-
-            <div className="mt-6">
+            <div>
                 {renderActiveView()}
             </div>
         </div>

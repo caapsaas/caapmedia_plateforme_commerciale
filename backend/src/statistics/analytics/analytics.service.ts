@@ -1,20 +1,33 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { PeriodFilterDto, PeriodFilter } from './dto/period-filter.dto';
-import { OrderStatus, Prisma, User } from '@prisma/client';
+import {
+  OrderStatus,
+  Prisma,
+  ProductionStatus,
+  PurchaseOrderStatus,
+  TransactionStatus,
+  User,
+  UserRole,
+} from '@prisma/client';
 import {
   startOfMonth,
   endOfMonth,
   startOfYear,
   endOfYear,
   subMonths,
+  subDays,
+  subYears,
 } from 'date-fns';
 import {
   resolveEffectiveSubsidiaryId,
   resolveScopeContext,
 } from 'src/common/utils/subsidiary-scope';
-import { UserRole } from '@prisma/client';
-import { endOfDateInput, lastCalendarDays, startOfDateInput } from 'src/common/utils/date-period.util';
+import {
+  endOfDateInput,
+  lastCalendarDays,
+  startOfDateInput,
+} from 'src/common/utils/date-period.util';
 
 @Injectable()
 export class AnalyticsService {
@@ -35,13 +48,14 @@ export class AnalyticsService {
       case PeriodFilter.THIS_MONTH:
         dateFilter = { gte: startOfMonth(now), lte: endOfMonth(now) };
         break;
-      case PeriodFilter.LAST_MONTH:
+      case PeriodFilter.LAST_MONTH: {
         const lastMonth = subMonths(now, 1);
         dateFilter = {
           gte: startOfMonth(lastMonth),
           lte: endOfMonth(lastMonth),
         };
         break;
+      }
       case PeriodFilter.LAST_7_DAYS:
         dateFilter = lastCalendarDays(now, 7);
         break;
@@ -60,7 +74,10 @@ export class AnalyticsService {
             'Pour une période personnalisée, les dates de début et de fin sont requises.',
           );
         }
-        dateFilter = { gte: startOfDateInput(startDate), lte: endOfDateInput(endDate) };
+        dateFilter = {
+          gte: startOfDateInput(startDate),
+          lte: endOfDateInput(endDate),
+        };
         break;
       case PeriodFilter.ALL_TIME:
       default:
@@ -68,6 +85,83 @@ export class AnalyticsService {
         break;
     }
     return dateFilter;
+  }
+
+  /**
+   * Calcule la fenêtre immédiatement précédente de durée équivalente pour
+   * produire une variation réelle période vs période (null pour ALL_TIME).
+   */
+  private getPreviousDateFilter(
+    periodFilterDto: PeriodFilterDto,
+  ): Prisma.DateTimeFilter | null {
+    const { period, startDate, endDate } = periodFilterDto;
+    const now = new Date();
+
+    switch (period) {
+      case PeriodFilter.THIS_MONTH: {
+        const prev = subMonths(now, 1);
+        return { gte: startOfMonth(prev), lte: endOfMonth(prev) };
+      }
+      case PeriodFilter.LAST_MONTH: {
+        const prev = subMonths(now, 2);
+        return { gte: startOfMonth(prev), lte: endOfMonth(prev) };
+      }
+      case PeriodFilter.LAST_7_DAYS: {
+        const current = lastCalendarDays(now, 7);
+        const start = current.gte;
+        return { gte: subDays(start, 7), lt: start };
+      }
+      case PeriodFilter.LAST_30_DAYS: {
+        const current = lastCalendarDays(now, 30);
+        const start = current.gte;
+        return { gte: subDays(start, 30), lt: start };
+      }
+      case PeriodFilter.LAST_90_DAYS: {
+        const current = lastCalendarDays(now, 90);
+        const start = current.gte;
+        return { gte: subDays(start, 90), lt: start };
+      }
+      case PeriodFilter.THIS_YEAR: {
+        const prev = subYears(now, 1);
+        return { gte: startOfYear(prev), lte: endOfYear(prev) };
+      }
+      case PeriodFilter.CUSTOM: {
+        if (!startDate || !endDate) return null;
+        const start = startOfDateInput(startDate);
+        const end = endOfDateInput(endDate);
+        const durationMs = Math.max(1, end.getTime() - start.getTime());
+        return {
+          gte: new Date(start.getTime() - durationMs),
+          lt: start,
+        };
+      }
+      case PeriodFilter.ALL_TIME:
+      default:
+        return null;
+    }
+  }
+
+  private computeDeltaPct(
+    current: number,
+    previous: number | null,
+  ): number | null {
+    if (previous === null || previous <= 0) return null;
+    return Math.round(((current - previous) / previous) * 1000) / 10;
+  }
+
+  private mapProductionProgress(status: ProductionStatus): number {
+    switch (status) {
+      case ProductionStatus.PREPRESS:
+        return 25;
+      case ProductionStatus.PRINTING:
+        return 55;
+      case ProductionStatus.FINISHING:
+        return 80;
+      case ProductionStatus.READY_FOR_DELIVERY:
+        return 100;
+      default:
+        return 0;
+    }
   }
 
   /**
@@ -97,57 +191,234 @@ export class AnalyticsService {
     const subsidiaryId = this.resolveSubsidiaryId(user, requestedSubsidiaryId);
     const subsidiaryFilter = subsidiaryId ? { subsidiaryId } : {};
     const dateFilter = this.getDateFilter(periodFilterDto);
+    const prevDateFilter = this.getPreviousDateFilter(periodFilterDto);
     const where: Prisma.SaleWhereInput = {
       ...subsidiaryFilter,
       saleDate: dateFilter,
       status: 'PAID',
     };
 
-    // Ventes totales (basé sur la table Sale)
-    const totalSalesResult = await this.prisma.sale.aggregate({
-      _sum: { totalPrice: true },
-      where: where,
-    });
+    const [prevSalesResult, prevPurchasesResult, prevCustomersCount] =
+      prevDateFilter
+        ? await Promise.all([
+            this.prisma.sale.aggregate({
+              _sum: { totalPrice: true },
+              where: {
+                ...subsidiaryFilter,
+                saleDate: prevDateFilter,
+                status: 'PAID',
+              },
+            }),
+            this.prisma.purchaseOrder.aggregate({
+              _sum: { totalAmount: true },
+              where: {
+                ...subsidiaryFilter,
+                orderDate: prevDateFilter,
+                status: { not: PurchaseOrderStatus.CANCELLED },
+              },
+            }),
+            this.prisma.contact.count({
+              where: { ...subsidiaryFilter, since: prevDateFilter },
+            }),
+          ])
+        : [null, null, null];
 
-    // Revenu Net = Ventes (le champ `price` a été supprimé du schéma Item,
-    // le COGS ne peut plus être calculé automatiquement depuis le catalogue).
-    const totalSales =
-      totalSalesResult._sum.totalPrice || new Prisma.Decimal(0);
-    const netRevenue = totalSales;
-
-    // Nouveaux clients
-    const newCustomersCount = await this.prisma.contact.count({
-      where: { ...subsidiaryFilter, since: dateFilter },
-    });
-
-    // Répartition du stock par catégorie — on charge tous les Item STOCK_PRODUCT
-    // avec leurs niveaux de stock pour la filiale ; le champ price ayant été
-    // supprimé, la valeur monétaire n'est pas calculable, on expose la quantité.
-    const stockItemsWithLevels = await this.prisma.item.findMany({
-      where: { type: 'STOCK_PRODUCT' },
-      select: {
-        category: true,
-        stockLevels: {
-          where: subsidiaryId ? { subsidiaryId } : {},
-          select: { stock: true },
+    const [
+      totalSalesResult,
+      totalPurchasesResult,
+      newCustomersCount,
+      treasuryResult,
+      activeOrdersCount,
+      stockItemsWithLevels,
+      pendingBankTransactionsCount,
+      pendingOrdersValidationCount,
+      pendingPurchaseOrdersCount,
+      overdueDebtsAgg,
+      pendingAccountingRequestsCount,
+      topSellingProductsRaw,
+      productionOrdersRaw,
+      upcomingDebtsRaw,
+    ] = await Promise.all([
+      this.prisma.sale.aggregate({
+        _sum: { totalPrice: true },
+        where,
+      }),
+      this.prisma.purchaseOrder.aggregate({
+        _sum: { totalAmount: true },
+        where: {
+          ...subsidiaryFilter,
+          orderDate: dateFilter,
+          status: { not: PurchaseOrderStatus.CANCELLED },
         },
-      },
-    });
+      }),
+      this.prisma.contact.count({
+        where: { ...subsidiaryFilter, since: dateFilter },
+      }),
+      this.prisma.treasuryAccount.aggregate({
+        _sum: { balance: true },
+        where: subsidiaryFilter,
+      }),
+      this.prisma.order.count({
+        where: {
+          ...subsidiaryFilter,
+          status: {
+            in: [
+              OrderStatus.PENDING_VALIDATION,
+              OrderStatus.NEW,
+              OrderStatus.IN_PRODUCTION,
+              OrderStatus.PENDING_DELIVERY,
+            ],
+          },
+        },
+      }),
+      this.prisma.item.findMany({
+        where: { type: 'STOCK_PRODUCT', isActive: true },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          minThreshold: true,
+          stockLevels: {
+            where: subsidiaryId ? { subsidiaryId } : {},
+            select: { stock: true },
+          },
+        },
+      }),
+      this.prisma.financialTransaction.count({
+        where: { ...subsidiaryFilter, status: TransactionStatus.EN_ATTENTE },
+      }),
+      this.prisma.order.count({
+        where: {
+          ...subsidiaryFilter,
+          status: { in: [OrderStatus.PENDING_VALIDATION, OrderStatus.NEW] },
+        },
+      }),
+      this.prisma.purchaseOrder.count({
+        where: {
+          ...subsidiaryFilter,
+          status: {
+            in: [
+              PurchaseOrderStatus.ORDERED,
+              PurchaseOrderStatus.PARTIALLY_RECEIVED,
+            ],
+          },
+        },
+      }),
+      this.prisma.supplierDebt.aggregate({
+        _count: { id: true },
+        _sum: { amount: true },
+        where: {
+          ...subsidiaryFilter,
+          status: { in: ['A_PAYER', 'PARTIELLEMENT_PAYE'] },
+          dueDate: { lt: new Date() },
+        },
+      }),
+      this.prisma.accountingAccessRequest.count({
+        where: { status: 'PENDING' },
+      }),
+      this.prisma.sale.groupBy({
+        by: ['productName'],
+        _sum: { quantity: true, totalPrice: true },
+        where,
+        orderBy: { _sum: { totalPrice: 'desc' } },
+        take: 5,
+      }),
+      this.prisma.order.findMany({
+        where: {
+          ...subsidiaryFilter,
+          status: {
+            in: [OrderStatus.IN_PRODUCTION, OrderStatus.PENDING_DELIVERY],
+          },
+        },
+        select: {
+          id: true,
+          customerName: true,
+          totalAmount: true,
+          status: true,
+          productionStatus: true,
+          orderDate: true,
+        },
+        orderBy: { orderDate: 'desc' },
+        take: 5,
+      }),
+      this.prisma.supplierDebt.findMany({
+        where: {
+          ...subsidiaryFilter,
+          status: { in: ['A_PAYER', 'PARTIELLEMENT_PAYE'] },
+        },
+        select: {
+          id: true,
+          supplierName: true,
+          invoiceId: true,
+          dueDate: true,
+          amount: true,
+          status: true,
+        },
+        orderBy: { dueDate: 'asc' },
+        take: 5,
+      }),
+    ]);
 
-    // Agrégation par catégorie : somme des quantités, puis fallback sur le
-    // nombre d'articles si toutes les quantités sont à 0.
+    const totalSales = (
+      totalSalesResult._sum.totalPrice || new Prisma.Decimal(0)
+    ).toNumber();
+    const previousTotalSales = prevSalesResult
+      ? (prevSalesResult._sum.totalPrice || new Prisma.Decimal(0)).toNumber()
+      : null;
+    const totalPurchases = (
+      totalPurchasesResult._sum.totalAmount || new Prisma.Decimal(0)
+    ).toNumber();
+    const previousTotalPurchases = prevPurchasesResult
+      ? (
+          prevPurchasesResult._sum.totalAmount || new Prisma.Decimal(0)
+        ).toNumber()
+      : null;
+    const netRevenue = totalSales;
+    const treasuryTotal = (
+      treasuryResult._sum.balance || new Prisma.Decimal(0)
+    ).toNumber();
+
     const categoryMap = new Map<
       string,
       { itemCount: number; stockSum: number }
     >();
+    let totalStockQuantity = 0;
+    let lowStockCount = 0;
+    let outOfStockCount = 0;
+    const lowStockCandidates: {
+      id: string;
+      name: string;
+      category: string;
+      stock: number;
+      minThreshold: number;
+      gap: number;
+    }[] = [];
+
     for (const item of stockItemsWithLevels) {
       const cat = item.category || 'Non catégorisé';
+      const qty = item.stockLevels.reduce((s, l) => s + Number(l.stock), 0);
+      totalStockQuantity += qty;
+
+      const threshold =
+        item.minThreshold != null ? Number(item.minThreshold) : 0;
+      if (qty <= 0) {
+        outOfStockCount += 1;
+      }
+      if (item.minThreshold != null && qty <= threshold) {
+        lowStockCount += 1;
+        lowStockCandidates.push({
+          id: item.id,
+          name: item.name,
+          category: cat,
+          stock: qty,
+          minThreshold: threshold,
+          gap: qty - threshold,
+        });
+      }
+
       const current = categoryMap.get(cat) ?? { itemCount: 0, stockSum: 0 };
       current.itemCount += 1;
-      current.stockSum += item.stockLevels.reduce(
-        (s, l) => s + Number(l.stock),
-        0,
-      );
+      current.stockSum += qty;
       categoryMap.set(cat, current);
     }
 
@@ -158,6 +429,17 @@ export class AnalyticsService {
         _sum: { stock: hasRealStock ? stockSum : itemCount },
       }),
     );
+
+    const lowStockAlerts = lowStockCandidates
+      .sort((a, b) => a.gap - b.gap)
+      .slice(0, 5)
+      .map(({ id, name, category, stock, minThreshold }) => ({
+        id,
+        name,
+        category,
+        stock,
+        minThreshold,
+      }));
 
     const stockValue = new Prisma.Decimal(0);
 
@@ -180,10 +462,65 @@ export class AnalyticsService {
     `;
 
     return {
-      totalSales: totalSales.toNumber(),
-      netRevenue: netRevenue.toNumber(),
+      totalSales,
+      netRevenue,
+      salesDeltaPct: this.computeDeltaPct(totalSales, previousTotalSales),
+      totalPurchases,
+      purchasesDeltaPct: this.computeDeltaPct(
+        totalPurchases,
+        previousTotalPurchases,
+      ),
       newCustomers: newCustomersCount,
+      customersDeltaPct: this.computeDeltaPct(
+        newCustomersCount,
+        prevCustomersCount,
+      ),
+      treasuryTotal,
+      activeOrdersCount,
       stockValue: stockValue.toNumber(),
+      stockSummary: {
+        totalItems: stockItemsWithLevels.length,
+        totalQuantity: totalStockQuantity,
+        lowStockCount,
+        outOfStockCount,
+      },
+      alerts: {
+        pendingBankTransactionsCount,
+        pendingOrdersValidationCount,
+        pendingPurchaseOrdersCount,
+        lowStockCount,
+        overdueSupplierDebtsCount: overdueDebtsAgg._count.id,
+        overdueSupplierDebtsAmount: (
+          overdueDebtsAgg._sum.amount || new Prisma.Decimal(0)
+        ).toNumber(),
+        pendingAccountingRequestsCount,
+      },
+      summaries: {
+        topSellingProducts: topSellingProductsRaw.map((p) => ({
+          productName: p.productName,
+          quantity: p._sum.quantity ?? 0,
+          revenue: p._sum.totalPrice?.toNumber() ?? 0,
+        })),
+        productionOrdersProgress: productionOrdersRaw.map((o) => ({
+          id: o.id,
+          reference: `#${o.id.slice(0, 8).toUpperCase()}`,
+          customerName: o.customerName,
+          totalAmount: o.totalAmount.toNumber(),
+          status: o.status,
+          productionStatus: o.productionStatus,
+          progressPct: this.mapProductionProgress(o.productionStatus),
+          orderDate: o.orderDate.toISOString(),
+        })),
+        upcomingSupplierDebts: upcomingDebtsRaw.map((d) => ({
+          id: d.id,
+          supplierName: d.supplierName,
+          invoiceId: d.invoiceId,
+          dueDate: d.dueDate.toISOString(),
+          amount: d.amount.toNumber(),
+          status: d.status,
+        })),
+        lowStockAlerts,
+      },
       salesPerformance,
       stockDistribution: {},
       stockByCategory: stockByCategoryResult,
