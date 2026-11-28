@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Equipment, EquipmentStatus, Subsidiary } from "../../types";
 import { useI18n } from "../../i18n";
 import { CreateEquipmentDto } from "../../services/apiMaintenance/apiEquipment";
+import { ErpSelect } from "../ui";
 
 interface EquipmentFormModalProps {
     isOpen: boolean;
@@ -87,24 +88,14 @@ const EquipmentFormModal: React.FC<EquipmentFormModalProps> = ({
                     <div className="px-6 py-5 space-y-4 max-h-[70vh] overflow-y-auto">
                         {/* Filiale — visible uniquement pour le SUPER_ADMIN en création */}
                         {isSuperAdmin && !equipment && (
-                            <div>
-                                <label htmlFor="subsidiaryId" className="block text-xs font-semibold text-slate-500 mb-1.5">
-                                    Filiale *
-                                </label>
-                                <select
-                                    name="subsidiaryId"
-                                    id="subsidiaryId"
-                                    value={formData.subsidiaryId ?? ""}
-                                    onChange={handleChange}
-                                    required
-                                    className="w-full border border-slate-200 rounded-lg py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                                >
-                                    <option value="">Sélectionner une filiale…</option>
-                                    {subsidiaries.map(s => (
-                                        <option key={s.id} value={s.id}>{s.subsidiaryName}</option>
-                                    ))}
-                                </select>
-                            </div>
+                            <ErpSelect
+                                label="Filiale"
+                                required
+                                value={formData.subsidiaryId ?? ""}
+                                onChange={(val) => setFormData(prev => ({ ...prev, subsidiaryId: String(val) }))}
+                                placeholder="Sélectionner une filiale…"
+                                options={subsidiaries.map(s => ({ value: s.id, label: s.subsidiaryName }))}
+                            />
                         )}
 
                         <div>
@@ -118,26 +109,33 @@ const EquipmentFormModal: React.FC<EquipmentFormModalProps> = ({
                                 value={formData.equipmentName}
                                 onChange={handleChange}
                                 required
-                                className="w-full border border-slate-200 rounded-lg py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
+                                className="w-full border border-[var(--border-strong)] rounded-[var(--radius-sm)] py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
                             />
                         </div>
 
                         <div>
-                            <label htmlFor="status" className="block text-xs font-semibold text-slate-500 mb-1.5">
+                            <label className="block text-xs font-semibold text-slate-500 mb-1.5">
                                 {t("maintenance.form.status")} *
                             </label>
-                            <select
-                                name="status"
-                                id="status"
-                                value={formData.status}
-                                onChange={handleChange}
-                                required
-                                className="w-full border border-slate-200 rounded-lg py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                            >
-                                {Object.values(EquipmentStatus).map(s => (
-                                    <option key={s} value={s}>{t(`maintenance.status_${s}`)}</option>
-                                ))}
-                            </select>
+                            <div className="grid grid-cols-3 gap-2">
+                                {Object.values(EquipmentStatus).map(s => {
+                                    const active = formData.status === s;
+                                    return (
+                                        <button
+                                            key={s}
+                                            type="button"
+                                            onClick={() => setFormData(prev => ({ ...prev, status: s }))}
+                                            className={`px-2.5 py-2 rounded-[var(--radius-sm)] border text-xs font-semibold transition-all cursor-pointer ${
+                                                active
+                                                    ? 'bg-[#F4FCE3] border-[#84CC16] text-[#2F3E00]'
+                                                    : 'bg-white border-[var(--border)] text-slate-600 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            {t(`maintenance.status_${s}`)}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">

@@ -244,7 +244,7 @@ const Configuration: React.FC = () => {
       case 'payroll':
         return <PayrollScaleManagement />;
       case 'equipment':
-        return canManageEquipment ? <Equipements /> : null;
+        return canManageEquipment ? <Equipements embedded /> : null;
       case 'equipmentCosts':
         return <EquipmentCostManagement />;
       case 'commercialParams':

@@ -1,201 +1,320 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getCommercialParams, upsertCommercialParams, CommercialParams } from '../../services/apiProduction/apiProduction';
+import { Check, Minus, Plus, Sliders } from 'lucide-react';
+import {
+  getCommercialParams,
+  upsertCommercialParams,
+  CommercialParams,
+} from '../../services/apiProduction/apiProduction';
 import { useI18n } from '../../i18n';
 
+const MARGIN_PRESETS = [
+  { label: 'Volume / Prudent', min: 10, max: 25 },
+  { label: 'Équilibré', min: 15, max: 45 },
+  { label: 'Standard Print', min: 20, max: 55 },
+  { label: 'Premium', min: 30, max: 70 },
+];
+
+const SIM_COSTS = [50000, 100000, 250000, 1000000];
+
 const CommercialParamsManagement: React.FC = () => {
-    const { t } = useI18n();
-    const queryClient = useQueryClient();
-    const [min, setMin] = useState<string>('');
-    const [max, setMax] = useState<string>('');
-    const [error, setError] = useState<string>('');
-    const [success, setSuccess] = useState(false);
-    const [search, setSearch] = useState('');
-    const normalizedSearch = search.trim().toLocaleLowerCase();
-    const showMinField = !normalizedSearch || 'minimum min marge margin'.includes(normalizedSearch);
-    const showMaxField = !normalizedSearch || 'maximum max marge margin'.includes(normalizedSearch);
+  const { t, formatCurrency } = useI18n();
+  const queryClient = useQueryClient();
+  const [min, setMin] = useState<number>(15);
+  const [max, setMax] = useState<number>(45);
+  const [simCost, setSimCost] = useState<number>(100000);
+  const [error, setError] = useState<string>('');
+  const [success, setSuccess] = useState(false);
 
-    const { data: params, isLoading } = useQuery<CommercialParams | null>({
-        queryKey: ['commercial-params'],
-        queryFn: getCommercialParams,
-        retry: false,
-    });
+  const { data: params, isLoading } = useQuery<CommercialParams | null>({
+    queryKey: ['commercial-params'],
+    queryFn: getCommercialParams,
+    retry: false,
+  });
 
-    useEffect(() => {
-        if (params) {
-            setMin(String(params.minMarginPercent));
-            setMax(String(params.maxMarginPercent));
-        }
-    }, [params]);
-
-    const { mutate: save, isPending } = useMutation({
-        mutationFn: upsertCommercialParams,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['commercial-params'] });
-            setSuccess(true);
-            setTimeout(() => setSuccess(false), 3000);
-        },
-        onError: () => setError(t('production.commercialParams.saveError')),
-    });
-
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        setError('');
-        setSuccess(false);
-        const minVal = parseFloat(min);
-        const maxVal = parseFloat(max);
-        if (isNaN(minVal) || isNaN(maxVal)) { setError(t('production.commercialParams.invalidValues')); return; }
-        if (minVal < 0 || maxVal > 100) { setError(t('production.commercialParams.outOfRange')); return; }
-        if (minVal >= maxVal) { setError(t('production.commercialParams.minGtMax')); return; }
-        save({ minMarginPercent: minVal, maxMarginPercent: maxVal });
-    };
-
-    const minVal = parseFloat(min);
-    const maxVal = parseFloat(max);
-    const rangeValid = !isNaN(minVal) && !isNaN(maxVal) && minVal >= 0 && maxVal <= 100 && minVal < maxVal;
-
-    if (isLoading) {
-        return (
-            <div className="max-w-lg space-y-3">
-                <div className="h-6 w-48 bg-slate-100 rounded-lg animate-pulse" />
-                <div className="h-4 w-72 bg-slate-100 rounded-lg animate-pulse" />
-                <div className="h-40 bg-slate-100 rounded-xl animate-pulse mt-4" />
-            </div>
-        );
+  useEffect(() => {
+    if (params) {
+      setMin(Number(params.minMarginPercent));
+      setMax(Number(params.maxMarginPercent));
     }
+  }, [params]);
 
+  const { mutate: save, isPending } = useMutation({
+    mutationFn: upsertCommercialParams,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['commercial-params'] });
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 3000);
+    },
+    onError: () => setError(t('production.commercialParams.saveError')),
+  });
+
+  const rangeValid = min >= 0 && max <= 100 && min < max;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccess(false);
+    if (!rangeValid) {
+      setError(t('production.commercialParams.minGtMax'));
+      return;
+    }
+    save({ minMarginPercent: min, maxMarginPercent: max });
+  };
+
+  if (isLoading) {
     return (
-        <div className="max-w-lg space-y-5">
-            {/* En-tête */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 h-72 bg-white rounded-[var(--radius-lg)] border border-[var(--border)] animate-pulse" />
+        <div className="lg:col-span-5 h-72 bg-white rounded-[var(--radius-lg)] border border-[var(--border)] animate-pulse" />
+      </div>
+    );
+  }
+
+  const floorPrice = Math.round(simCost * (1 + min / 100));
+  const midPrice = Math.round(simCost * (1 + ((min + max) / 2) / 100));
+  const ceilPrice = Math.round(simCost * (1 + max / 100));
+
+  return (
+    <div className="space-y-5 w-full">
+      {!params && (
+        <div className="flex items-center gap-2.5 px-4 py-3 bg-amber-50 border border-amber-200 rounded-[var(--radius-md)] text-xs font-medium text-amber-800">
+          <Sliders className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>{t('production.commercialParams.notConfigured')}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Gauche : Sélecteur visuel sans saisie */}
+        <form
+          onSubmit={handleSubmit}
+          className="lg:col-span-7 bg-white border border-[var(--border)] rounded-[var(--radius-lg)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden"
+        >
+          <div className="p-5 sm:p-6 space-y-5">
             <div>
-                <h3 className="text-lg font-bold text-slate-800">{t('production.commercialParams.title')}</h3>
-                <p className="text-sm text-slate-500 mt-0.5">{t('production.commercialParams.subtitle')}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+                Profils de marge prédéfinis
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {MARGIN_PRESETS.map((preset) => {
+                  const active = min === preset.min && max === preset.max;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setMin(preset.min);
+                        setMax(preset.max);
+                        setError('');
+                      }}
+                      className={`p-2.5 rounded-[var(--radius-md)] border text-left transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#F4FCE3] border-[#84CC16] text-[#2F3E00]'
+                          : 'bg-slate-50/70 border-[var(--border)] text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold truncate">{preset.label}</p>
+                      <p className="text-[11px] opacity-75 tabular-nums mt-0.5">
+                        {preset.min} % → {preset.max} %
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('common.search')} aria-label={t('common.search')} className="w-full rounded-md border border-slate-300 px-4 py-2 text-sm md:max-w-sm" />
-
-            {/* Bandeau non configuré */}
-            {!params && (
-                <div className="flex items-start gap-3 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl">
-                    <svg className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                    </svg>
-                    <p className="text-xs font-medium text-amber-800">{t('production.commercialParams.notConfigured')}</p>
+            {/* Curseurs Min / Max */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="p-4 rounded-[var(--radius-md)] bg-slate-50/70 border border-[var(--border)] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-600">
+                    {t('production.commercialParams.minMargin')}
+                  </span>
+                  <span className="text-sm font-bold tabular-nums text-slate-900">{min} %</span>
                 </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMin((v) => Math.max(0, v - 1))}
+                    className="h-7 w-7 flex items-center justify-center rounded bg-white border border-[var(--border)] text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={95}
+                    value={min}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setMin(next);
+                      if (next >= max) setMax(Math.min(100, next + 5));
+                      setError('');
+                    }}
+                    className="flex-1 accent-[#84CC16] cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMin((v) => Math.min(max - 1, v + 1))}
+                    className="h-7 w-7 flex items-center justify-center rounded bg-white border border-[var(--border)] text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-[var(--radius-md)] bg-slate-50/70 border border-[var(--border)] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-600">
+                    {t('production.commercialParams.maxMargin')}
+                  </span>
+                  <span className="text-sm font-bold tabular-nums text-slate-900">{max} %</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMax((v) => Math.max(min + 1, v - 1))}
+                    className="h-7 w-7 flex items-center justify-center rounded bg-white border border-[var(--border)] text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                    type="range"
+                    min={1}
+                    max={100}
+                    value={max}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setMax(next);
+                      if (next <= min) setMin(Math.max(0, next - 5));
+                      setError('');
+                    }}
+                    className="flex-1 accent-[#84CC16] cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMax((v) => Math.min(100, v + 1))}
+                    className="h-7 w-7 flex items-center justify-center rounded bg-white border border-[var(--border)] text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Piste visuelle de plage autorisée */}
+            {rangeValid && (
+              <div className="space-y-1.5 pt-1">
+                <div className="relative h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="absolute h-full bg-[#84CC16] rounded-full transition-all duration-300"
+                    style={{ left: `${min}%`, width: `${max - min}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[11px] text-slate-400 tabular-nums">
+                  <span>0 %</span>
+                  <span className="text-slate-700 font-semibold">
+                    Plage commerciale autorisée : {min} % → {max} %
+                  </span>
+                  <span>100 %</span>
+                </div>
+              </div>
             )}
 
-            <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                {/* Champs */}
-                <div className="p-6 space-y-5">
-                    <div className="grid grid-cols-2 gap-4">
-                        {showMinField && <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">
-                                {t('production.commercialParams.minMargin')}
-                             <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                            <div className="relative">
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.01"
-                                    value={min}
-                                    onChange={e => { setMin(e.target.value); setError(''); }}
-                                    className="w-full pl-3 pr-8 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911] bg-white placeholder-slate-300"
-                                    placeholder="15"
-                                    required
-                                />
-                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
-                            </div>
-                        </div>}
-                        {showMaxField && <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">
-                                {t('production.commercialParams.maxMargin')}
-                             <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                            <div className="relative">
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.01"
-                                    value={max}
-                                    onChange={e => { setMax(e.target.value); setError(''); }}
-                                    className="w-full pl-3 pr-8 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911] bg-white placeholder-slate-300"
-                                    placeholder="60"
-                                    required
-                                />
-                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
-                            </div>
-                        </div>}
-                    </div>
+            {error && (
+              <div className="px-3 py-2 bg-red-50 border border-red-200 rounded-[var(--radius-sm)] text-xs text-red-700 font-medium">
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-[var(--radius-sm)] text-xs text-emerald-700 font-medium">
+                {t('production.commercialParams.success')}
+              </div>
+            )}
+          </div>
 
-                    {/* Aperçu visuel de la plage */}
-                    {rangeValid && (
-                        <div className="space-y-2">
-                            <div className="relative h-2 bg-slate-100 rounded-full overflow-hidden">
-                                <div
-                                    className="absolute h-full bg-[#c6e911] rounded-full transition-all duration-300"
-                                    style={{ left: `${minVal}%`, width: `${maxVal - minVal}%` }}
-                                />
-                            </div>
-                            <div className="flex justify-between text-[10px] text-slate-400 font-medium">
-                                <span>0 %</span>
-                                <span className="text-slate-600 font-semibold">{minVal} % → {maxVal} %</span>
-                                <span>100 %</span>
-                            </div>
-                        </div>
-                    )}
+          <div className="px-6 py-3.5 bg-slate-50/70 border-t border-[var(--border)] flex items-center justify-between gap-3">
+            {params ? (
+              <p className="text-[11px] text-slate-400">
+                {t('production.commercialParams.lastModified', {
+                  date: new Date(params.updatedAt).toLocaleDateString('fr-FR', { dateStyle: 'medium' }),
+                })}
+              </p>
+            ) : (
+              <span />
+            )}
+            <button
+              type="submit"
+              disabled={isPending}
+              className="h-9 inline-flex items-center gap-1.5 px-4 text-xs font-semibold text-slate-900 bg-[#c6e911] rounded-[var(--radius-sm)] hover:bg-[#b4d60e] transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {isPending
+                ? t('common.saving')
+                : params
+                  ? t('production.commercialParams.update')
+                  : t('production.commercialParams.create')}
+            </button>
+          </div>
+        </form>
 
-                    {/* Erreur */}
-                    {error && (
-                        <div className="flex items-center gap-2 px-3 py-2.5 bg-red-50 border border-red-100 rounded-xl">
-                            <svg className="h-4 w-4 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <p className="text-xs text-red-600 font-medium">{error}</p>
-                        </div>
-                    )}
+        {/* Droite : Simulateur devis instantané */}
+        <div className="lg:col-span-5 bg-white border border-[var(--border)] rounded-[var(--radius-lg)] p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+          <div>
+            <p className="text-xs font-semibold text-slate-900">Simulateur d&apos;impact devis</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Sélectionnez un coût de revient pour prévisualiser les prix de vente autorisés.
+            </p>
+          </div>
 
-                    {/* Succès */}
-                    {success && (
-                        <div className="flex items-center gap-2 px-3 py-2.5 bg-green-50 border border-green-100 rounded-xl">
-                            <svg className="h-4 w-4 text-green-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <p className="text-xs text-green-700 font-medium">{t('production.commercialParams.success')}</p>
-                        </div>
-                    )}
-                </div>
+          <div className="flex flex-wrap gap-1.5">
+            {SIM_COSTS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setSimCost(c)}
+                className={`px-2.5 py-1.5 rounded-full text-[11px] font-medium tabular-nums cursor-pointer transition-colors ${
+                  simCost === c
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {formatCurrency(c)}
+              </button>
+            ))}
+          </div>
 
-                {/* Footer */}
-                <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
-                    {params ? (
-                        <p className="text-[10px] text-slate-400">
-                            {t('production.commercialParams.lastModified', {
-                                date: new Date(params.updatedAt).toLocaleDateString('fr-FR', { dateStyle: 'medium' }),
-                            })}
-                        </p>
-                    ) : <span />}
-                    <button
-                        type="submit"
-                        disabled={isPending}
-                        className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-slate-800 bg-[#c6e911] rounded-lg hover:bg-[#adc40f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        {isPending ? (
-                            <>
-                                <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                </svg>
-                                {t('common.saving')}
-                            </>
-                        ) : (
-                            params ? t('production.commercialParams.update') : t('production.commercialParams.create')
-                        )}
-                    </button>
-                </div>
-            </form>
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-center justify-between p-3 rounded-[var(--radius-md)] bg-slate-50 border border-[var(--border)]">
+              <div>
+                <p className="text-[11px] text-slate-500">Prix plancher ({min} %)</p>
+                <p className="text-xs font-medium text-slate-400">Seuil minimum commercial</p>
+              </div>
+              <span className="text-sm font-bold tabular-nums text-slate-900">{formatCurrency(floorPrice)}</span>
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-[var(--radius-md)] bg-[#F4FCE3]/60 border border-[#D9F19C]">
+              <div>
+                <p className="text-[11px] font-semibold text-[#3F5300]">
+                  Prix cible médian ({((min + max) / 2).toFixed(1)} %)
+                </p>
+                <p className="text-[11px] text-[#4D6100]/80">Marge recommandée</p>
+              </div>
+              <span className="text-base font-bold tabular-nums text-[#2F3E00]">{formatCurrency(midPrice)}</span>
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-[var(--radius-md)] bg-slate-50 border border-[var(--border)]">
+              <div>
+                <p className="text-[11px] text-slate-500">Prix plafond ({max} %)</p>
+                <p className="text-xs font-medium text-slate-400">Plafond catalogue</p>
+              </div>
+              <span className="text-sm font-bold tabular-nums text-slate-900">{formatCurrency(ceilPrice)}</span>
+            </div>
+          </div>
         </div>
-    );
+      </div>
+    </div>
+  );
 };
 
 export default CommercialParamsManagement;
