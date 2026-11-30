@@ -4269,5 +4269,31 @@
     "active": "Active",
     "inactive": "Inactive",
     "undefined": "Not set"
+  },
+  "fiscalInvoice": {
+    "tab": "Invoices",
+    "none": "No final invoice",
+    "issue": "Issue invoice",
+    "issued": "Invoice issued",
+    "download": "Download invoice",
+    "confirm": "This invoice will be final: it cannot be edited or deleted, and the order can no longer be cancelled directly. Check the items, customer and taxes.",
+    "error": "Action failed. Please try again.",
+    "loadError": "Unable to load invoices.",
+    "search": "Search by invoice or customer",
+    "empty": "No invoices issued",
+    "number": "Number",
+    "customer": "Customer",
+    "date": "Date",
+    "paid": "Paid",
+    "status": "Status",
+    "statuses": {
+      "ISSUED": "Unpaid",
+      "PARTIALLY_PAID": "Partially paid",
+      "PAID": "Paid",
+      "CREDITED": "Credited"
+    },
+    "previewTitle": "Preview",
+    "previewNotice": "Not a tax document",
+    "order": "Order"
   }
 }

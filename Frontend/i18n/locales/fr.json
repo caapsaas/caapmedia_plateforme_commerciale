@@ -4269,5 +4269,31 @@
     "active": "Actif",
     "inactive": "Inactif",
     "undefined": "Non défini"
+  },
+  "fiscalInvoice": {
+    "tab": "Factures",
+    "none": "Aucune facture définitive",
+    "issue": "Émettre la facture",
+    "issued": "Facture émise",
+    "download": "Télécharger la facture",
+    "confirm": "Cette facture sera définitive : elle ne pourra être ni modifiée ni supprimée, et la commande ne pourra plus être annulée directement. Vérifiez les articles, le client et les taxes.",
+    "error": "Action impossible. Réessayez.",
+    "loadError": "Impossible de charger les factures.",
+    "search": "Rechercher une facture ou un client",
+    "empty": "Aucune facture émise",
+    "number": "Numéro",
+    "customer": "Client",
+    "date": "Date",
+    "paid": "Payé",
+    "status": "Statut",
+    "statuses": {
+      "ISSUED": "Non payée",
+      "PARTIALLY_PAID": "Partiellement payée",
+      "PAID": "Payée",
+      "CREDITED": "Avoir émis"
+    },
+    "previewTitle": "Aperçu",
+    "previewNotice": "Document non fiscal",
+    "order": "Commande"
   }
 }

@@ -898,6 +898,14 @@ export class OrdersService {
     const updated = await this.prisma
       .$transaction(
         async (tx) => {
+          const isInvoiced = await tx.customerInvoice.count({
+            where: { orderId: id },
+          });
+          if (isInvoiced) {
+            throw new ConflictException(
+              'Cette commande est facturée : elle ne peut être corrigée que par un avoir.',
+            );
+          }
           const cancelled = await tx.order.update({
             where: {
               id,

@@ -1,3 +1,4 @@
+import InvoicesList from './InvoicesList';
 import { getNetToPay } from '../../utils/netToPay';
 import { isSuperAdmin as hasSuperAdminRole } from '../../utils/isSuperAdmin';
 import { useOrderNotificationSelection } from '../../hooks/useOrderNotificationSelection';
@@ -60,6 +61,8 @@ import { PageHeader, TabBar } from '../ui';
 // temps de la requête pour enrichir la réponse API (qui ne renvoie pas tous
 // les champs calculés côté client) sans risque de race condition (voir ref
 // lastOrderDataRef ci-dessous).
+type SalesTab = "history" | "new" | "invoices";
+
 type SalesRepOrderPayload = {
   customerId?: string;
   occasionalCustomer?: NewOrderDraft['occasionalCustomer'];
@@ -96,7 +99,7 @@ const Sales: React.FC = () => {
   const toast = useToast();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<"history" | "new">("history");
+  const [activeTab, setActiveTab] = useState<SalesTab>("history");
   const lastOrderDataRef = useRef<SalesRepOrderPayload | null>(null);
 
   const effectiveRole = user?.activeRole ?? user?.userRole;
@@ -455,17 +458,18 @@ const Sales: React.FC = () => {
         title={t("sidebar.orders")}
         subtitle="Suivi des commandes clients, paiements et validation production."
       >
-        {!hasGlobalScope && (
-          <TabBar<"history" | "new">
-            active={activeTab}
-            onChange={setActiveTab}
-            tabs={[
-              { value: "history", label: t("myOrders.historyTab") },
-              { value: "new", label: t("myOrders.newOrderTab") },
-            ]}
-          />
-        )}
+        <TabBar<SalesTab>
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { value: "history", label: t("myOrders.historyTab") },
+            ...(hasGlobalScope ? [] : [{ value: "new" as const, label: t("myOrders.newOrderTab") }]),
+            { value: "invoices", label: t("fiscalInvoice.tab") },
+          ]}
+        />
       </PageHeader>
+
+      {activeTab === "invoices" && <InvoicesList />}
 
       {activeTab === "history" && (
         <div className="space-y-5">
