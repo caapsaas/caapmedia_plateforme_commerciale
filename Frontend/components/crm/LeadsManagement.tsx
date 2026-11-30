@@ -13,6 +13,8 @@ import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import ExcelImportButton from './ExcelImportButton';
+import CreateProformaModal from './CreateProformaModal';
+import { FileText } from 'lucide-react';
 
 const LEADS_PAGE_SIZE = 10;
 
@@ -40,6 +42,7 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
     const [editingLead, setEditingLead] = useState<Lead | null>(null);
     const [deletingLead, setDeletingLead] = useState<Lead | null>(null);
     const [convertingLead, setConvertingLead] = useState<Lead | null>(null);
+    const [proformaLead, setProformaLead] = useState<Lead | null>(null);
     const [page, setPage] = useState(1);
 
     useEffect(() => {
@@ -112,9 +115,9 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('crm.leads.title')}</h3>
+                <h3 className="text-base font-semibold text-slate-900">{t('crm.leads.title')}</h3>
                 <div className="flex items-center gap-2">
                     {!readOnly && <ExcelImportButton
                         title="pistes"
@@ -181,7 +184,7 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                         }}
                     />}
                     {!readOnly && (
-                        <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                        <button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                             <IconPlus className="h-4 w-4" />
                             <span>{t('crm.leads.add')}</span>
                         </button>
@@ -189,15 +192,15 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                 </div>
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('crm.leads.name')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.leads.company')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.leads.email')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.leads.phone')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.leads.status')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.leads.name')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.leads.company')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.leads.email')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.leads.phone')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.leads.status')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -210,17 +213,17 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                                 </td>
                             </tr>
                         ) : leads.map((lead) => (
-                            <tr key={lead.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4 font-semibold">{lead.leadName}</td>
-                                <td className="px-6 py-4">{lead.company}</td>
-                                <td className="px-6 py-4">{lead.email || '—'}</td>
-                                <td className="px-6 py-4">{lead.phone || '—'}</td>
-                                <td className="px-6 py-4">
+                            <tr key={lead.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                <td className="px-4 py-3 font-semibold">{lead.leadName}</td>
+                                <td className="px-4 py-3">{lead.company}</td>
+                                <td className="px-4 py-3">{lead.email || '—'}</td>
+                                <td className="px-4 py-3">{lead.phone || '—'}</td>
+                                <td className="px-4 py-3">
                                     <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getStatusClass(lead.status)}`}>
                                         {t(`crm.leads.status_${lead.status}`)}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4 text-center space-x-2">
+                                <td className="px-4 py-3 text-center space-x-2">
                                     {!readOnly && lead.status === LeadStatus.QUALIFIED && (
                                         <button
                                             onClick={() => setConvertingLead(lead)}
@@ -229,6 +232,18 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                                         >
                                             <span>✓</span>
                                             <span>Convertir</span>
+                                        </button>
+                                    )}
+
+                                    {!readOnly && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setProformaLead(lead)}
+                                            className="p-2 text-slate-500 hover:text-lime-700 hover:bg-lime-100 rounded-full transition-colors"
+                                            aria-label={t('proforma.create')}
+                                            title={t('proforma.create')}
+                                        >
+                                            <FileText className="h-5 w-5" />
                                         </button>
                                     )}
 
@@ -275,6 +290,14 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                     onConfirm={handleConvert}
                     title={t('crmJourney.convertTitle')}
                     message={t('crmJourney.convertConfirm', { contact: convertingLead.leadName, account: convertingLead.company.trim() || convertingLead.leadName })}
+                />
+            )}
+            {proformaLead && (
+                <CreateProformaModal
+                    isOpen={!!proformaLead}
+                    onClose={() => setProformaLead(null)}
+                    initialOriginType="lead"
+                    initialLead={proformaLead}
                 />
             )}
         </div>

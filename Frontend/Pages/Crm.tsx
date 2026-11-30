@@ -139,9 +139,9 @@ const Crm: React.FC = () => {
     const { mutate: onDeleteAccount } = useMutation({ mutationFn: deleteAccount, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('accounts') }) });
     const { mutate: onSaveContract } = useMutation({ mutationFn: saveContract, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('contracts') }) });
     const { mutate: onDeleteContract } = useMutation({ mutationFn: deleteContract, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('contracts') }) });
-    const { mutate: onSaveOpportunity } = useMutation({ mutationFn: saveOpportunity, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('opportunities') }) });
-    const { mutate: onUpdateOpportunityStage } = useMutation({ mutationFn: updateOpportunityStage, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('opportunities') }) });
-    const { mutate: onWinOpportunity } = useMutation({ mutationFn: winOpportunity, onSuccess: invalidateCrmQueries });
+    const { mutateAsync: onSaveOpportunity } = useMutation({ mutationFn: saveOpportunity, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('opportunities') }) });
+    const { mutateAsync: onUpdateOpportunityStage } = useMutation({ mutationFn: updateOpportunityStage, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('opportunities') }) });
+    const { mutateAsync: onWinOpportunity } = useMutation({ mutationFn: winOpportunity, onSuccess: invalidateCrmQueries });
     const { mutate: onSaveTask } = useMutation({ mutationFn: saveTask, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('crmTasks') }) });
     const { mutate: onUpdateTaskStatus } = useMutation({ mutationFn: updateTaskStatus, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('crmTasks') }) });
     const { mutate: onLogInteraction } = useMutation({ mutationFn: logInteraction, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('interactions') }) });

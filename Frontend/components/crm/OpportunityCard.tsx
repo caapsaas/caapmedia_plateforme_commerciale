@@ -1,45 +1,68 @@
 import React from 'react';
-import { Opportunity } from '../../types';
+import { Opportunity, OpportunityStage } from '../../types';
 import { useI18n } from '../../i18n';
-import IconShoppingCart from '../icons/IconShoppingCart';
-import IconDocumentText from '../icons/IconDocumentText';
+import { RowActionMenu } from '../ui';
+
+const CLOSED_STAGES = [OpportunityStage.WON, OpportunityStage.LOST];
 
 interface OpportunityCardProps {
     opportunity: Opportunity;
     clientName: string;
-    onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
-    onClick: () => void;
+    onOpen: () => void;
+    /** Absent en lecture seule. */
+    onMove?: (stage: OpportunityStage) => void;
 }
 
-const OpportunityCard: React.FC<OpportunityCardProps> = ({ opportunity, clientName, onDragStart, onClick }) => {
-    const { t, formatCurrency } = useI18n();
+const isOverdue = ({ closeDate, stage }: Opportunity) => {
+    if (!closeDate || CLOSED_STAGES.includes(stage)) return false;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    return new Date(closeDate) < startOfToday;
+};
 
-    const getSourceIcon = () => {
-        switch (opportunity.source) {
-            case 'WEB_ORDER':
-                return <span title="Commande Web"><IconShoppingCart className="h-5 w-5 text-purple-500" /></span>;
-            case 'QUOTE_REQUEST':
-                return <span title="Demande de Devis"><IconDocumentText className="h-5 w-5 text-sky-500" /></span>;
-            default:
-                return null;
-        }
-    };
+const OpportunityCard: React.FC<OpportunityCardProps> = ({ opportunity, clientName, onOpen, onMove }) => {
+    const { t, formatCurrency, language } = useI18n();
+    const { closeDate, id, opportunityName, opportunityValue, stage } = opportunity;
+    const overdue = isOverdue(opportunity);
 
     return (
-        <div
-            draggable={!!onDragStart}
-            onDragStart={onDragStart}
-            onClick={onClick}
-            className="bg-white rounded-md shadow p-4 border-l-4 border-[#c6e911] cursor-pointer hover:shadow-lg transition-shadow"
+        <li
+            draggable={!!onMove}
+            onDragStart={event => event.dataTransfer.setData('opportunityId', id)}
+            className={`px-3 py-3 hover:bg-slate-50 ${onMove ? 'lg:cursor-grab' : ''}`}
         >
-            <div className="flex justify-between items-start">
-                <h4 className="font-bold text-slate-800 pr-2">{opportunity.opportunityName}</h4>
-                {getSourceIcon()}
+            <div className="flex items-start justify-between gap-1">
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    className="min-w-0 break-words text-left text-[13px] font-medium text-slate-900 hover:underline"
+                >
+                    {opportunityName}
+                </button>
+                {onMove && (
+                    <RowActionMenu
+                        label={`${t('pipelineBoard.move')} ${opportunityName}`}
+                        items={Object.values(OpportunityStage)
+                            .filter(target => target !== stage)
+                            .map(target => ({
+                                id: target,
+                                label: t(`crm.opportunity.stages.${target}`),
+                                onClick: () => onMove(target),
+                            }))}
+                    />
+                )}
             </div>
-            <p className="text-sm text-slate-600">{clientName}</p>
-            <p className="text-lg font-bold text-slate-900 mt-2">{formatCurrency(opportunity.opportunityValue)}</p>
-            <p className="text-xs text-slate-500 mt-1">{t('crm.opportunity.form.closeDate')}: {opportunity.closeDate ? new Date(opportunity.closeDate).toLocaleDateString() : t('common.notAvailable')}</p>
-        </div>
+            <p className="truncate text-xs text-slate-500">{clientName}</p>
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
+                <span className="font-semibold tabular-nums text-slate-900">{formatCurrency(opportunityValue)}</span>
+                {closeDate && (
+                    <span className={overdue ? 'text-red-700' : 'text-slate-500'}>
+                        {overdue && `${t('pipelineBoard.overdue')} `}
+                        {new Date(closeDate).toLocaleDateString(language, { day: 'numeric', month: 'short' })}
+                    </span>
+                )}
+            </div>
+        </li>
     );
 };
 

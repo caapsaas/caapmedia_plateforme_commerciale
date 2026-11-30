@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Subsidiary, Contact, Opportunity, User, OpportunityStage, Product, Account} from '../../types';
 import { useI18n } from '../../i18n';
 import { useToast } from '../../context/ToastContext';
 import IconPlus from '../icons/IconPlus';
 import OpportunityCard from './OpportunityCard';
 import OpportunityFormModal from './OpportunityFormModal';
-import EmptyState from '../ui/EmptyState';
+import { Button, TabBar } from '../ui';
+import { getApiErrorMessage } from '../../utils/apiError';
 
 interface OpportunityPipelineProps {
     readOnly?: boolean;
@@ -17,50 +18,69 @@ interface OpportunityPipelineProps {
     allProducts: Product[];
     accounts: Account[];
     opportunities: Opportunity[];
-    onSaveOpportunity: (data: (Omit<Opportunity, 'id'> & { id?: string }) | (Partial<Opportunity> & { id: string })) => void;
-    onUpdateOpportunityStage: (oppId: string, newStage: OpportunityStage) => void;
-    onWinOpportunity: (opportunity: Opportunity) => void;
+    onSaveOpportunity: (data: (Omit<Opportunity, 'id'> & { id?: string }) | (Partial<Opportunity> & { id: string })) => Promise<unknown>;
+    onUpdateOpportunityStage: (oppId: string, newStage: OpportunityStage) => Promise<unknown>;
+    onWinOpportunity: (opportunity: Opportunity) => Promise<unknown>;
 }
 
-const Column: React.FC<{
-  stage: OpportunityStage;
-  opportunities: Opportunity[];
-  clients: Contact[];
-  products: Product[];
-  onDrop?: (e: React.DragEvent<HTMLDivElement>, stage: OpportunityStage) => void;
-  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragStart?: (e: React.DragEvent<HTMLDivElement>, oppId: string) => void;
-  onCardClick: (opp: Opportunity) => void;
-}> = ({ stage, opportunities, clients, onDrop, onDragOver, onDragLeave, onDragStart, onCardClick }) => {
+const STAGES = Object.values(OpportunityStage);
+const CLOSED_STAGES = [OpportunityStage.WON, OpportunityStage.LOST];
+
+const sumValues = (opportunities: Opportunity[]) =>
+    opportunities.reduce((sum, { opportunityValue }) => sum + Number(opportunityValue), 0);
+
+interface StageColumnProps {
+    stage: OpportunityStage;
+    opportunities: Opportunity[];
+    clientNames: Map<string, string>;
+    /** Sur mobile, une seule étape est affichée à la fois. */
+    isMobileActive: boolean;
+    onOpen: (opportunity: Opportunity) => void;
+    onMove?: (opportunityId: string, stage: OpportunityStage) => void;
+}
+
+const StageColumn: React.FC<StageColumnProps> = ({ stage, opportunities, clientNames, isMobileActive, onOpen, onMove }) => {
     const { t, formatCurrency } = useI18n();
-    const totalValue = opportunities.reduce((sum, o) => sum + o.opportunityValue, 0);
+    const [isDropTarget, setIsDropTarget] = useState(false);
 
     return (
-        <div 
-            className="w-72 bg-slate-100 rounded-lg flex-shrink-0 flex flex-col transition-colors duration-300"
-            onDrop={onDrop && ((e) => onDrop(e, stage))}
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
+        <section
+            aria-label={t(`crm.opportunity.stages.${stage}`)}
+            className={`${isMobileActive ? 'block' : 'hidden'} min-w-0 lg:block ${isDropTarget ? 'bg-[#F4FCE3]' : ''}`}
+            onDragOver={onMove && (event => { event.preventDefault(); setIsDropTarget(true); })}
+            onDragLeave={onMove && (event => {
+                // Passer d'un enfant à l'autre ne fait pas quitter la colonne.
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDropTarget(false);
+            })}
+            onDrop={onMove && (event => {
+                event.preventDefault();
+                setIsDropTarget(false);
+                onMove(event.dataTransfer.getData('opportunityId'), stage);
+            })}
         >
-            <div className="p-3 border-b border-slate-300">
-                <h3 className="font-semibold text-slate-800">{t(`crm.opportunity.stages.${stage}`)}</h3>
-                <p className="text-xs text-slate-500">{opportunities.length} opportunités - {formatCurrency(totalValue)}</p>
-            </div>
-            <div className="mt-4 space-y-3 h-full overflow-y-auto p-2">
-                {opportunities.length === 0 ? (
-                    <p className="text-center text-xs text-slate-400 py-6">{t('crm.pipeline.emptyColumn')}</p>
-                ) : opportunities.map(opp => (
-                    <OpportunityCard
-                        key={opp.id}
-                        opportunity={opp}
-                        clientName={clients.find(c => c.id === opp.contactId)?.contactName || 'N/A'}
-                        onDragStart={onDragStart && ((e) => onDragStart(e, opp.id))}
-                        onClick={() => onCardClick(opp)}
-                    />
-                ))}
-            </div>
-        </div>
+            <header className="border-b border-[var(--border)] bg-slate-50 px-3 py-2.5">
+                <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                    <h4 className="truncate font-semibold text-slate-900">{t(`crm.opportunity.stages.${stage}`)}</h4>
+                    <span className="tabular-nums text-slate-500">{opportunities.length}</span>
+                </div>
+                <p className="text-xs tabular-nums text-slate-500">{formatCurrency(sumValues(opportunities))}</p>
+            </header>
+            {opportunities.length === 0 ? (
+                <p className="px-3 py-6 text-xs text-slate-500">{t('pipelineBoard.empty')}</p>
+            ) : (
+                <ul className="max-h-[65vh] divide-y divide-[var(--border)] overflow-y-auto">
+                    {opportunities.map(opportunity => (
+                        <OpportunityCard
+                            key={opportunity.id}
+                            opportunity={opportunity}
+                            clientName={clientNames.get(opportunity.contactId) ?? t('common.notAvailable')}
+                            onOpen={() => onOpen(opportunity)}
+                            onMove={onMove && (target => onMove(opportunity.id, target))}
+                        />
+                    ))}
+                </ul>
+            )}
+        </section>
     );
 };
 
@@ -72,11 +92,21 @@ const OpportunityPipeline: React.FC<OpportunityPipelineProps> = ({
     accounts = [],
     ...props
 }) => {
-
-   // console.log(allProducts);
-    const { t } = useI18n();
-    const { success, error, warning } = useToast();
+    const { t, formatCurrency } = useI18n();
+    const { success, error } = useToast();
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [mobileStage, setMobileStage] = useState(OpportunityStage.QUALIFICATION);
+
+    const clientNames = useMemo(
+        () => new Map(allClients.map(client => [client.id, client.contactName])),
+        [allClients],
+    );
+    // Les échéances les plus proches en premier.
+    const byStage = useMemo(() => {
+        const sorted = [...opportunities].sort((a, b) => (a.closeDate ?? '').localeCompare(b.closeDate ?? ''));
+        return new Map(STAGES.map(stage => [stage, sorted.filter(o => o.stage === stage)]));
+    }, [opportunities]);
+    const openOpportunities = opportunities.filter(o => !CLOSED_STAGES.includes(o.stage));
     const [editingOpportunity, setEditingOpportunity] = useState<Opportunity | null>(null);
 
     const handleOpenAddModal = () => {
@@ -128,72 +158,61 @@ const OpportunityPipeline: React.FC<OpportunityPipelineProps> = ({
             
             setIsModalOpen(false);
         } catch (err) {
-            error('Erreur', 'Une erreur est survenue lors de la sauvegarde de l\'opportunité');
+            error(getApiErrorMessage(err, t('pipelineBoard.error')));
         }
     };
 
-    const handleDragStart = (e: React.DragEvent<HTMLDivElement>, opportunityId: string) => {
-        e.dataTransfer.setData("opportunityId", opportunityId);
-    };
-
-    const handleDrop = async (e: React.DragEvent<HTMLDivElement>, newStage: OpportunityStage) => {
-        e.preventDefault();
-        const opportunityId = e.dataTransfer.getData("opportunityId");
+    const handleMove = async (opportunityId: string, newStage: OpportunityStage) => {
         const opportunity = opportunities.find(o => o.id === opportunityId);
-        
-        if (opportunity && opportunity.stage !== newStage) {
-            try {
-                if (newStage === OpportunityStage.WON) {
-                    await props.onWinOpportunity(opportunity);
-                    success('Opportunité gagnée !', `${opportunity.opportunityName} a été marquée comme gagnée`);
-                } else {
-                    await props.onUpdateOpportunityStage(opportunityId, newStage);
-                    success('Statut mis à jour', `${opportunity.opportunityName} a été déplacée vers ${t(`crm.opportunity.stages.${newStage}`)}`);
-                }
-            } catch (err) {
-                error('Erreur', 'Une erreur est survenue lors de la mise à jour du statut');
+        if (!opportunity || opportunity.stage === newStage) return;
+        try {
+            if (newStage === OpportunityStage.WON) {
+                await props.onWinOpportunity(opportunity);
+            } else {
+                await props.onUpdateOpportunityStage(opportunityId, newStage);
             }
+            success(t('pipelineBoard.moved'), `${opportunity.opportunityName} : ${t(`crm.opportunity.stages.${newStage}`)}`);
+        } catch (err) {
+            error(getApiErrorMessage(err, t('pipelineBoard.error')));
         }
-        e.currentTarget.classList.remove('bg-slate-200');
     };
-
-    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.currentTarget.classList.add('bg-slate-200');
-    };
-    
-    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.currentTarget.classList.remove('bg-slate-200');
-    };
-    
-    const pipelineStages = Object.values(OpportunityStage);
 
     return (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-slate-800">{t('crm.tabs.pipeline')}</h2>
-                {!readOnly && <button
-                    onClick={handleOpenAddModal}
-                    className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors"
-                >
-                    <IconPlus className="h-4 w-4" />
-                    <span>{t('crm.pipeline.addOpportunity')}</span>
-                </button>}
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-slate-600">
+                    {t('pipelineBoard.open')} : <strong className="text-slate-900">{openOpportunities.length}</strong>
+                    {' · '}
+                    <strong className="tabular-nums text-slate-900">{formatCurrency(sumValues(openOpportunities))}</strong>
+                </p>
+                {!readOnly && (
+                    <Button leftIcon={<IconPlus className="h-4 w-4" />} onClick={handleOpenAddModal}>
+                        {t('crm.pipeline.addOpportunity')}
+                    </Button>
+                )}
             </div>
-            <div className="flex space-x-4 overflow-x-auto pb-4">
-                {pipelineStages.map(stage => (
-                    <Column
+
+            <TabBar<OpportunityStage>
+                className="lg:hidden"
+                active={mobileStage}
+                onChange={setMobileStage}
+                tabs={STAGES.map(stage => ({
+                    value: stage,
+                    label: t(`crm.opportunity.stages.${stage}`),
+                    badge: byStage.get(stage)?.length ?? 0,
+                }))}
+            />
+
+            <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-white lg:grid lg:grid-cols-5 lg:divide-x lg:divide-[var(--border)]">
+                {STAGES.map(stage => (
+                    <StageColumn
                         key={stage}
                         stage={stage}
-                        opportunities={opportunities.filter(o => o.stage === stage)}
-                        clients={allClients}
-                        products={allProducts} 
-                        onDrop={readOnly ? undefined : handleDrop}
-                        onDragOver={readOnly ? undefined : handleDragOver}
-                        onDragLeave={readOnly ? undefined : handleDragLeave}
-                        onDragStart={readOnly ? undefined : handleDragStart}
-                        onCardClick={handleOpenEditModal}
+                        opportunities={byStage.get(stage) ?? []}
+                        clientNames={clientNames}
+                        isMobileActive={stage === mobileStage}
+                        onOpen={handleOpenEditModal}
+                        onMove={readOnly ? undefined : handleMove}
                     />
                 ))}
             </div>

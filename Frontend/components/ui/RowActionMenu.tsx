@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
@@ -10,6 +11,10 @@ export interface RowActionItem {
   danger?: boolean;
   disabled?: boolean;
 }
+
+const MENU_WIDTH = 208;
+const ITEM_HEIGHT = 32;
+const MENU_GAP = 4;
 
 interface RowActionMenuProps {
   items: RowActionItem[];
@@ -27,12 +32,15 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
   className,
 }) => {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false);
       }
     };
@@ -41,7 +49,13 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    // La position est fixe : le menu se ferme dès que son bouton bouge.
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
     return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
@@ -58,6 +72,15 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
+          const rect = e.currentTarget.getBoundingClientRect();
+          const height = items.length * ITEM_HEIGHT + ITEM_HEIGHT / 2;
+          const fitsBelow = rect.bottom + MENU_GAP + height <= window.innerHeight;
+          setPosition({
+            top: fitsBelow
+              ? rect.bottom + MENU_GAP
+              : Math.max(MENU_GAP, rect.top - MENU_GAP - height),
+            left: Math.max(MENU_GAP, rect.right - MENU_WIDTH),
+          });
           setOpen((v) => !v);
         }}
         className="p-1.5 rounded-[var(--radius-sm)] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
@@ -65,11 +88,13 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
         <MoreVertical className="w-4 h-4" />
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
+          ref={menuRef}
           role="menu"
+          style={{ ...position, width: MENU_WIDTH }}
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-0 mt-1 w-48 bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-md py-1 z-30"
+          className="fixed bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-md py-1 z-50"
         >
           {items.map((item) => (
             <button
@@ -92,7 +117,8 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
               <span className="truncate">{item.label}</span>
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
