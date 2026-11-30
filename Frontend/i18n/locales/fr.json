@@ -333,6 +333,8 @@
     "edit": "Modifier",
     "actions": "Actions",
     "logout": "Déconnexion",
+    "logoutConfirmTitle": "Confirmer la déconnexion",
+    "logoutConfirmMessage": "Voulez-vous vraiment vous déconnecter de votre session ?",
     "version": "Version",
     "print": "Imprimer",
     "export": "Exporter en CSV",
@@ -3819,7 +3821,7 @@
       "save": "Enregistrer les modifications",
       "previous": "Précédent",
       "next": "Suivant",
-      "clientRequired": "Sélectionnez un lead et renseignez le nom, une adresse e-mail valide et le téléphone du client.",
+      "clientRequired": "Sélectionnez un prospect, une opportunité ou un client et renseignez le nom, un e-mail valide et un téléphone.",
       "itemsRequired": "Ajoutez au moins un article pour continuer.",
       "termsInvalid": "Indiquez un taux de TVA entre 0 et 100 % et une durée de validité positive.",
       "validitySummary": "Validité de {{days}} jours",
@@ -3843,7 +3845,8 @@
       "rejected": "Refusées",
       "viewed": "Consultées",
       "converted": "Converties",
-      "expired": "Expirées"
+      "expired": "Expirées",
+      "superseded": "Remplacées"
     },
     "table": {
       "number": "Numéro",
@@ -3861,6 +3864,7 @@
       "accept": "Accepter",
       "convert": "Convertir en commande",
       "reject": "Refuser",
+      "revise": "Réviser (V+1)",
       "delete": "Supprimer"
     },
     "statuses": {
@@ -3870,8 +3874,11 @@
       "ACCEPTED": "Acceptée",
       "CONVERTED": "Convertie",
       "REJECTED": "Refusée",
-      "EXPIRED": "Expirée"
+      "EXPIRED": "Expirée",
+      "SUPERSEDED": "Remplacée"
     },
+    "versionHistory": "Historique des versions",
+    "reviseSuccess": "Nouvelle version créée",
     "deleteConfirmTitle": "Supprimer la proforma",
     "deleteConfirmMessage": "Êtes-vous sûr de vouloir supprimer la proforma {{number}} ?",
     "acceptSuccess": "Proforma acceptée",
@@ -4178,5 +4185,89 @@
     "expenseBoxUnitLimit": "Plafond unitaire Caisse Dépenses (FCFA)",
     "expenseBoxImprestCeiling": "Plafond encaisse Caisse Dépenses (FCFA)",
     "safeMakerCheckerThreshold": "Seuil double approbation Coffre (FCFA, 0 = désactivé)"
+  },
+  "orderControls": {
+    "title": "Contrôles avant production",
+    "saved": "Contrôle mis à jour",
+    "error": "Action impossible. Réessayez.",
+    "deposit": "Acompte",
+    "waive": "Accorder la dérogation",
+    "waiverReason": "Motif de la dérogation",
+    "depositStatus": {
+      "met": "Versé",
+      "waived": "Dérogation accordée",
+      "missing": "Insuffisant"
+    },
+    "margin": "Marge",
+    "marginReason": "Motif de la décision",
+    "marginOverMax": "Marge supérieure au maximum recommandé.",
+    "marginStatus": {
+      "OK": "Conforme",
+      "PENDING_APPROVAL": "Approbation requise",
+      "APPROVED": "Approuvée",
+      "REJECTED": "Refusée"
+    },
+    "approve": "Approuver",
+    "reject": "Refuser",
+    "bat": "BAT (bon à tirer)",
+    "viewBat": "Voir le BAT",
+    "uploadBat": "Envoyer un BAT (PDF ou image, 10 Mo maximum)",
+    "batReason": "Réponse du client (moyen, date, remarques)",
+    "batApprove": "Le client a validé",
+    "batReject": "Le client a refusé",
+    "batStatus": {
+      "NONE": "Non requis",
+      "PENDING_UPLOAD": "À envoyer",
+      "TO_VALIDATE": "En attente du client",
+      "VALIDATED": "Validé",
+      "REJECTED": "Refusé"
+    }
+  },
+  "proformaPage": {
+    "search": "Rechercher un numéro ou un client",
+    "loadError": "Impossible de charger les proformas.",
+    "noResult": "Aucun résultat pour cette recherche",
+    "emptyFilter": "Aucune proforma dans « {{filter}} »",
+    "subtitle": "Création, envoi et suivi des devis jusqu'à la commande."
+  },
+  "pipelineBoard": {
+    "open": "Opportunités en cours",
+    "empty": "Aucune opportunité",
+    "move": "Changer l'étape de",
+    "moved": "Étape mise à jour",
+    "overdue": "En retard :",
+    "error": "Action impossible. Réessayez."
+  },
+  "taxConfig": {
+    "netToPay": "Net à payer",
+    "subsidiaryCode": "Code des numéros de facture",
+    "subsidiaryCodeAuto": "Laisser vide : déduit du nom",
+    "subsidiaryCodeHelp": "2 à 5 majuscules ou chiffres. Non modifiable après le premier document numéroté.",
+    "kind": "Type de taxe",
+    "kinds": {
+      "VAT": "TVA",
+      "AIR": "AIR",
+      "VAT_WITHHOLDING": "TVA retenue à la source"
+    },
+    "default": "Par défaut",
+    "saved": "Configuration enregistrée",
+    "error": "Action impossible. Réessayez.",
+    "ratesHelp": "Tous les taux utilisés par l'application. Sélectionnez une TVA pour la simuler.",
+    "settingsTitle": "Taxes proposées sur les documents",
+    "settingsHelp": "Une taxe désactivée n'est plus proposée sur les nouveaux documents. Filiale :",
+    "missingAir": "Aucun taux : choisissez le régime de la filiale et son taux d'AIR.",
+    "missingRate": "Aucun taux par défaut : ajoutez-le dans la liste des taxes.",
+    "regimesTitle": "Régimes fiscaux",
+    "regimesHelp": "Le régime de la filiale détermine son taux d'AIR.",
+    "addRegime": "Ajouter un régime",
+    "noRegime": "Aucun régime fiscal",
+    "regime": "Régime",
+    "code": "Code",
+    "codeHelp": "2 à 30 caractères : majuscules, chiffres ou _",
+    "airRate": "Taux d'AIR",
+    "status": "Statut",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "undefined": "Non défini"
   }
 }

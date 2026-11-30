@@ -1,5 +1,5 @@
 import { api } from '../api';
-import { CustomerPaymentMethod, Sale } from '../../types';
+import { CustomerPaymentMethod, DiscountType, Sale } from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 /**
@@ -31,6 +31,10 @@ export interface CreateDirectSaleDto {
     paymentMethod: CustomerPaymentMethod;
     customerId: string;
     applyTax?: boolean;
+    applyAir?: boolean;
+    applyVatWithholding?: boolean;
+    globalDiscount?: number;
+    globalDiscountType?: DiscountType;
     bankAccountId?: string;        // Compte bancaire (obligatoire si BANK_TRANSFER / CARD / CHECK)
     cashRegisterId?: string;
     transactionReference?: string; // Référence de transaction (n° chèque, ref virement, etc.)

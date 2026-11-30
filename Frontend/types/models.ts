@@ -153,6 +153,7 @@ export interface Subsidiary {
   email: string;
   niu: string; // Numéro d'Identifiant Unique (DGI Cameroun)
   taxCenter?: string; // CDI / CIME
+  code?: string | null; // Code des numéros de facture
   taxRegime?: string; // Réel / Simplifié
   rccm: string; // Registre du Commerce et du Crédit Mobilier
   bankDetails?: { // Rendu optionnel pour correspondre au schéma
@@ -425,6 +426,19 @@ export enum ProformaStatus {
   REJECTED = 'REJECTED',
   EXPIRED = 'EXPIRED',
   CONVERTED = 'CONVERTED',
+  SUPERSEDED = 'SUPERSEDED',
+}
+
+export type DiscountType = 'AMOUNT' | 'PERCENT';
+
+export interface ProductPricingTier {
+  id: string;
+  itemId: string;
+  subsidiaryId?: string | null;
+  minQuantity: number;
+  unitPrice: number;
+  label?: string | null;
+  isActive: boolean;
 }
 
 export interface ProductOptions {
@@ -508,7 +522,33 @@ export interface OrderDelivery extends Omit<OrderDeliveryInput, 'lines'> {
   lines: (OrderDeliveryInput['lines'][number] & { productName: string; orderedQuantity: number })[];
 }
 
-export interface Order {
+export type MarginApprovalStatus = 'OK' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+export type BatStatus = 'NONE' | 'PENDING_UPLOAD' | 'TO_VALIDATE' | 'VALIDATED' | 'REJECTED';
+
+export interface DocumentWithholdings {
+  applyAir?: boolean;
+  airRate?: number | string;
+  airAmount?: number | string;
+  applyVatWithholding?: boolean;
+  vatWithholdingRate?: number | string;
+  vatWithheldAmount?: number | string;
+}
+
+export interface OrderControls {
+  requiredDepositAmount?: number | string;
+  depositWaived?: boolean;
+  depositWaiverReason?: string | null;
+  marginStatus?: MarginApprovalStatus;
+  marginApprovalReason?: string | null;
+  batStatus?: BatStatus;
+  batFileName?: string | null;
+  batFileUrl?: string | null;
+  batRejectionReason?: string | null;
+}
+
+export interface Order extends OrderControls, DocumentWithholdings {
+  marginAlertOverMax?: boolean;
+  promisedDeliveryDate?: string | null;
   cancellationReason?: string | null;
   id: string;
   orderDate?: string;
@@ -531,6 +571,8 @@ export interface Order {
   taxRateId: string;
   taxRateValue: number;
   applyTax?: boolean;
+  globalDiscount?: number;
+  globalDiscountType?: DiscountType;
   status: OrderStatus;
   productionStatus: ProductionStatus;
   productionHistory: { status: ProductionStatus; changeDate?: string; date?: string }[];
@@ -1445,10 +1487,29 @@ export interface Equipment {
     acquisitionValue: number;
 }
 
+export type TaxKind = 'VAT' | 'AIR' | 'VAT_WITHHOLDING';
+
+export interface TaxRegime {
+  code: string;
+  name: string;
+  airTaxRateId: string | null;
+  isActive: boolean;
+  airTaxRate: TaxRate | null;
+}
+
+export interface TaxSetting {
+  kind: TaxKind;
+  isEnabled: boolean;
+  taxName: string | null;
+  /** `null` : aucun taux configuré, la taxe ne peut pas être appliquée. */
+  rate: number | null;
+}
+
 export interface TaxRate {
   id: string;
+  kind: TaxKind;
   taxRatesName: string;
-  rate: number; // e.g., 0.1925 for 19.25%
+  rate: number; // Fraction : 0.05 pour 5 %
   isDefault: boolean;
   description?: string;
 }

@@ -333,6 +333,8 @@
     "edit": "Edit",
     "actions": "Actions",
     "logout": "Logout",
+    "logoutConfirmTitle": "Confirm Logout",
+    "logoutConfirmMessage": "Are you sure you want to sign out of your session?",
     "version": "Version",
     "print": "Print",
     "export": "Export to CSV",
@@ -3819,7 +3821,7 @@
       "save": "Save changes",
       "previous": "Back",
       "next": "Next",
-      "clientRequired": "Select a lead and enter the client name, a valid email address, and a phone number.",
+      "clientRequired": "Select a lead, opportunity or client and enter the client name, a valid email address, and a phone number.",
       "itemsRequired": "Add at least one item to continue.",
       "termsInvalid": "Enter a tax rate between 0 and 100% and a positive validity period.",
       "validitySummary": "Valid for {{days}} days",
@@ -3843,7 +3845,8 @@
       "rejected": "Rejected",
       "viewed": "Viewed",
       "converted": "Converted",
-      "expired": "Expired"
+      "expired": "Expired",
+      "superseded": "Superseded"
     },
     "table": {
       "number": "Number",
@@ -3861,6 +3864,7 @@
       "accept": "Accept",
       "convert": "Convert to order",
       "reject": "Reject",
+      "revise": "Revise (V+1)",
       "delete": "Delete"
     },
     "statuses": {
@@ -3870,8 +3874,11 @@
       "ACCEPTED": "Accepted",
       "CONVERTED": "Converted",
       "REJECTED": "Rejected",
-      "EXPIRED": "Expired"
+      "EXPIRED": "Expired",
+      "SUPERSEDED": "Superseded"
     },
+    "versionHistory": "Version history",
+    "reviseSuccess": "New version created",
     "deleteConfirmTitle": "Delete proforma",
     "deleteConfirmMessage": "Are you sure you want to delete proforma {{number}}?",
     "acceptSuccess": "Proforma accepted",
@@ -4178,5 +4185,89 @@
     "expenseBoxUnitLimit": "Expense Box unit limit (FCFA)",
     "expenseBoxImprestCeiling": "Expense Box imprest ceiling (FCFA)",
     "safeMakerCheckerThreshold": "Safe Maker-Checker threshold (FCFA, 0 = disabled)"
+  },
+  "orderControls": {
+    "title": "Pre-production checks",
+    "saved": "Check updated",
+    "error": "Action failed. Please try again.",
+    "deposit": "Deposit",
+    "waive": "Grant waiver",
+    "waiverReason": "Waiver reason",
+    "depositStatus": {
+      "met": "Paid",
+      "waived": "Waived",
+      "missing": "Insufficient"
+    },
+    "margin": "Margin",
+    "marginReason": "Decision reason",
+    "marginOverMax": "Margin is above the recommended maximum.",
+    "marginStatus": {
+      "OK": "Compliant",
+      "PENDING_APPROVAL": "Approval required",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    },
+    "approve": "Approve",
+    "reject": "Reject",
+    "bat": "Print proof",
+    "viewBat": "View proof",
+    "uploadBat": "Upload a proof (PDF or image, 10 MB maximum)",
+    "batReason": "Customer response (channel, date, comments)",
+    "batApprove": "Customer approved",
+    "batReject": "Customer rejected",
+    "batStatus": {
+      "NONE": "Not required",
+      "PENDING_UPLOAD": "To be sent",
+      "TO_VALIDATE": "Awaiting customer",
+      "VALIDATED": "Approved",
+      "REJECTED": "Rejected"
+    }
+  },
+  "proformaPage": {
+    "search": "Search by number or client",
+    "loadError": "Unable to load quotes.",
+    "noResult": "No results for this search",
+    "emptyFilter": "No quotes in “{{filter}}”",
+    "subtitle": "Create, send and track quotes through to the order."
+  },
+  "pipelineBoard": {
+    "open": "Open opportunities",
+    "empty": "No opportunities",
+    "move": "Change stage for",
+    "moved": "Stage updated",
+    "overdue": "Overdue:",
+    "error": "Action failed. Please try again."
+  },
+  "taxConfig": {
+    "netToPay": "Net to pay",
+    "subsidiaryCode": "Invoice number code",
+    "subsidiaryCodeAuto": "Leave empty: derived from the name",
+    "subsidiaryCodeHelp": "2 to 5 capitals or digits. Locked after the first numbered document.",
+    "kind": "Tax type",
+    "kinds": {
+      "VAT": "VAT",
+      "AIR": "AIR",
+      "VAT_WITHHOLDING": "Withheld VAT"
+    },
+    "default": "Default",
+    "saved": "Settings saved",
+    "error": "Action failed. Please try again.",
+    "ratesHelp": "Every rate used by the application. Select a VAT rate to simulate it.",
+    "settingsTitle": "Taxes available on documents",
+    "settingsHelp": "A disabled tax is no longer offered on new documents. Subsidiary:",
+    "missingAir": "No rate: choose the subsidiary's regime and its AIR rate.",
+    "missingRate": "No default rate: add one to the tax list.",
+    "regimesTitle": "Tax regimes",
+    "regimesHelp": "The subsidiary's regime determines its AIR rate.",
+    "addRegime": "Add a regime",
+    "noRegime": "No tax regimes",
+    "regime": "Regime",
+    "code": "Code",
+    "codeHelp": "2 to 30 characters: capitals, digits or _",
+    "airRate": "AIR rate",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "undefined": "Not set"
   }
 }
