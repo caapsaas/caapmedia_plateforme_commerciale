@@ -26,6 +26,8 @@ describe('Order creation with repeated services', () => {
     orderItemProductionSummary: { create: jest.fn() },
   };
   const prisma = {
+    subsidiaryTaxSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+    commercialParams: { findFirst: jest.fn().mockResolvedValue(null) },
     item: { findMany },
     taxRate: {
       findFirstOrThrow: jest

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsArray,
   IsInt,
   IsNotEmpty,
@@ -11,7 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { CustomerPaymentMethod } from '@prisma/client';
+import { CustomerPaymentMethod, DiscountType } from '@prisma/client';
 
 class DirectSaleProductionStepDto {
   @IsString()
@@ -121,6 +122,24 @@ export class CreateDirectSaleDto {
 
   @IsOptional()
   applyTax?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyAir?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyVatWithholding?: boolean;
+
+  // Remise globale panier (montant FCFA ou pourcentage), appliquée après les remises ligne.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  globalDiscount?: number;
+
+  @IsOptional()
+  @IsEnum(DiscountType)
+  globalDiscountType?: DiscountType;
 
   @IsArray()
   @ValidateNested({ each: true })

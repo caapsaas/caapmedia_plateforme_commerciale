@@ -20,7 +20,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { OrderSource } from '@prisma/client';
+import { OrderSource, DiscountType } from '@prisma/client';
 import { OrderStatus, CustomerPaymentMethod } from '@prisma/client';
 import { ProductionStatus } from '@prisma/client';
 
@@ -224,6 +224,25 @@ export class CreateOrderBySalesRepDto {
   @IsBoolean()
   @Type(() => Boolean)
   applyTax?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyAir?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyVatWithholding?: boolean;
+
+  // Remise globale panier (montant FCFA ou pourcentage), appliquée après les remises ligne.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  globalDiscount?: number;
+
+  @IsOptional()
+  @IsEnum(DiscountType)
+  globalDiscountType?: DiscountType;
 }
 
 export class RecordPaymentDto {

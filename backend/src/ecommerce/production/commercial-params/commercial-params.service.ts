@@ -17,6 +17,24 @@ export class CommercialParamsService {
       );
     }
 
+    const extraFields: Prisma.CommercialParamsUncheckedUpdateInput = {
+      ...(dto.depositEnabled !== undefined && {
+        depositEnabled: dto.depositEnabled,
+      }),
+      ...(dto.defaultDepositPercent !== undefined && {
+        defaultDepositPercent: new Prisma.Decimal(dto.defaultDepositPercent),
+      }),
+      ...(dto.proformaDefaultValidityDays !== undefined && {
+        proformaDefaultValidityDays: dto.proformaDefaultValidityDays,
+      }),
+      ...(dto.productionSlaHours !== undefined && {
+        productionSlaHours: dto.productionSlaHours,
+      }),
+      ...(dto.enforceMarginBlock !== undefined && {
+        enforceMarginBlock: dto.enforceMarginBlock,
+      }),
+    };
+
     const existing = await this.prisma.commercialParams.findFirst();
 
     if (existing) {
@@ -25,6 +43,7 @@ export class CommercialParamsService {
         data: {
           minMarginPercent: new Prisma.Decimal(dto.minMarginPercent),
           maxMarginPercent: new Prisma.Decimal(dto.maxMarginPercent),
+          ...extraFields,
           updatedById: user.id,
         },
       });
@@ -35,6 +54,13 @@ export class CommercialParamsService {
         id: generateId(ID_PREFIXES.COMMERCIALPARAMS),
         minMarginPercent: new Prisma.Decimal(dto.minMarginPercent),
         maxMarginPercent: new Prisma.Decimal(dto.maxMarginPercent),
+        depositEnabled: dto.depositEnabled ?? false,
+        defaultDepositPercent: new Prisma.Decimal(
+          dto.defaultDepositPercent ?? 50,
+        ),
+        proformaDefaultValidityDays: dto.proformaDefaultValidityDays ?? 15,
+        productionSlaHours: dto.productionSlaHours ?? 72,
+        enforceMarginBlock: dto.enforceMarginBlock ?? true,
         updatedById: user.id,
       },
     });

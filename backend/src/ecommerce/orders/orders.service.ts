@@ -42,8 +42,17 @@ import {
   TransactionType,
   TransactionStatus,
   UserRole,
+  DiscountType,
 } from '@prisma/client';
 import { FindAllOrdersDto, OrderPeriod } from './dto/find-all-orders.dto';
+import { computeDiscountAmount } from '../discount.util';
+import { resolveVat } from '../taxes/tax-settings';
+import {
+  applyWithholdings,
+  copyWithholdings,
+  getNetToPay,
+  resolveWithholdings,
+} from '../taxes/withholdings';
 import { paginate } from 'src/common/pagination/pagination';
 import {
   endOfDateInput,
@@ -61,6 +70,12 @@ import {
 import { Decimal } from '@prisma/client/runtime/library';
 import { ProductSpecsService } from '../products/product-specs/product-specs.service';
 import { OrderNotificationsService } from '../../notifications/order-notifications.service';
+import {
+  assertBatValidated,
+  assertReadyForProduction,
+  buildOrderControls,
+  resolveProductionCost,
+} from './order-controls';
 import {
   assertOrderTransition,
   assertWorkflowRole,
@@ -129,14 +144,28 @@ export class OrdersService {
       taxRateId: order.taxRateId,
       taxRateValue: order.taxRateValue ? order.taxRateValue.toNumber() : 0,
       applyTax: order.applyTax,
+      ...this.mapWithholdings(order),
       status: order.status,
       ...(audience === 'staff'
         ? {
             cancellationReason:
               (order as Pick<Order, 'cancellationReason'>).cancellationReason ??
               null,
+            requiredDepositAmount: Number(order.requiredDepositAmount ?? 0),
+            depositWaived: order.depositWaived,
+            depositWaiverReason: order.depositWaiverReason,
+            marginStatus: order.marginStatus,
+            marginApprovalReason: order.marginApprovalReason,
+            marginAlertOverMax: order.marginAlertOverMax,
           }
         : {}),
+      globalDiscount: Number(order.globalDiscount ?? 0),
+      globalDiscountType: order.globalDiscountType,
+      batStatus: order.batStatus,
+      batFileName: order.batFileName,
+      batFileUrl: order.batFileUrl,
+      batRejectionReason: order.batRejectionReason,
+      promisedDeliveryDate: order.promisedDeliveryDate,
       productionStatus: order.productionStatus,
       paymentStatus: order.paymentStatus,
       paymentMethod:
@@ -163,9 +192,26 @@ export class OrdersService {
         productOptions: item.productOptions ?? [],
         specValues: item.specValues,
         specSnapshot: item.specSnapshot,
-        productionSteps: item.productionSteps ?? [],
-        productionSummary: item.productionSummary ?? null,
+        // Coûts machine et marge : jamais exposés au client.
+        ...(audience === 'staff'
+          ? {
+              productionSteps: item.productionSteps ?? [],
+              productionSummary: item.productionSummary ?? null,
+            }
+          : {}),
       })),
+    };
+  }
+
+  private mapWithholdings(order: Order) {
+    const withholdings = copyWithholdings(order);
+    return {
+      applyAir: withholdings.applyAir,
+      airRate: withholdings.airRate.toNumber(),
+      airAmount: withholdings.airAmount.toNumber(),
+      applyVatWithholding: withholdings.applyVatWithholding,
+      vatWithholdingRate: withholdings.vatWithholdingRate.toNumber(),
+      vatWithheldAmount: withholdings.vatWithheldAmount.toNumber(),
     };
   }
 
@@ -196,8 +242,12 @@ export class OrdersService {
       paymentDueDate,
       source,
       opportunityId,
-      applyTax = true,
+      applyTax: requestedApplyTax,
+      applyAir,
+      applyVatWithholding,
       occasionalCustomer,
+      globalDiscount = 0,
+      globalDiscountType = DiscountType.AMOUNT,
     } = createOrderDto;
 
     if (Boolean(customerId?.trim()) === Boolean(occasionalCustomer)) {
@@ -245,11 +295,12 @@ export class OrdersService {
     const productIds = parsedItems.map((item) => item.productId);
     const distinctProductIds = [...new Set<string>(productIds)];
 
-    const [products, taxRate] = await Promise.all([
+    const [products, vat, commercialRules] = await Promise.all([
       this.prisma.item.findMany({
         where: { id: { in: productIds }, type: ItemType.SERVICE },
       }),
-      this.prisma.taxRate.findFirstOrThrow({ where: { isDefault: true } }),
+      resolveVat(this.prisma, salesRepSubsidiaryId, requestedApplyTax),
+      this.prisma.commercialParams.findFirst(),
       customerId
         ? this.prisma.contact.findUniqueOrThrow({ where: { id: customerId } })
         : Promise.resolve(null),
@@ -293,8 +344,6 @@ export class OrdersService {
       }
     }
 
-    // Les marges configurées sont indicatives et ne bloquent pas les commandes.
-
     // Le prix de chaque ligne est celui saisi par le commercial (négocié via WhatsApp),
     // jamais dérivé du catalogue. La remise et le total sont figés ici, historiquement.
     let subtotal = new Decimal(0);
@@ -323,12 +372,39 @@ export class OrdersService {
       };
     });
 
+    // Remise globale panier appliquée après les remises ligne (HT).
+    subtotal = subtotal.sub(
+      computeDiscountAmount(subtotal, globalDiscount, globalDiscountType),
+    );
+
     // La TVA est optionnelle à la création : on garde toujours la référence au
     // taux configuré par défaut (taxRateId/taxRateValue), mais le montant
     // effectivement prélevé est nul si le commercial a décoché son application.
-    const effectiveTaxRate = applyTax ? taxRate.rate : new Decimal(0);
+    const { applyTax, rate: effectiveTaxRate, taxRateId } = vat;
     const taxAmount = subtotal.mul(effectiveTaxRate);
     const totalAmount = subtotal.add(taxAmount);
+    const withholdings = applyWithholdings(
+      await resolveWithholdings(
+        this.prisma,
+        salesRepSubsidiaryId,
+        { applyAir, applyVatWithholding },
+        applyTax,
+      ),
+      subtotal,
+      taxAmount,
+    );
+    const controls = buildOrderControls(commercialRules, {
+      subtotal,
+      totalAmount: getNetToPay({ totalAmount, ...withholdings }),
+      lines: orderItemsData.map((item) => ({
+        total: item.total,
+        assemblyPrice: item.assemblyPrice,
+        productionCost: resolveProductionCost(
+          item.productionSteps,
+          item.productionSummary,
+        ),
+      })),
+    });
 
     const createdOrder = await this.prisma.$transaction(async (tx) => {
       let effectiveCustomerId = customerId;
@@ -371,6 +447,10 @@ export class OrdersService {
           totalAmount,
           taxRateValue: effectiveTaxRate,
           applyTax,
+          globalDiscount,
+          globalDiscountType,
+          ...controls,
+          ...withholdings,
           status: OrderStatus.PENDING_VALIDATION,
           paymentMethod: createOrderDto.paymentMethod,
           productionStatus: ProductionStatus.PREPRESS,
@@ -378,7 +458,7 @@ export class OrdersService {
           amountPaid: 0,
           customerId: effectiveCustomerId!,
           subsidiaryId: salesRepSubsidiaryId, // Filiale du commercial connecté
-          taxRateId: taxRate.id,
+          taxRateId,
           salesRepId,
           opportunityId,
           orderItems: {
@@ -704,6 +784,9 @@ export class OrdersService {
     assertOrderTransition(order, updateDto.status, user);
     if (order.status === updateDto.status)
       return this.mapOrderToResponse(order);
+    if (updateDto.status === OrderStatus.IN_PRODUCTION) {
+      assertReadyForProduction(order);
+    }
 
     let nextStatus = updateDto.status;
     let recordedDelivery: RecordedDelivery | undefined;
@@ -1039,6 +1122,9 @@ export class OrdersService {
       updateDto.productionStatus,
       user,
     );
+    if (updateDto.productionStatus === ProductionStatus.PRINTING) {
+      assertBatValidated(order);
+    }
 
     const updated = await this.prisma
       .$transaction(async (tx) => {
@@ -1048,6 +1134,7 @@ export class OrdersService {
             subsidiaryId: user.subsidiaryId,
             status: order.status,
             productionStatus: order.productionStatus,
+            batStatus: order.batStatus,
           },
           data: {
             productionStatus: updateDto.productionStatus,
@@ -1371,13 +1458,14 @@ export class OrdersService {
       }
       // 2. Valider le paiement
       const newAmountPaid = order.amountPaid.add(paymentAmount);
-      if (newAmountPaid.greaterThan(order.totalAmount)) {
+      const netToPay = getNetToPay(order);
+      if (newAmountPaid.greaterThan(netToPay)) {
         throw new BadRequestException(
-          'Le montant payé ne peut pas dépasser le total de la commande.',
+          'Le montant payé ne peut pas dépasser le net à payer de la commande.',
         );
       }
 
-      const remainingBalance = order.totalAmount.sub(newAmountPaid);
+      const remainingBalance = netToPay.sub(newAmountPaid);
       const newPaymentStatus = remainingBalance.isZero()
         ? PaymentStatus.PAID
         : PaymentStatus.PARTIALLY_PAID;
