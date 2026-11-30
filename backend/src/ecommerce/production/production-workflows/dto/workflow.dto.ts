@@ -1,6 +1,6 @@
 import {
   IsString,
-  IsUUID,
+  IsNotEmpty,
   IsOptional,
   IsBoolean,
   IsArray,
@@ -12,7 +12,9 @@ import {
 import { Type } from 'class-transformer';
 
 export class WorkflowStepDto {
-  @IsUUID()
+  // Equipment.id est un id préfixé custom (EQP-xxx), pas un UUID.
+  @IsString()
+  @IsNotEmpty()
   equipmentId: string;
 
   @IsInt()
