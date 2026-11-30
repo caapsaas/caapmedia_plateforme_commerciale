@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import PDFDocument from 'pdfkit';
 import { join } from 'node:path';
 import { amountInWords } from './proforma-amount-in-words';
+import { getNetToPay } from '../../ecommerce/taxes/withholdings';
 
 export type DeliveryProforma = Prisma.ProformaGetPayload<{
   include: { items: { include: { product: true } }; subsidiary: true };
@@ -197,11 +198,21 @@ export class ProformaPdfService {
             heading();
           }
           const y = doc.y;
+          const grossLine = Number(item.unitPrice) * item.quantity;
+          const rawDiscount = Number(item.discount ?? 0);
+          const discountAmt =
+            item.discountType === 'PERCENT'
+              ? (grossLine * rawDiscount) / 100
+              : rawDiscount;
+          const netLine = Math.max(
+            0,
+            grossLine - discountAmt + Number(item.assemblyPrice ?? 0),
+          );
           [
             name,
             String(item.quantity),
             money(item.unitPrice),
-            money(item.unitPrice.mul(item.quantity)),
+            money(netLine),
           ].forEach((value, i) => {
             doc
               .font('Helvetica')
@@ -213,11 +224,25 @@ export class ProformaPdfService {
               });
           });
           doc.y = y + height;
-          if (item.description) {
+          const metaParts: string[] = [];
+          if (discountAmt > 0) {
+            metaParts.push(
+              item.discountType === 'PERCENT'
+                ? `Remise : -${rawDiscount}% (-${money(discountAmt)})`
+                : `Remise : -${money(discountAmt)}`,
+            );
+          }
+          if (Number(item.assemblyPrice ?? 0) > 0) {
+            metaParts.push(
+              `Montage/Finition : +${money(item.assemblyPrice ?? 0)}`,
+            );
+          }
+          if (item.description) metaParts.push(clean(item.description));
+          if (metaParts.length > 0) {
             doc
               .fontSize(9)
               .fillColor('#64748b')
-              .text(clean(item.description), 54, doc.y, {
+              .text(metaParts.join(' · '), 54, doc.y, {
                 width: width - 12,
                 lineGap: 2,
               });
@@ -231,17 +256,53 @@ export class ProformaPdfService {
             .stroke();
           doc.y += 12;
         }
-        ensure(108);
+        ensure(130);
         doc.y += 8;
-        for (const [label, value, bold] of [
+        const summaryRows: Array<readonly [string, string, boolean]> = [
           ['Sous-total HT', money(quote.subtotal), false],
-          [
+        ];
+        if (Number(quote.globalDiscount ?? 0) > 0) {
+          summaryRows.push([
+            quote.globalDiscountType === 'PERCENT'
+              ? `Remise globale (${quote.globalDiscount.toString()} %)`
+              : 'Remise globale',
+            quote.globalDiscountType === 'PERCENT'
+              ? `-${quote.globalDiscount.toString()} %`
+              : `-${money(quote.globalDiscount)}`,
+            false,
+          ]);
+        }
+        if (quote.applyTax) {
+          summaryRows.push([
             `TVA incluse (${quote.taxRate.toString()} %)`,
             money(quote.taxAmount),
             false,
-          ],
-          ['TOTAL TTC', money(quote.totalAmount), true],
-        ] as const) {
+          ]);
+        }
+        summaryRows.push([
+          quote.applyTax ? 'TOTAL TTC' : 'TOTAL NET',
+          money(quote.totalAmount),
+          true,
+        ]);
+        if (quote.applyAir) {
+          summaryRows.push([
+            `AIR (${quote.airRate.mul(100).toString()} %)`,
+            `-${money(quote.airAmount)}`,
+            false,
+          ]);
+        }
+        if (quote.applyVatWithholding) {
+          summaryRows.push([
+            `TVA retenue à la source (${quote.vatWithholdingRate.mul(100).toString()} %)`,
+            `-${money(quote.vatWithheldAmount)}`,
+            false,
+          ]);
+        }
+        const netToPay = getNetToPay(quote);
+        if (quote.applyAir || quote.applyVatWithholding) {
+          summaryRows.push(['NET À PAYER', money(netToPay), true]);
+        }
+        for (const [label, value, bold] of summaryRows) {
           const y = doc.y;
           doc
             .font(bold ? 'Helvetica-Bold' : 'Helvetica')
@@ -292,7 +353,7 @@ export class ProformaPdfService {
             });
           doc.y = y + boxHeight + 12;
         }
-        const amountLine = `Arrêté la présente facture proforma à la somme de : ${amountInWords(Number(quote.totalAmount))}.`;
+        const amountLine = `Arrêté la présente facture proforma à la somme de : ${amountInWords(Number(netToPay))}.`;
         doc.font('Helvetica-Oblique').fontSize(9).fillColor('#475569');
         ensure(doc.heightOfString(amountLine, { width }) + 12);
         doc.text(amountLine, 48, doc.y, { width });

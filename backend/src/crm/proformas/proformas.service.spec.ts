@@ -62,10 +62,18 @@ describe('Proforma subsidiary isolation', () => {
       update: jest.fn(),
     },
     order: { create: jest.fn() },
+    commercialParams: { findFirst: jest.fn().mockResolvedValue(null) },
+    equipment: { findMany: jest.fn() },
     contact: { findUnique: jest.fn() },
     taxRate: { findFirstOrThrow: jest.fn() },
   };
   const prisma = {
+    subsidiaryTaxSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+    taxRate: {
+      findFirstOrThrow: jest
+        .fn()
+        .mockResolvedValue({ id: 'tax', rate: new Decimal('0.1925') }),
+    },
     proforma,
     lead,
     $transaction: jest.fn((callback: (client: unknown) => unknown) =>
@@ -149,7 +157,7 @@ describe('Proforma subsidiary isolation', () => {
     await service.update(
       'quote',
       {
-        taxRate: 0,
+        applyTax: false,
         items: [{ productId: 'product', quantity: 3, unitPrice: 20 }],
       },
       { ...local, subsidiaryId: 'B' },
@@ -175,8 +183,8 @@ describe('Proforma subsidiary isolation', () => {
       }),
     );
   });
-  it('recalculates totals when only the tax rate changes', async () => {
-    await service.update('quote', { taxRate: 0 }, globalUser);
+  it('recalculates totals when VAT is unchecked', async () => {
+    await service.update('quote', { applyTax: false }, globalUser);
     expect(proforma.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -205,7 +213,6 @@ describe('Proforma subsidiary isolation', () => {
           clientName: 'Client',
           clientEmail: 'client@example.test',
           clientPhone: '000',
-          taxRate: 0,
           items: [],
         },
         local,
@@ -327,6 +334,7 @@ describe('Proforma subsidiary isolation', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           totalAmount: record.totalAmount,
+          taxRateValue: new Decimal('0.1925'),
           orderItems: {
             create: [
               expect.objectContaining({
@@ -340,6 +348,72 @@ describe('Proforma subsidiary isolation', () => {
         }),
       }),
     );
+  });
+
+  const costedProforma = () => ({
+    ...record,
+    status: ProformaStatus.ACCEPTED,
+    items: record.items.map((item) => ({
+      ...item,
+      productionStepsJson: [
+        {
+          equipmentId: 'EQP-1',
+          stepOrder: 1,
+          estimatedTimeHours: 2,
+          hourlyRateSnapshot: 10,
+          calculatedCost: 20,
+        },
+      ],
+    })),
+  });
+
+  it('keeps machine costs on the order created from a proforma', async () => {
+    proforma.findUnique.mockResolvedValue(costedProforma());
+    tx.proforma.updateMany.mockResolvedValue({ count: 1 });
+    tx.contact.findUnique.mockResolvedValue({ id: 'customer' });
+    tx.taxRate.findFirstOrThrow.mockResolvedValue({ id: 'tax' });
+    tx.equipment.findMany.mockResolvedValue([
+      { id: 'EQP-1', equipmentName: 'Presse' },
+    ]);
+    tx.order.create.mockResolvedValue({ id: 'new-order' });
+    tx.proforma.update.mockResolvedValue({ id: 'quote', orderId: 'new-order' });
+    await service.convert('quote', globalUser, conversion);
+    expect(tx.equipment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['EQP-1'] }, subsidiaryId: record.subsidiaryId },
+      }),
+    );
+    expect(tx.order.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orderItems: {
+          create: [
+            expect.objectContaining({
+              productionSteps: {
+                create: [
+                  expect.objectContaining({
+                    equipmentId: 'EQP-1',
+                    equipmentNameSnapshot: 'Presse',
+                    calculatedCost: 20,
+                  }),
+                ],
+              },
+            }),
+          ],
+        },
+      }) as unknown,
+    });
+  });
+
+  it('refuses a machine that is not in the proforma subsidiary', async () => {
+    proforma.findUnique.mockResolvedValue(costedProforma());
+    tx.proforma.updateMany.mockResolvedValue({ count: 1 });
+    tx.contact.findUnique.mockResolvedValue({ id: 'customer' });
+    tx.taxRate.findFirstOrThrow.mockResolvedValue({ id: 'tax' });
+    tx.equipment.findMany.mockResolvedValue([]);
+    await expect(
+      service.convert('quote', globalUser, conversion),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.order.create).not.toHaveBeenCalled();
   });
 
   it('returns the linked order on retry without creating or notifying again', async () => {
@@ -385,7 +459,6 @@ describe('Proforma subsidiary isolation', () => {
           clientName: 'Client',
           clientEmail: 'client@example.test',
           clientPhone: '000',
-          taxRate: 0,
           items: [{ productId: 'product', quantity: 1, unitPrice: 100 }],
         },
         globalUser,
@@ -418,7 +491,12 @@ describe('Proforma subsidiary isolation', () => {
         orderId: 'new-order',
       });
       expect(tx.proforma.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { orderId: 'new-order' } }),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            orderId: 'new-order',
+            contactId: 'customer',
+          }),
+        }),
       );
       expect(notificationEvents.created).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'new-order' }),
@@ -453,5 +531,153 @@ describe('Proforma subsidiary isolation', () => {
       service.markAsViewed('quote', globalUser),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(proforma.update).not.toHaveBeenCalled();
+  });
+
+  it('calculates zero tax when applyTax is false and applies percent/amount discounts', async () => {
+    const contactMock = jest.fn().mockResolvedValue({
+      id: 'contact-1',
+      contactName: 'Entreprise Test',
+      email: 'contact@test.cm',
+      phone: '670000000',
+      company: 'Test SARL',
+      subsidiaryId: 'B',
+    });
+    (prisma as any).contact = { findUnique: contactMock };
+    (prisma as any).commercialParams = {
+      findFirst: jest.fn().mockResolvedValue(null),
+    };
+    proforma.create.mockResolvedValue({ id: 'pro-1' });
+
+    await service.create(
+      {
+        contactId: 'contact-1',
+        applyTax: false,
+        globalDiscount: 10,
+        globalDiscountType: 'PERCENT' as any,
+        items: [
+          {
+            productId: 'prod-1',
+            quantity: 2,
+            unitPrice: 10000,
+            discount: 1000,
+            discountType: 'AMOUNT' as any,
+            assemblyPrice: 1000,
+          },
+        ],
+      },
+      { ...local, subsidiaryId: 'B' },
+    );
+
+    // Line: 2 * 10000 - 1000 + 1000 = 20000; global -10% = 18000; applyTax=false => taxAmount=0
+    expect(proforma.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          contactId: 'contact-1',
+          applyTax: false,
+          taxRate: 0,
+          taxAmount: 0,
+          subtotal: 18000,
+          totalAmount: 18000,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('revises a sent proforma into V2 and marks V1 as SUPERSEDED', async () => {
+    proforma.findUnique.mockResolvedValue({
+      ...record,
+      proformaNumber: 'PRO-2026-0001',
+      versionNumber: 1,
+      status: ProformaStatus.SENT,
+      applyTax: true,
+      globalDiscount: new Decimal(0),
+      globalDiscountType: 'AMOUNT',
+      items: [
+        {
+          id: 'line',
+          productId: 'product',
+          quantity: 2,
+          unitPrice: new Decimal(100),
+          discount: new Decimal(0),
+          discountType: 'AMOUNT',
+          assemblyPrice: null,
+          specValues: null,
+          specSnapshot: null,
+          productionStepsJson: null,
+          marginPercent: null,
+          description: null,
+        },
+      ],
+    });
+    (prisma as any).commercialParams = {
+      findFirst: jest.fn().mockResolvedValue(null),
+    };
+    const txRevise = {
+      proforma: {
+        create: jest
+          .fn()
+          .mockResolvedValue({ id: 'quote-v2', versionNumber: 2 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    prisma.$transaction.mockImplementationOnce((cb: (c: unknown) => unknown) =>
+      cb(txRevise),
+    );
+
+    await expect(
+      service.revise('quote', { ...local, subsidiaryId: 'B' }),
+    ).resolves.toMatchObject({
+      id: 'quote-v2',
+      versionNumber: 2,
+    });
+    expect(txRevise.proforma.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          proformaNumber: 'PRO-2026-0001-V2',
+          versionNumber: 2,
+          rootProformaId: 'quote',
+          parentProformaId: 'quote',
+          status: ProformaStatus.DRAFT,
+        }) as unknown,
+      }),
+    );
+    expect(txRevise.proforma.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'quote', subsidiaryId: 'B' },
+        data: expect.objectContaining({
+          status: ProformaStatus.SUPERSEDED,
+          isLatest: false,
+          supersededById: 'quote-v2',
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('transitions linked opportunity to WON when accepting a proforma', async () => {
+    proforma.findUnique.mockResolvedValue({
+      ...record,
+      status: ProformaStatus.SENT,
+      opportunityId: 'opp-1',
+      contactId: 'contact-1',
+    });
+    const txAccept = {
+      opportunity: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      proforma: {
+        update: jest
+          .fn()
+          .mockResolvedValue({ id: 'quote', status: ProformaStatus.ACCEPTED }),
+      },
+    };
+    prisma.$transaction.mockImplementationOnce((cb: (c: unknown) => unknown) =>
+      cb(txAccept),
+    );
+
+    await service.accept('quote', { ...local, subsidiaryId: 'B' });
+    expect(txAccept.opportunity.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'opp-1', subsidiaryId: 'B' },
+        data: expect.objectContaining({ stage: 'WON' }),
+      }),
+    );
   });
 });

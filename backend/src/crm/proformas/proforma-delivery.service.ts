@@ -72,6 +72,10 @@ function version(quote: DeliveryProforma): string {
         taxRate,
         taxAmount,
         totalAmount,
+        ...(quote.applyAir ? { airAmount: quote.airAmount } : {}),
+        ...(quote.applyVatWithholding
+          ? { vatWithheldAmount: quote.vatWithheldAmount }
+          : {}),
         validityDate,
         notes,
         createdAt,

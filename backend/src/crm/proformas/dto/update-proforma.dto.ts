@@ -5,11 +5,24 @@ import {
   IsArray,
   ValidateNested,
   IsEmail,
+  IsBoolean,
+  IsEnum,
+  IsDateString,
+  Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { DiscountType } from '@prisma/client';
 import { ProformaItemDto } from './create-proforma.dto';
 
 export class UpdateProformaDto {
+  @IsString()
+  @IsOptional()
+  opportunityId?: string;
+
+  @IsString()
+  @IsOptional()
+  contactId?: string;
+
   @IsString()
   @IsOptional()
   clientName?: string;
@@ -32,9 +45,35 @@ export class UpdateProformaDto {
   @IsOptional()
   items?: ProformaItemDto[];
 
-  @IsNumber()
+  @IsBoolean()
   @IsOptional()
-  taxRate?: number;
+  applyTax?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyAir?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyVatWithholding?: boolean;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  globalDiscount?: number;
+
+  @IsEnum(DiscountType)
+  @IsOptional()
+  globalDiscountType?: DiscountType;
+
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  validityDays?: number;
+
+  @IsDateString()
+  @IsOptional()
+  validityDate?: string;
 
   @IsString()
   @IsOptional()

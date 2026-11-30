@@ -88,8 +88,14 @@ export class ProformasController {
     @CurrentUser() user: JwtUser,
     @Query() paginationQuery: PaginationQueryDto,
     @Query('status') status?: ProformaStatus,
+    @Query('contactId') contactId?: string,
   ) {
-    return this.proformasService.findAll(user, paginationQuery, status);
+    return this.proformasService.findAll(
+      user,
+      paginationQuery,
+      status,
+      contactId,
+    );
   }
 
   @Get('status-counts')
@@ -155,8 +161,22 @@ export class ProformasController {
   }
 
   @Post(':id/reject')
-  reject(@Param('id') id: string, @CurrentUser() user: JwtUser) {
-    return this.proformasService.reject(id, user);
+  reject(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtUser,
+    @Body('reason') reason?: string,
+  ) {
+    return this.proformasService.reject(id, user, reason);
+  }
+
+  @Post(':id/revise')
+  revise(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+    return this.proformasService.revise(id, user);
+  }
+
+  @Get(':id/versions')
+  getVersions(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+    return this.proformasService.getVersions(id, user);
   }
 
   @Delete(':id')
