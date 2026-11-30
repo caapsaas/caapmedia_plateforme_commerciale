@@ -2,6 +2,8 @@ import PrivateDocumentLink from '../common/PrivateDocumentLink';
 import React, { useState, useEffect } from 'react';
 import { Employee, Gender, ContractType, EmployeeStatus, PaymentMethod, EmployeeFormData, LeaveRecord } from '../../types';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
+import FormSelect from '../ui/FormSelect';
 
 interface EmployeeFormModalProps {
     isOpen: boolean;
@@ -147,8 +149,9 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
         }
     }, [employee, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        const { name, value } = e.target;
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { value: string; name?: string } }) => {
+        const name = e.target.name ?? '';
+        const value = e.target.value;
         const isNumeric = ['baseSalary', 'bonus'].includes(name);
 
         setFormData(prev => {
@@ -294,10 +297,14 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
                                             <input type="date" name="birthDate" id="birthDate" value={formData.birthDate} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm" />
                                         </div>
                                         <div>
-                                            <label htmlFor="gender" className="block text-sm font-medium text-slate-700">{t('configuration.form.gender')}</label>
-                                            <select name="gender" id="gender" value={formData.gender} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                                {Object.values(Gender).map(g => <option key={g} value={g}>{t(`hr.gender.${g}`)}</option>)}
-                                            </select>
+                                            <label className="block text-sm font-medium text-slate-700">{t('configuration.form.gender')}</label>
+                                            <FormSelect
+                                                name="gender"
+                                                value={formData.gender}
+                                                onChange={handleChange}
+                                                options={Object.values(Gender).map(g => ({ value: g, label: t(`hr.gender.${g}`) }))}
+                                                className="mt-1 w-full"
+                                            />
                                         </div>
                                     </div>
                                     <div>
@@ -344,17 +351,25 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
                                             <input type="date" name="hireDate" id="hireDate" value={formData.hireDate} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm" />
                                         </div>
                                         <div>
-                                            <label htmlFor="contractType" className="block text-sm font-medium text-slate-700">{t('configuration.form.contractType')}</label>
-                                            <select name="contractType" id="contractType" value={formData.contractType} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                                {Object.values(ContractType).map(ct => <option key={ct} value={ct}>{t(`hr.contractType.${ct}`)}</option>)}
-                                            </select>
+                                            <label className="block text-sm font-medium text-slate-700">{t('configuration.form.contractType')}</label>
+                                            <FormSelect
+                                                name="contractType"
+                                                value={formData.contractType}
+                                                onChange={handleChange}
+                                                options={Object.values(ContractType).map(ct => ({ value: ct, label: t(`hr.contractType.${ct}`) }))}
+                                                className="mt-1 w-full"
+                                            />
                                         </div>
                                     </div>
                                     <div>
-                                        <label htmlFor="status" className="block text-sm font-medium text-slate-700">{t('configuration.form.employeeStatus')}</label>
-                                        <select name="status" id="status" value={formData.status} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                            {Object.values(EmployeeStatus).map(es => <option key={es} value={es}>{t(`hr.employeeStatus.${es}`)}</option>)}
-                                        </select>
+                                        <label className="block text-sm font-medium text-slate-700">{t('configuration.form.employeeStatus')}</label>
+                                        <FormSelect
+                                            name="status"
+                                            value={formData.status}
+                                            onChange={handleChange}
+                                            options={Object.values(EmployeeStatus).map(es => ({ value: es, label: t(`hr.employeeStatus.${es}`) }))}
+                                            className="mt-1 w-full"
+                                        />
                                     </div>
                                     <div>
                                         <label htmlFor="workLocation" className="block text-sm font-medium text-slate-700">{t('configuration.form.workLocation')}</label>
@@ -380,10 +395,14 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label htmlFor="paymentMethod" className="block text-sm font-medium text-slate-700">{t('configuration.form.paymentMethod')}</label>
-                                            <select name="paymentMethod" id="paymentMethod" value={formData.paymentMethod} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                                {Object.values(PaymentMethod).map(pm => <option key={pm} value={pm}>{t(`hr.paymentMethod.${pm}`)}</option>)}
-                                            </select>
+                                            <label className="block text-sm font-medium text-slate-700">{t('configuration.form.paymentMethod')}</label>
+                                            <FormSelect
+                                                name="paymentMethod"
+                                                value={formData.paymentMethod}
+                                                onChange={handleChange}
+                                                options={Object.values(PaymentMethod).map(pm => ({ value: pm, label: t(`hr.paymentMethod.${pm}`) }))}
+                                                className="mt-1 w-full"
+                                            />
                                         </div>
                                     </div>
                                     {formData.paymentMethod === PaymentMethod.BANK_TRANSFER && (
@@ -439,19 +458,23 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
                                                 </div>
                                                 <div>
                                                     <label className="block text-sm font-medium text-slate-700">{t('hr.documents.type')}</label>
-                                                    <select
+                                                    <ErpSelect
+                                                        ariaLabel={t('hr.documents.type')}
                                                         value={doc.type}
-                                                        onChange={(e) => handleDocumentChange(index, 'type', e.target.value)}
-                                                        className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
-                                                    >
-                                                        <option value="">{t('hr.documents.selectType')}</option>
-                                                        <option value="ID_CARD">{t('hr.documentType.idCard')}</option>
-                                                        <option value="PASSPORT">{t('hr.documentType.passport')}</option>
-                                                        <option value="CONTRACT">{t('hr.documentType.contract')}</option>
-                                                        <option value="CV">{t('hr.documentType.cv')}</option>
-                                                        <option value="DIPLOMA">{t('hr.documentType.diploma')}</option>
-                                                        <option value="OTHER">{t('hr.documentType.other')}</option>
-                                                    </select>
+                                                        onChange={(val) => handleDocumentChange(index, 'type', val)}
+                                                        placeholder={t('hr.documents.selectType')}
+                                                        options={[
+                                                            { value: '', label: t('hr.documents.selectType') },
+                                                            { value: 'ID_CARD', label: t('hr.documentType.idCard') },
+                                                            { value: 'PASSPORT', label: t('hr.documentType.passport') },
+                                                            { value: 'CONTRACT', label: t('hr.documentType.contract') },
+                                                            { value: 'CV', label: t('hr.documentType.cv') },
+                                                            { value: 'DIPLOMA', label: t('hr.documentType.diploma') },
+                                                            { value: 'OTHER', label: t('hr.documentType.other') },
+                                                        ]}
+                                                        size="md"
+                                                        className="mt-1 w-full"
+                                                    />
                                                 </div>
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -466,15 +489,18 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
                                                 </div>
                                                 <div>
                                                     <label className="block text-sm font-medium text-slate-700">{t('hr.documents.status')}</label>
-                                                    <select
+                                                    <ErpSelect
+                                                        ariaLabel={t('hr.documents.status')}
                                                         value={doc.status}
-                                                        onChange={(e) => handleDocumentChange(index, 'status', e.target.value)}
-                                                        className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
-                                                    >
-                                                        <option value="VALID">{t('hr.documentStatus.valid')}</option>
-                                                        <option value="EXPIRED">{t('hr.documentStatus.expired')}</option>
-                                                        <option value="PENDING">{t('hr.documentStatus.pending')}</option>
-                                                    </select>
+                                                        onChange={(val) => handleDocumentChange(index, 'status', val)}
+                                                        options={[
+                                                            { value: 'VALID', label: t('hr.documentStatus.valid') },
+                                                            { value: 'EXPIRED', label: t('hr.documentStatus.expired') },
+                                                            { value: 'PENDING', label: t('hr.documentStatus.pending') },
+                                                        ]}
+                                                        size="md"
+                                                        className="mt-1 w-full"
+                                                    />
                                                 </div>
                                             </div>
                                             <div className="mt-3">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Contract, ContractStatus, Contact } from '../../types';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 interface ContractFormModalProps {
     isOpen: boolean;
@@ -22,8 +23,10 @@ const ContractFormModal: React.FC<ContractFormModalProps> = ({ isOpen, onClose, 
     };
     
     const [formData, setFormData] = useState(initialFormState);
+    const [clientError, setClientError] = useState('');
 
     useEffect(() => {
+        setClientError('');
         if (contract) {
             const { id, subsidiaryId, ...editableData } = contract;
             
@@ -40,14 +43,20 @@ const ContractFormModal: React.FC<ContractFormModalProps> = ({ isOpen, onClose, 
         }
     }, [contract, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         const numValue = name === 'amount' ? parseFloat(value) : value;
         setFormData(prev => ({ ...prev, [name]: numValue }));
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.clientId) {
+            setClientError('Select a client');
+            return;
+        }
+        if (!formData.status) return;
         onSave(formData);
     };
 
@@ -67,11 +76,26 @@ const ContractFormModal: React.FC<ContractFormModalProps> = ({ isOpen, onClose, 
                                 <input type="text" name="title" id="title" value={formData.title} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm" />
                             </div>
                              <div>
-                                <label htmlFor="clientId" className="block text-sm font-medium text-slate-700">{t('crm.contracts.table.client')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select name="clientId" id="clientId" value={formData.clientId} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                    <option value="" disabled>Select a client</option>
-                                    {contacts.map(c => <option key={c.id} value={c.id}>{[c.contactName, c.account?.accountName || c.company].filter(Boolean).join(' — ')}</option>)}
-                                </select>
+                                <label className="block text-sm font-medium text-slate-700">{t('crm.contracts.table.client')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                <ErpSelect
+                                    value={formData.clientId}
+                                    onChange={(val) => {
+                                        setClientError('');
+                                        setFormData(prev => ({ ...prev, clientId: val }));
+                                    }}
+                                    ariaLabel={t('crm.contracts.table.client')}
+                                    placeholder="Select a client"
+                                    required
+                                    error={clientError}
+                                    className="mt-1 w-full"
+                                    options={[
+                                        { value: '', label: 'Select a client', disabled: true },
+                                        ...contacts.map(c => ({
+                                            value: c.id,
+                                            label: [c.contactName, c.account?.accountName || c.company].filter(Boolean).join(' — '),
+                                        })),
+                                    ]}
+                                />
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
@@ -88,10 +112,18 @@ const ContractFormModal: React.FC<ContractFormModalProps> = ({ isOpen, onClose, 
                                 <input type="number" name="amount" id="amount" value={formData.amount} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm" />
                             </div>
                             <div>
-                                <label htmlFor="status" className="block text-sm font-medium text-slate-700">{t('crm.contracts.table.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select name="status" id="status" value={formData.status} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                    {Object.values(ContractStatus).map(s => <option key={s} value={s}>{t(`crm.contracts.status_${s}`)}</option>)}
-                                </select>
+                                <label className="block text-sm font-medium text-slate-700">{t('crm.contracts.table.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                <ErpSelect<ContractStatus>
+                                    value={formData.status}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, status: val }))}
+                                    ariaLabel={t('crm.contracts.table.status')}
+                                    required
+                                    className="mt-1 w-full"
+                                    options={Object.values(ContractStatus).map(s => ({
+                                        value: s,
+                                        label: t(`crm.contracts.status_${s}`),
+                                    }))}
+                                />
                             </div>
                         </div>
                     </div>

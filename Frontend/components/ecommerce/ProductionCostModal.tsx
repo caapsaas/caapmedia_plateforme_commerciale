@@ -3,6 +3,7 @@ import { EquipmentWithCost, CommercialParams, ResolvedWorkflow } from '../../ser
 import { useI18n } from '../../i18n';
 import IconPlus from '../icons/IconPlus';
 import IconDelete from '../icons/IconDelete';
+import ErpSelect from '../ui/ErpSelect';
 
 export interface ProductionStep {
     equipmentId: string;
@@ -172,16 +173,20 @@ const ProductionCostModal: React.FC<Props> = ({
                                 <div key={step.id} className="grid grid-cols-12 gap-2 items-center p-2 bg-slate-50 rounded-lg">
                                     <span className="col-span-1 text-xs text-slate-400 text-center">{idx + 1}</span>
                                     <div className="col-span-5">
-                                        <select
+                                        <ErpSelect
                                             value={step.equipmentId}
-                                            onChange={e => updateEquipment(step.id, e.target.value)}
-                                            className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                                        >
-                                            <option value="">{t('production.costModal.chooseMachine')}</option>
-                                            {configuredEquipments.map(eq => (
-                                                <option key={eq.id} value={eq.id}>{eq.equipmentName}</option>
-                                            ))}
-                                        </select>
+                                            onChange={val => updateEquipment(step.id, val)}
+                                            size="sm"
+                                            className="w-full"
+                                            ariaLabel={t('production.costModal.chooseMachine')}
+                                            options={[
+                                                { value: '', label: t('production.costModal.chooseMachine') },
+                                                ...configuredEquipments.map(eq => ({
+                                                    value: eq.id,
+                                                    label: eq.equipmentName,
+                                                })),
+                                            ]}
+                                        />
                                     </div>
                                     <div className="col-span-2">
                                         <input

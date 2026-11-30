@@ -11,6 +11,9 @@ import { EquipementController } from './equipement.controller';
 import { EquipementService } from './equipement.service';
 import { ProformasController } from '../../crm/proformas/proformas.controller';
 import { ProformasService } from '../../crm/proformas/proformas.service';
+import { ProformaDeliveryService } from '../../crm/proformas/proforma-delivery.service';
+import { OrderNotificationsService } from '../../notifications/order-notifications.service';
+import { ProductSpecsService } from '../../ecommerce/products/product-specs/product-specs.service';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import { RoleGuard } from '../../common/auth/role/role.guard';
@@ -60,6 +63,9 @@ describe('HTTP subsidiary boundaries (real controllers, services and RoleGuard)'
         ProformasService,
         RoleGuard,
         { provide: PrismaService, useValue: prisma },
+        { provide: ProformaDeliveryService, useValue: {} },
+        { provide: OrderNotificationsService, useValue: {} },
+        { provide: ProductSpecsService, useValue: {} },
       ],
     })
       .overrideGuard(JwtAuthGuard)

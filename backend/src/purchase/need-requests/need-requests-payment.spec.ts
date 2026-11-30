@@ -116,7 +116,9 @@ describe('Cash-box-only need payments', () => {
     await expect(service.pay(admin, 'need', dto)).rejects.toThrow(
       ForbiddenException,
     );
-    await expect(service.paymentAccount(admin, 'need')).rejects.toThrow(ForbiddenException);
+    await expect(service.paymentAccount(admin, 'need')).rejects.toThrow(
+      ForbiddenException,
+    );
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -141,7 +143,11 @@ describe('Cash-box-only need payments', () => {
     });
   });
   it('resolves only the expense box of the request branch, not the admin branch', async () => {
-    await service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto);
+    await service.pay(
+      { ...director, subsidiaryId: request.subsidiaryId },
+      'need',
+      dto,
+    );
     expect(prisma.treasuryAccount.findMany).toHaveBeenCalledWith({
       where: { subsidiaryId: 'branch-b', accountType: 'EXPENSE_BOX' },
       take: 2,
@@ -164,26 +170,38 @@ describe('Cash-box-only need payments', () => {
     'refuses a %s request before touching funds',
     async (status) => {
       prisma.needRequest.findUnique.mockResolvedValue({ ...request, status });
-      await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.pay(
+          { ...director, subsidiaryId: request.subsidiaryId },
+          'need',
+          dto,
+        ),
+      ).rejects.toThrow(BadRequestException);
       expect(prisma.treasuryAccount.updateMany).not.toHaveBeenCalled();
     },
   );
   it('refuses an unknown request', async () => {
     prisma.needRequest.findUnique.mockResolvedValue(null);
-    await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'missing', dto)).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      service.pay(
+        { ...director, subsidiaryId: request.subsidiaryId },
+        'missing',
+        dto,
+      ),
+    ).rejects.toThrow(NotFoundException);
   });
   it('refuses an already paid request without debiting again', async () => {
     prisma.needRequest.findUnique.mockResolvedValue({
       ...request,
       payment: { id: 'existing' },
     });
-    await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto)).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(
+      service.pay(
+        { ...director, subsidiaryId: request.subsidiaryId },
+        'need',
+        dto,
+      ),
+    ).rejects.toThrow(ConflictException);
     expect(prisma.treasuryAccount.updateMany).not.toHaveBeenCalled();
   });
   it.each([
@@ -193,21 +211,35 @@ describe('Cash-box-only need payments', () => {
     'refuses missing or ambiguous cash-box configuration',
     async ({ accounts }) => {
       prisma.treasuryAccount.findMany.mockResolvedValue(accounts);
-      await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto)).rejects.toThrow();
+      await expect(
+        service.pay(
+          { ...director, subsidiaryId: request.subsidiaryId },
+          'need',
+          dto,
+        ),
+      ).rejects.toThrow();
       expect(prisma.treasuryAccount.updateMany).not.toHaveBeenCalled();
     },
   );
   it('refuses an insufficient balance without recording a payment', async () => {
     prisma.treasuryAccount.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto)).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.pay(
+        { ...director, subsidiaryId: request.subsidiaryId },
+        'need',
+        dto,
+      ),
+    ).rejects.toThrow(BadRequestException);
     expect(prisma.financialTransaction.create).not.toHaveBeenCalled();
     expect(prisma.needRequestPayment.create).not.toHaveBeenCalled();
     expect(notifications.publish).not.toHaveBeenCalled();
   });
   it('records one validated cash-box expense, linked payment, accounting event and notification', async () => {
-    await service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto);
+    await service.pay(
+      { ...director, subsidiaryId: request.subsidiaryId },
+      'need',
+      dto,
+    );
     const transactionData = (
       prisma.financialTransaction.create.mock.calls as unknown as Array<
         [
@@ -278,14 +310,22 @@ describe('Cash-box-only need payments', () => {
         return result;
       },
     );
-    await service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto);
+    await service.pay(
+      { ...director, subsidiaryId: request.subsidiaryId },
+      'need',
+      dto,
+    );
     expect(notifications.publish).toHaveBeenCalledTimes(1);
   });
   it('propagates persistence errors without sending a notification', async () => {
     accounting.enqueue.mockRejectedValue(new Error('outbox unavailable'));
-    await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto)).rejects.toThrow(
-      'outbox unavailable',
-    );
+    await expect(
+      service.pay(
+        { ...director, subsidiaryId: request.subsidiaryId },
+        'need',
+        dto,
+      ),
+    ).rejects.toThrow('outbox unavailable');
     expect(notifications.publish).not.toHaveBeenCalled();
   });
   it('retries serialization conflicts and turns a duplicate payment into a conflict', async () => {
@@ -295,7 +335,11 @@ describe('Cash-box-only need payments', () => {
         clientVersion: '6',
       }),
     );
-    await service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto);
+    await service.pay(
+      { ...director, subsidiaryId: request.subsidiaryId },
+      'need',
+      dto,
+    );
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
     expect(notifications.publish).toHaveBeenCalledTimes(1);
     prisma.$transaction.mockRejectedValue(
@@ -304,9 +348,13 @@ describe('Cash-box-only need payments', () => {
         clientVersion: '6',
       }),
     );
-    await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto)).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(
+      service.pay(
+        { ...director, subsidiaryId: request.subsidiaryId },
+        'need',
+        dto,
+      ),
+    ).rejects.toThrow(ConflictException);
   });
   it('caps retries for repeated serialization conflicts', async () => {
     prisma.$transaction.mockRejectedValue(
@@ -315,9 +363,13 @@ describe('Cash-box-only need payments', () => {
         clientVersion: '6',
       }),
     );
-    await expect(service.pay({ ...director, subsidiaryId: request.subsidiaryId }, 'need', dto)).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(
+      service.pay(
+        { ...director, subsidiaryId: request.subsidiaryId },
+        'need',
+        dto,
+      ),
+    ).rejects.toThrow(ConflictException);
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
     expect(notifications.publish).not.toHaveBeenCalled();
   });
@@ -331,7 +383,12 @@ describe('Cash-box-only need payments', () => {
       accounting as unknown as AccountingOutboxService,
     );
     await expect(
-      treasury.deleteTransaction('transaction', admin),
+      treasury.deleteTransaction('transaction', {
+        ...admin,
+        role: UserRole.ADMIN,
+        activeRole: UserRole.ADMIN,
+        roles: [UserRole.ADMIN],
+      }),
     ).rejects.toThrow(BadRequestException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });

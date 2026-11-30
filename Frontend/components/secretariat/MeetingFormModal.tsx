@@ -79,7 +79,7 @@ const MeetingFormModal: React.FC<MeetingFormModalProps> = ({ isOpen, onClose, on
     );
 
     // Un clic sur la ligne suffit : plus besoin de Ctrl/Cmd comme avec un
-    // <select multiple>, et une sélection existante ne peut plus être perdue
+    // sélecteur multiple natif, et une sélection existante ne peut plus être perdue
     // par un clic accidentel.
     const toggleParticipant = (employeeId: string) => {
         setFormData(prev => ({

@@ -9,6 +9,7 @@ import {
   NeedExpenseCategory,
   NeedRequest,
 } from "../../services/apiPurchasing/apiNeedRequests";
+import ErpSelect from "../ui/ErpSelect";
 
 const categories: NeedExpenseCategory[] = [
   "PURCHASE_COST",
@@ -196,22 +197,20 @@ export default function NeedRequestPaymentPanel({
               />
              <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-xs font-semibold text-slate-600">
-                {t("needs.payCategory")}
-                <select
-                  className={input}
+              <div className="block text-xs font-semibold text-slate-600">
+                <label className="block">{t("needs.payCategory")}</label>
+                <ErpSelect<NeedExpenseCategory>
                   value={category}
-                  onChange={(event) =>
-                    setCategory(event.target.value as NeedExpenseCategory)
-                  }
-                >
-                  {categories.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`needs.categories.${value}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={setCategory}
+                  size="md"
+                  className="mt-2 w-full font-normal"
+                  ariaLabel={t("needs.payCategory")}
+                  options={categories.map((value) => ({
+                    value,
+                    label: t(`needs.categories.${value}`),
+                  }))}
+                />
+              </div>
               <label className="block text-xs font-semibold text-slate-600">
                 {t("needs.payReference")}
                 <input

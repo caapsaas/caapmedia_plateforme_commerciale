@@ -12,6 +12,7 @@ import { generateAnnualDepreciation, disposeFixedAsset } from '../../services/ap
 import { FixedAsset } from '../../types';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
+import { ErpSelect } from '../ui/ErpSelect';
 
 const Immobilisations: React.FC = () => {
   const queryClient = useQueryClient();
@@ -230,16 +231,18 @@ const Immobilisations: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Compte de trésorerie (paiement)</label>
-                <select
+                <ErpSelect
                   value={form.treasuryAccountId}
-                  onChange={(e) => setForm((f) => ({ ...f, treasuryAccountId: e.target.value }))}
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                >
-                  <option value="">Sélectionner...</option>
-                  {treasuryAccounts.map((acc: any) => (
-                    <option key={acc.id} value={acc.id}>{acc.accountName}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setForm((f) => ({ ...f, treasuryAccountId: val }))}
+                  options={[
+                    { value: '', label: 'Sélectionner...' },
+                    ...treasuryAccounts.map((acc: any) => ({ value: acc.id, label: acc.accountName })),
+                  ]}
+                  placeholder="Sélectionner..."
+                  ariaLabel="Compte de trésorerie (paiement)"
+                  size="md"
+                  className="w-full"
+                />
               </div>
             </div>
             <div className="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">

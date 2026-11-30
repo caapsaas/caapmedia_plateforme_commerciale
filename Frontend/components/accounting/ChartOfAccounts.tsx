@@ -11,6 +11,7 @@ import {
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import AsyncButton from '../ui/AsyncButton';
+import { ErpSelect } from '../ui/ErpSelect';
 import ConfirmationModal from '../common/ConfirmationModal';
 import DocumentHeader from '../common/DocumentHeader';
 import { printElementAsPdf } from '../../utils/pdfExporter';
@@ -132,6 +133,10 @@ const ChartOfAccounts: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.accountType || !form.class) {
+      toast.error('Veuillez remplir tous les champs obligatoires.');
+      return;
+    }
     if (accountToEdit) {
       updateMutation.mutate({ id: accountToEdit.id, data: form });
     } else {
@@ -224,16 +229,21 @@ const ChartOfAccounts: React.FC = () => {
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
           />
         </div>
-        <select
+        <ErpSelect<AccountingAccountType | ''>
           value={filterType}
-          onChange={(e) => setFilterType(e.target.value as AccountingAccountType | '')}
-          className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-        >
-          <option value="">Tous les types</option>
-          {(Object.keys(TYPE_LABELS) as AccountingAccountType[]).map((t) => (
-            <option key={t} value={t}>{TYPE_LABELS[t]}</option>
-          ))}
-        </select>
+          onChange={setFilterType}
+          options={[
+            { value: '', label: 'Tous les types' },
+            ...(Object.keys(TYPE_LABELS) as AccountingAccountType[]).map((t) => ({
+              value: t,
+              label: TYPE_LABELS[t],
+            })),
+          ]}
+          placeholder="Tous les types"
+          ariaLabel="Filtrer par type de compte"
+          size="sm"
+          className="min-w-[160px]"
+        />
         <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="rounded" />
           Afficher inactifs
@@ -335,25 +345,30 @@ const ChartOfAccounts: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Type <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                  <select
-                    required value={form.accountType}
-                    onChange={(e) => setForm((f) => ({ ...f, accountType: e.target.value as AccountingAccountType }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-transparent outline-none"
-                  >
-                    {(Object.keys(TYPE_LABELS) as AccountingAccountType[]).map((t) => (
-                      <option key={t} value={t}>{TYPE_LABELS[t]}</option>
-                    ))}
-                  </select>
+                  <ErpSelect<AccountingAccountType>
+                    value={form.accountType}
+                    onChange={(val) => setForm((f) => ({ ...f, accountType: val }))}
+                    options={(Object.keys(TYPE_LABELS) as AccountingAccountType[]).map((t) => ({
+                      value: t,
+                      label: TYPE_LABELS[t],
+                    }))}
+                    ariaLabel="Type"
+                    required
+                    size="md"
+                    className="w-full"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Classe <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                  <select
-                    required value={form.class}
-                    onChange={(e) => setForm((f) => ({ ...f, class: parseInt(e.target.value, 10) }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-transparent outline-none"
-                  >
-                    {CLASS_OPTIONS.map((c) => <option key={c} value={c}>Classe {c}</option>)}
-                  </select>
+                  <ErpSelect<number>
+                    value={form.class}
+                    onChange={(val) => setForm((f) => ({ ...f, class: Number(val) }))}
+                    options={CLASS_OPTIONS.map((c) => ({ value: c, label: `Classe ${c}` }))}
+                    ariaLabel="Classe"
+                    required
+                    size="md"
+                    className="w-full"
+                  />
                 </div>
               </div>
               <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-200">

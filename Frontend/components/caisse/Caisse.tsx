@@ -28,6 +28,7 @@ import { FormDefinition } from '../../types';
 import { SpecValues } from '../common/FormRenderer';
 import { ProductionCostResult } from '../ecommerce/ProductionCostModal';
 import { CartItem } from '../ecommerce/ShoppingCart';
+import ErpSelect from '../ui/ErpSelect';
 
 // CartItem étendu pour la caisse : discount et assemblyPrice ajoutés pour la
 // gestion des remises et des coûts d'assemblage par ligne de panier.
@@ -621,19 +622,21 @@ const Caisse: React.FC = () => {
                                 {requiresAccount && (
                                     <div className="mt-2.5 space-y-2">
                                         <div>
-                                            <label className="block text-xs font-semibold text-slate-700 mb-1">{isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')} <span className="text-red-500">*</span></label>
-                                            <select
+                                            <ErpSelect
+                                                label={isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')}
+                                                required
                                                 value={selectedBankAccountId}
-                                                onChange={e => setSelectedBankAccountId(e.target.value)}
-                                                className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-[#c6e911] focus:border-transparent"
-                                            >
-                                                <option value="">{isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount')}</option>
-                                                {bankAccounts
-                                                    .filter(acc => acc.accountType === (isCashPayment ? 'CASH_REGISTER' : 'BANQUE'))
-                                                    .map(acc => (
-                                                        <option key={acc.id} value={acc.id}>{acc.accountName}</option>
-                                                    ))}
-                                            </select>
+                                                onChange={(val) => setSelectedBankAccountId(val)}
+                                                options={[
+                                                    { value: '', label: isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount') },
+                                                    ...bankAccounts
+                                                        .filter(acc => acc.accountType === (isCashPayment ? 'CASH_REGISTER' : 'BANQUE'))
+                                                        .map(acc => ({ value: acc.id, label: acc.accountName })),
+                                                ]}
+                                                placeholder={isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount')}
+                                                size="sm"
+                                                className="w-full"
+                                            />
                                         </div>
                                         {isBankingPayment && <>
 <div>

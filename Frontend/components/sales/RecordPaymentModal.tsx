@@ -8,6 +8,7 @@ import IconCreditCard from '../icons/IconCreditCard';
 import IconMobilePayment from '../icons/IconMobilePayment';
 import IconCash from '../icons/IconCash';
 import IconPaycaap from '../icons/IconPaycaap';
+import ErpSelect from '../ui/ErpSelect';
 
 interface RecordPaymentModalProps {
     isOpen: boolean;
@@ -148,19 +149,22 @@ const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ isOpen, onClose
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                                         {isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')} <span className="text-red-500">*</span>
                                     </label>
-                                    <select
+                                    <ErpSelect
                                         value={bankAccountId}
-                                        onChange={e => setBankAccountId(e.target.value)}
-                                        required
-                                        className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                                    >
-                                        <option value="">{isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount')}</option>
-                                        {bankAccounts
-                                            .filter(acc => acc.accountType === (isCashPayment ? 'CASH_REGISTER' : 'BANQUE'))
-                                                    .map(acc => (
-                                                <option key={acc.id} value={acc.id}>{acc.accountName}</option>
-                                            ))}
-                                    </select>
+                                        onChange={setBankAccountId}
+                                        size="sm"
+                                        className="w-full"
+                                        ariaLabel={isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')}
+                                        options={[
+                                            {
+                                                value: '',
+                                                label: isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount'),
+                                            },
+                                            ...bankAccounts
+                                                .filter(acc => acc.accountType === (isCashPayment ? 'CASH_REGISTER' : 'BANQUE'))
+                                                .map(acc => ({ value: acc.id, label: acc.accountName })),
+                                        ]}
+                                    />
                                 </div>
 
                                 {isBankingPayment && <>

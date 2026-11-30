@@ -21,6 +21,7 @@ import PaySupplierDebtModal from './PaySupplierDebtModal';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import { ErpKpiCard, SegmentedProgressBar } from '../ui';
+import ErpSelect from '../ui/ErpSelect';
 import { Receipt } from 'lucide-react';
 
 interface SupplierDebtsProps {
@@ -363,18 +364,23 @@ const SupplierDebts: React.FC<SupplierDebtsProps> = ({ subsidiary, supplierDebts
                 <div className="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4" onClick={() => setShowCreditNoteModal(false)}>
                     <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
                         <h3 className="text-lg font-bold text-slate-800">{t('supplierDebts.creditNotes.createTitle')}</h3>
-                        <select
+                        <ErpSelect
                             value={creditNoteForm.supplierDebtId}
-                            onChange={(e) => setCreditNoteForm((p) => ({ ...p, supplierDebtId: e.target.value }))}
-                            className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm"
-                        >
-                            <option value="">-- {t('supplierDebts.creditNotes.selectDebt')} --</option>
-                            {supplierDebts.filter((d) => d.status !== DebtStatus.PAYER).map((d) => (
-                                <option key={d.id} value={d.id}>
-                                    {d.supplierName} — {d.invoiceId} ({formatCurrency(d.amount)})
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(val) => setCreditNoteForm((p) => ({ ...p, supplierDebtId: val }))}
+                            placeholder={`-- ${t('supplierDebts.creditNotes.selectDebt')} --`}
+                            ariaLabel={t('supplierDebts.creditNotes.selectDebt')}
+                            size="md"
+                            className="w-full"
+                            options={[
+                                { value: '', label: `-- ${t('supplierDebts.creditNotes.selectDebt')} --` },
+                                ...supplierDebts
+                                    .filter((d) => d.status !== DebtStatus.PAYER)
+                                    .map((d) => ({
+                                        value: d.id,
+                                        label: `${d.supplierName} — ${d.invoiceId} (${formatCurrency(d.amount)})`,
+                                    })),
+                            ]}
+                        />
                         <input
                             type="text"
                             placeholder={t('supplierDebts.creditNotes.number')}

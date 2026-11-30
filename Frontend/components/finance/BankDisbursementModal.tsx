@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { useToast } from '../../context/ToastContext';
 import { getTreasuryAccounts, createDisbursement } from '../../services/apiFinance/apiTreasury';
 import { getPayrollPaymentSummary } from '../../services/apihr/apiPayroll';
+import ErpSelect from '../ui/ErpSelect';
 
 interface BankDisbursementModalProps {
   isOpen: boolean;
@@ -111,12 +112,21 @@ const BankDisbursementModal: React.FC<BankDisbursementModalProps> = ({ isOpen, o
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700">{t('bankDisbursement.sourceAccount')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-            <select value={sourceAccountId} onChange={(e) => setSourceAccountId(e.target.value)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-3 border bg-white">
-              <option value="">{t('bankDisbursement.selectBank')}</option>
-              {bankAccounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>{acc.accountName} — {t('bankDisbursement.balance')} {formatCurrency(acc.balance)}</option>
-              ))}
-            </select>
+            <ErpSelect
+              value={sourceAccountId}
+              onChange={(val) => setSourceAccountId(val)}
+              placeholder={t('bankDisbursement.selectBank')}
+              ariaLabel={t('bankDisbursement.sourceAccount')}
+              size="md"
+              className="mt-1 w-full"
+              options={[
+                { value: '', label: t('bankDisbursement.selectBank') },
+                ...bankAccounts.map((acc) => ({
+                  value: acc.id,
+                  label: `${acc.accountName} — ${t('bankDisbursement.balance')} ${formatCurrency(acc.balance)}`,
+                })),
+              ]}
+            />
             {selectedSource && parseFloat(amount || '0') > selectedSource.balance && (
               <p className="mt-1 text-xs text-red-600">{t('safeDisbursement.insufficientBalance', { balance: formatCurrency(selectedSource.balance) })}</p>
             )}
@@ -125,18 +135,33 @@ const BankDisbursementModal: React.FC<BankDisbursementModalProps> = ({ isOpen, o
           {treasuryType === TreasuryTransactionType.SALARY_PAYMENT && (
             <div>
               <label className="block text-sm font-medium text-slate-700">{t('configuration.form.paymentMethod')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-              <select value={salaryPaymentMethod} onChange={(e) => setSalaryPaymentMethod(e.target.value as typeof salaryPaymentMethod)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-3 border bg-white">
-                {(['BANK_TRANSFER', 'CHECK', 'CASH'] as const).map((method) => <option key={method} value={method}>{t(`hr.paymentMethod.${method}`)}</option>)}
-              </select>
+              <ErpSelect<'BANK_TRANSFER' | 'CHECK' | 'CASH'>
+                value={salaryPaymentMethod}
+                onChange={(val) => setSalaryPaymentMethod(val)}
+                ariaLabel={t('configuration.form.paymentMethod')}
+                size="md"
+                className="mt-1 w-full"
+                options={(['BANK_TRANSFER', 'CHECK', 'CASH'] as const).map((method) => ({
+                  value: method,
+                  label: t(`hr.paymentMethod.${method}`),
+                }))}
+              />
             </div>
           )}
 
           <div>
             <label className="block text-sm font-medium text-slate-700">{t('bankDisbursement.operationType')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-            <select value={treasuryType} onChange={(e) => setTreasuryType(e.target.value as TreasuryTransactionType)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-3 border bg-white">
-              <option value={TreasuryTransactionType.SALARY_PAYMENT}>{t('bankDisbursement.salaryPayment')}</option>
-              <option value={TreasuryTransactionType.BONUS_PAYMENT}>{t('bankDisbursement.bonusPayment')}</option>
-            </select>
+            <ErpSelect<TreasuryTransactionType>
+              value={treasuryType}
+              onChange={(val) => setTreasuryType(val)}
+              ariaLabel={t('bankDisbursement.operationType')}
+              size="md"
+              className="mt-1 w-full"
+              options={[
+                { value: TreasuryTransactionType.SALARY_PAYMENT, label: t('bankDisbursement.salaryPayment') },
+                { value: TreasuryTransactionType.BONUS_PAYMENT, label: t('bankDisbursement.bonusPayment') },
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

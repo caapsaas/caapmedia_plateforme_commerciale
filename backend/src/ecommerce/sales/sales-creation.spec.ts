@@ -37,7 +37,12 @@ describe('Direct sales assembly fees', () => {
             .fn()
             .mockResolvedValue({ id: 'customer', contactName: 'Client' }),
         },
-        order: { create: jest.fn().mockResolvedValue({ id: 'order' }) },
+        order: {
+          create: jest.fn().mockResolvedValue({
+            id: 'order',
+            orderItems: [{ id: 'order-item-1' }],
+          }),
+        },
         sale: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
       };
       const prisma = {
@@ -77,25 +82,27 @@ describe('Direct sales assembly fees', () => {
       );
       const subtotal = new Decimal(290).add(assemblyPrice ?? 0);
       const total = subtotal.mul('1.1925');
-      expect(tx.order.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          subsidiaryId: 'branch',
-          subtotal,
-          status: OrderStatus.PENDING_VALIDATION,
-          productionStatus: ProductionStatus.PREPRESS,
-          paymentStatus: PaymentStatus.PAID,
-          totalAmount: total,
-          orderItems: {
-            create: [
-              expect.objectContaining({
-                assemblyPrice:
-                  assemblyPrice == null ? null : new Decimal(assemblyPrice),
-                total: subtotal,
-              }) as unknown,
-            ],
-          },
-        }) as unknown,
-      });
+      expect(tx.order.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            subsidiaryId: 'branch',
+            subtotal,
+            status: OrderStatus.PENDING_VALIDATION,
+            productionStatus: ProductionStatus.PREPRESS,
+            paymentStatus: PaymentStatus.PAID,
+            totalAmount: total,
+            orderItems: {
+              create: [
+                expect.objectContaining({
+                  assemblyPrice:
+                    assemblyPrice == null ? null : new Decimal(assemblyPrice),
+                  total: subtotal,
+                }) as unknown,
+              ],
+            },
+          }) as unknown,
+        }),
+      );
       expect(tx.sale.createMany).toHaveBeenCalledWith({
         data: [expect.objectContaining({ totalPrice: total }) as unknown],
       });

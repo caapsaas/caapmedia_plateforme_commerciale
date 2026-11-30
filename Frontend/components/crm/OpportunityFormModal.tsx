@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { X } from 'lucide-react';
 import { usePopup } from '../../context/PopupContext';
 import { Opportunity, Contact, Product, OpportunityStage } from '../../types';
 import { useI18n } from '../../i18n';
 import { getContactsPaginated } from '../../services/apiCrm/apiCrm';
 import { AsyncSelect } from '../ui/AsyncSelect';
+import ErpSelect from '../ui/ErpSelect';
 
 interface OpportunityFormModalProps {
     readOnly?: boolean;
@@ -64,8 +66,9 @@ const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({
         }
     }, [opportunity, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         const numValue = name === 'opportunityValue' ? parseFloat(value) : value;
         setFormData(prev => ({ ...prev, [name]: numValue }));
     };
@@ -78,10 +81,20 @@ const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({
         }));
     };
 
-    const handleProductChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const selectedIds = Array.from(e.target.selectedOptions, option => option.value);
-        setFormData(prev => ({ ...prev, productIds: selectedIds }));
+    const toggleProduct = (productId: string) => {
+        if (readOnly) return;
+        setFormData(prev => ({
+            ...prev,
+            productIds: prev.productIds.includes(productId)
+                ? prev.productIds.filter(id => id !== productId)
+                : [...prev.productIds, productId],
+        }));
     };
+
+    const selectedProducts = useMemo(
+        () => products.filter(p => formData.productIds.includes(p.id)),
+        [products, formData.productIds],
+    );
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -99,6 +112,10 @@ const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({
         
         if (formData.opportunityValue <= 0) {
             showMessage(t('popups.opportunityValue'));
+            return;
+        }
+
+        if (!formData.stage) {
             return;
         }
         
@@ -177,46 +194,83 @@ const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({
                             </div>
 
                             <div>
-                                <label htmlFor="stage" className="block text-sm font-medium text-slate-700">
+                                <label className="block text-sm font-medium text-slate-700">
                                     {t('crm.opportunity.form.stage')}
                                  <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select
-                                    name="stage"
-                                    id="stage"
+                                <ErpSelect<OpportunityStage>
                                     value={formData.stage}
-                                    onChange={handleChange}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, stage: val }))}
+                                    ariaLabel={t('crm.opportunity.form.stage')}
+                                    disabled={readOnly}
                                     required
-                                    className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911]"
-                                >
-                                    {Object.values(OpportunityStage).map(s => (
-                                        <option key={s} value={s}>
-                                            {t(`crm.opportunity.stages.${s}`)}
-                                        </option>
-                                    ))}
-                                </select>
+                                    className="mt-1 w-full"
+                                    options={Object.values(OpportunityStage).map(s => ({
+                                        value: s,
+                                        label: t(`crm.opportunity.stages.${s}`),
+                                    }))}
+                                />
                             </div>
 
                             <div>
-                                <label htmlFor="products" className="block text-sm font-medium text-slate-700">
-                                    {t('crm.opportunity.form.products')}
-                                </label>
-                                <select
-                                    name="products"
-                                    id="products"
-                                    multiple
-                                    value={formData.productIds}
-                                    onChange={handleProductChange}
-                                    className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border h-24 focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911]"
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <span className="block text-sm font-medium text-slate-700">
+                                        {t('crm.opportunity.form.products')}
+                                    </span>
+                                    {selectedProducts.length === 0 && (
+                                        <span className="text-xs text-slate-400">
+                                            {t('crm.opportunity.form.selectProducts')}
+                                        </span>
+                                    )}
+                                </div>
+                                {selectedProducts.length > 0 && (
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        {selectedProducts.map(p => (
+                                            <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-[#f2fac9] py-1 pl-2.5 pr-1.5 text-xs font-medium text-slate-700">
+                                                {p.name}
+                                                {!readOnly && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleProduct(p.id)}
+                                                        aria-label={p.name}
+                                                        className="rounded-full p-0.5 text-slate-500 hover:bg-white hover:text-slate-800"
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                )}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                                <div
+                                    role="group"
+                                    aria-label={t('crm.opportunity.form.products')}
+                                    className="mt-2 max-h-32 overflow-y-auto rounded-md border border-slate-300 divide-y divide-slate-100"
                                 >
-                                    <option value="" disabled>
-                                        {t('crm.opportunity.form.selectProducts')}
-                                    </option>
-                                    {products.map(p => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    {products.length === 0 ? (
+                                        <p className="px-3 py-4 text-center text-xs text-slate-400">
+                                            {t('crm.opportunity.form.selectProducts')}
+                                        </p>
+                                    ) : (
+                                        products.map(p => {
+                                            const isSelected = formData.productIds.includes(p.id);
+                                            return (
+                                                <label
+                                                    key={p.id}
+                                                    className={`flex items-center gap-3 px-3 py-2 text-sm transition-colors ${readOnly ? 'cursor-not-allowed opacity-75' : 'cursor-pointer hover:bg-slate-50'} ${isSelected ? 'bg-[#f8fde8]' : ''}`}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        disabled={readOnly}
+                                                        checked={isSelected}
+                                                        onChange={() => toggleProduct(p.id)}
+                                                        className="h-4 w-4 shrink-0 rounded border-slate-300 text-[#c6e911] focus:ring-1 focus:ring-[#c6e911]"
+                                                    />
+                                                    <span className="min-w-0 flex-1 truncate text-slate-700">{p.name}</span>
+                                                </label>
+                                            );
+                                        })
+                                    )}
+                                </div>
                             </div>
 
                             <div>

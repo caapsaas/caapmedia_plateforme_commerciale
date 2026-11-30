@@ -16,6 +16,7 @@ import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import ErpSelect from '../ui/ErpSelect';
 
 const STATUS_STYLES: Record<CashRemittanceStatus, string> = {
   [CashRemittanceStatus.SUBMITTED]: 'bg-blue-100 text-blue-800',
@@ -280,22 +281,29 @@ const CashRemittanceManagement: React.FC = () => {
                   />
                 </label>
                 {assignedCashRegisters.length > 1 && (
-                  <label className="block text-sm font-medium text-slate-700">
-                    {t('cashRegister.cashAccount')}
-                    <select
-                      className="mt-1 w-full rounded-md border border-slate-300 p-2"
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700">
+                      {t('cashRegister.cashAccount')}
+                    </label>
+                    <ErpSelect
                       value={sourceCashRegisterId}
-                      onChange={(event) => {
-                        setSourceCashRegisterId(event.target.value);
+                      onChange={(val) => {
+                        setSourceCashRegisterId(val);
                         setEnteredAmount(null);
                       }}
-                    >
-                      <option value="">{t('cashRegister.selectCashAccount')}</option>
-                      {assignedCashRegisters.map((account) => (
-                        <option key={account.id} value={account.id}>{account.accountName}</option>
-                      ))}
-                    </select>
-                  </label>
+                      placeholder={t('cashRegister.selectCashAccount')}
+                      ariaLabel={t('cashRegister.cashAccount')}
+                      size="md"
+                      className="mt-1 w-full"
+                      options={[
+                        { value: '', label: t('cashRegister.selectCashAccount') },
+                        ...assignedCashRegisters.map((account) => ({
+                          value: account.id,
+                          label: account.accountName,
+                        })),
+                      ]}
+                    />
+                  </div>
                 )}
                 {!hasValidReceiptDate ? null : isLoadingAccounts ? (
                   <p className="text-sm text-slate-600">{t('common.loading')}</p>

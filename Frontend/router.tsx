@@ -320,6 +320,7 @@ const hrSigningRoute = createRoute({
 
 const BonusManagementRoute: React.FC = () => {
   const { subsidiary } = useAuth();
+  if (!subsidiary) return null;
   return <BonusManagement subsidiary={subsidiary} />;
 };
 

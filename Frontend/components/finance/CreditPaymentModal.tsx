@@ -5,6 +5,7 @@ import { getOrders, recordOrderPayment, getOrderPaymentAccounts, getFixedOrderPa
 import { useI18n } from '../../i18n';
 import { CreditAccount, CustomerPaymentMethod, Order } from '../../types';
 import EmptyState from '../ui/EmptyState';
+import ErpSelect from '../ui/ErpSelect';
 
 interface CreditPaymentModalProps {
     isOpen: boolean;
@@ -118,13 +119,24 @@ const CreditPaymentModal: React.FC<CreditPaymentModalProps> = ({ isOpen, onClose
                             <>
                                 <div>
                                     <label htmlFor="orderId" className="block text-sm font-medium text-slate-700">Commande à encaisser <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                    <select id="orderId" value={selectedOrderId} onChange={(e) => { const orderId = e.target.value; setSelectedOrderId(orderId); setAccountId(''); const order = unpaidOrders.find((o: Order) => o.id === orderId); if (order) { setAmount(getOrderOutstandingAmount(order)); } }} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm" required>
-                                        {unpaidOrders.map((order: Order) => (
-                                            <option key={order.id} value={order.id}>
-                                                Commande {order.id.substring(0, 8)} du {new Date(order.date).toLocaleDateString()} - Solde: {formatCurrency(order.totalAmount - order.amountPaid)}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    <ErpSelect
+                                        value={selectedOrderId}
+                                        onChange={(orderId) => {
+                                            setSelectedOrderId(orderId);
+                                            setAccountId('');
+                                            const order = unpaidOrders.find((o: Order) => o.id === orderId);
+                                            if (order) {
+                                                setAmount(getOrderOutstandingAmount(order));
+                                            }
+                                        }}
+                                        ariaLabel="Commande à encaisser"
+                                        size="md"
+                                        className="mt-1 w-full"
+                                        options={unpaidOrders.map((order: Order) => ({
+                                            value: order.id,
+                                            label: `Commande ${order.id.substring(0, 8)} du ${new Date(order.date).toLocaleDateString()} - Solde: ${formatCurrency(order.totalAmount - order.amountPaid)}`,
+                                        }))}
+                                    />
                                 </div>
                                 {selectedOrderId && (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -136,20 +148,48 @@ const CreditPaymentModal: React.FC<CreditPaymentModalProps> = ({ isOpen, onClose
                                         </div>
                                         <div>
                                             <label htmlFor="paymentMethod" className="block text-sm font-medium text-slate-700">Moyen de paiement <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                            {fixedPaymentMethod ? <p>{t(`payment.${fixedPaymentMethod}`)}</p> : <select id="paymentMethod" value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value as CustomerPaymentMethod); setAccountId(''); }} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm" required>
-                                                {paymentMethods.map(method => (<option key={method} value={method}>{t(`payment.${method}`)}</option>))}
-                                            </select>}
+                                            {fixedPaymentMethod ? (
+                                                <p>{t(`payment.${fixedPaymentMethod}`)}</p>
+                                            ) : (
+                                                <ErpSelect<CustomerPaymentMethod>
+                                                    value={paymentMethod}
+                                                    onChange={(val) => {
+                                                        setPaymentMethod(val);
+                                                        setAccountId('');
+                                                    }}
+                                                    ariaLabel="Moyen de paiement"
+                                                    size="md"
+                                                    className="mt-1 w-full"
+                                                    options={paymentMethods.map(method => ({
+                                                        value: method,
+                                                        label: t(`payment.${method}`),
+                                                    }))}
+                                                />
+                                            )}
                                         </div>
                                         {requiresAccount && (
-                                            <label className="block text-sm font-medium text-slate-700">
-                                                {isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')}
-                                                <select value={accountId} onChange={(e) => setAccountId(e.target.value)} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm" required>
-                                                    <option value="">{isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount')}</option>
-                                                    {paymentAccounts.filter((account) => account.accountType === (isCashPayment ? 'CASH_REGISTER' : 'BANQUE')).map((account) => (
-                                                        <option key={account.id} value={account.id}>{account.accountName}</option>
-                                                    ))}
-                                                </select>
-                                            </label>
+                                            <div>
+                                                <label className="block text-sm font-medium text-slate-700">
+                                                    {isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')}
+                                                </label>
+                                                <ErpSelect
+                                                    value={accountId}
+                                                    onChange={(val) => setAccountId(val)}
+                                                    placeholder={isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount')}
+                                                    ariaLabel={isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')}
+                                                    size="md"
+                                                    className="mt-1 w-full"
+                                                    options={[
+                                                        { value: '', label: isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount') },
+                                                        ...paymentAccounts
+                                                            .filter((account) => account.accountType === (isCashPayment ? 'CASH_REGISTER' : 'BANQUE'))
+                                                            .map((account) => ({
+                                                                value: account.id,
+                                                                label: account.accountName,
+                                                            })),
+                                                    ]}
+                                                />
+                                            </div>
                                         )}
                                     </div>
                                 )}

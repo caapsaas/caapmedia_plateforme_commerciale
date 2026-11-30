@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { TreasuryAccount, FinancialTransaction, TransactionType } from '../../types';
 import { useI18n } from '../../i18n';
 import {getTreasuryAccounts} from '../../services/apiFinance/apiTreasury';
+import FormSelect from '../ui/FormSelect';
 export type TransactionFormData = Omit<FinancialTransaction, 'id' | 'subsidiaryId' | 'financialTransactionType' | 'date'> & { transactionDate: string; description: string; providerName?: string; providerPhone?: string };
 
 interface TransactionFormModalProps {
@@ -50,8 +51,9 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ isOpen, onC
         }
     }, [accounts, isOpen, formData.treasuryAccountId]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         let finalValue: any = value;
         
         // Gérer la conversion du montant en nombre
@@ -70,6 +72,9 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ isOpen, onC
         const amount = Number(formData.amount);
         if (isNaN(amount) || amount <= 0) {
             showMessage(t('popups.positiveAmount'));
+            return;
+        }
+        if (!formData.treasuryAccountId) {
             return;
         }
         
@@ -145,18 +150,24 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ isOpen, onC
                                 </div>
                             </div>
                             <div>
-                                <label htmlFor="treasuryAccountId" className="block text-sm font-medium text-slate-700">{t('treasury.account')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                    <select name="treasuryAccountId" id="treasuryAccountId" value={formData.treasuryAccountId} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm " disabled={isLoadingAccounts || accounts.length === 0}>
-                                        {isLoadingAccounts ? (
-                                            <option>{t('common.loading')}</option>
-                                        ) : (
-                                            accounts.map(acc => (
-                                                <option key={acc.id} value={acc.id}>
-                                                    {acc.accountName} - {formatCurrency(acc.balance)}
-                                                </option>
-                                            ))
-                                        )}
-                                    </select>
+                                <label className="block text-sm font-medium text-slate-700">{t('treasury.account')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                <FormSelect
+                                    name="treasuryAccountId"
+                                    value={formData.treasuryAccountId}
+                                    onChange={handleChange}
+                                    required
+                                    className="mt-1 w-full"
+                                    disabled={isLoadingAccounts || accounts.length === 0}
+                                    placeholder={isLoadingAccounts ? t('common.loading') : undefined}
+                                    options={
+                                        isLoadingAccounts
+                                            ? [{ value: '', label: t('common.loading') }]
+                                            : accounts.map(acc => ({
+                                                value: acc.id,
+                                                label: `${acc.accountName} - ${formatCurrency(acc.balance)}`,
+                                            }))
+                                    }
+                                />
                             </div>
                         </div>
                     </div>

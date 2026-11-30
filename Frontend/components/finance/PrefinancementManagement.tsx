@@ -9,6 +9,7 @@ import { exportToPdf } from '../../utils/pdfExporter';
 import IconPrint from '../icons/IconPrint';
 import IconCoins from '../icons/IconCoins';
 import KpiCard from '../../Pages/KpiCard';
+import ErpSelect from '../ui/ErpSelect';
 import { 
     PrimaryButton, 
     SecondaryButton, 
@@ -435,28 +436,34 @@ const PrefinancementManagement: React.FC<{ subsidiary: Subsidiary }> = ({ subsid
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-1">Type</label>
-                                <select 
+                                <ErpSelect<'CREDIT' | 'DEBIT'>
                                     value={formData.type}
-                                    onChange={(e) => setFormData({...formData, type: e.target.value as 'CREDIT' | 'DEBIT'})}
-                                    className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-[#c6e911] focus:border-transparent"
-                                >
-                                    <option value="CREDIT">Crédit</option>
-                                    <option value="DEBIT">Débit</option>
-                                </select>
+                                    onChange={(val) => setFormData({...formData, type: val})}
+                                    ariaLabel="Type"
+                                    size="md"
+                                    className="w-full"
+                                    options={[
+                                        { value: 'CREDIT', label: 'Crédit' },
+                                        { value: 'DEBIT', label: 'Débit' },
+                                    ]}
+                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-1">Catégorie</label>
-                                <select 
+                                <ErpSelect
                                     value={formData.category}
-                                    onChange={(e) => setFormData({...formData, category: e.target.value as any})}
-                                    className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-[#c6e911] focus:border-transparent"
-                                >
-                                    <option value="MATERIELS_PREMIER">Matières Premières</option>
-                                    <option value="MAIN_D_OEUVRE">Main d'Œuvre</option>
-                                    <option value="ENERGIE">Énergie</option>
-                                    <option value="TRANSPORT">Transport</option>
-                                    <option value="AUTRE">Autre</option>
-                                </select>
+                                    onChange={(val) => setFormData({...formData, category: val as any})}
+                                    ariaLabel="Catégorie"
+                                    size="md"
+                                    className="w-full"
+                                    options={[
+                                        { value: 'MATERIELS_PREMIER', label: 'Matières Premières' },
+                                        { value: 'MAIN_D_OEUVRE', label: "Main d'Œuvre" },
+                                        { value: 'ENERGIE', label: 'Énergie' },
+                                        { value: 'TRANSPORT', label: 'Transport' },
+                                        { value: 'AUTRE', label: 'Autre' },
+                                    ]}
+                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
@@ -728,18 +735,21 @@ const PrefinancementManagement: React.FC<{ subsidiary: Subsidiary }> = ({ subsid
                         <p className="text-xs text-slate-600">
                             Sélectionnez le coffre-fort ou compte bancaire à débiter pour créditer le compte préfinancement ({formatCurrency(creditValidateTarget.amount)}).
                         </p>
-                        <select
+                        <ErpSelect
                             value={sourceTreasuryId}
-                            onChange={(e) => setSourceTreasuryId(e.target.value)}
-                            className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm"
-                        >
-                            <option value="">-- Sélectionnez un compte source --</option>
-                            {fundingAccounts.map((acc) => (
-                                <option key={acc.id} value={acc.id}>
-                                    {acc.accountName} - {formatCurrency(acc.balance)}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(val) => setSourceTreasuryId(val)}
+                            placeholder="-- Sélectionnez un compte source --"
+                            ariaLabel="Source de financement du préfinancement"
+                            size="md"
+                            className="w-full"
+                            options={[
+                                { value: '', label: '-- Sélectionnez un compte source --' },
+                                ...fundingAccounts.map((acc) => ({
+                                    value: acc.id,
+                                    label: `${acc.accountName} - ${formatCurrency(acc.balance)}`,
+                                })),
+                            ]}
+                        />
                         <div className="flex justify-end gap-2">
                             <button onClick={() => setCreditValidateTarget(null)} className="px-4 py-2 text-sm bg-slate-100 rounded-md">Annuler</button>
                             <button

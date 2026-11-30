@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { User, UserRole, Subsidiary } from '../../types';
 import { useI18n } from '../../i18n';
 import PasswordInput from '../ui/PasswordInput';
+import ErpSelect from '../ui/ErpSelect';
+import FormSelect from '../ui/FormSelect';
 
 // SUPER_ADMIN n'est jamais attribuable depuis ce formulaire: c'est un role
 // d'exception (vue consolidee toutes filiales) attribue manuellement en base,
@@ -53,8 +55,9 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
         setPasswordError('');
     }, [user, isOpen, currentSubsidiaryId]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         if (name === 'userRole') {
             // Remove the new primary role from additionalRoles if it was there
             setFormData(prev => ({
@@ -136,7 +139,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
 
     if (!isOpen) return null;
 
-    const secondaryRoles = ASSIGNABLE_ROLES.filter(r => r !== formData.userRole && r !== UserRole.PRE_HIRE_MANAGER);
+    const secondaryRoles = ASSIGNABLE_ROLES.filter(r => r !== formData.userRole);
 
     return (
         <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4" onClick={onClose}>
@@ -162,27 +165,40 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                                         // Cas d'un compte deja SUPER_ADMIN (attribue manuellement hors de
                                         // cette UI): affiche sans permettre de le changer ici, plutot que
                                         // de casser le select (SUPER_ADMIN n'est pas dans ASSIGNABLE_ROLES).
-                                        <select disabled value={UserRole.SUPER_ADMIN} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm bg-slate-100 text-slate-500 sm:text-sm">
-                                            <option value={UserRole.SUPER_ADMIN}>{t(`roles.${UserRole.SUPER_ADMIN}`)}</option>
-                                        </select>
+                                        <ErpSelect
+                                            disabled
+                                            value={UserRole.SUPER_ADMIN}
+                                            onChange={() => {}}
+                                            size="md"
+                                            className="mt-1 w-full"
+                                            ariaLabel="Rôle principal"
+                                            options={[{ value: UserRole.SUPER_ADMIN, label: t(`roles.${UserRole.SUPER_ADMIN}`) }]}
+                                        />
                                     ) : (
-                                        <select name="userRole" id="userRole" value={formData.userRole} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                            {ASSIGNABLE_ROLES.map(roleValue => (
-                                                <option key={roleValue} value={roleValue}>{t(`roles.${roleValue}`)}</option>
-                                            ))}
-                                            <option value={UserRole.PRE_HIRE_MANAGER}>
-                                                {t('roles.PRE_HIRE_MANAGER')}
-                                            </option>
-                                        </select>
+                                        <FormSelect
+                                            name="userRole"
+                                            value={formData.userRole}
+                                            onChange={handleChange}
+                                            className="mt-1 w-full"
+                                            options={[
+                                                ...ASSIGNABLE_ROLES.map(roleValue => ({
+                                                    value: roleValue,
+                                                    label: t(`roles.${roleValue}`),
+                                                })),
+                                                { value: UserRole.PRE_HIRE_MANAGER, label: t('roles.PRE_HIRE_MANAGER') },
+                                            ]}
+                                        />
                                     )}
                                 </div>
                                 <div>
                                     <label htmlFor="subsidiaryId" className="block text-sm font-medium text-slate-700">Filiale</label>
-                                    <select name="subsidiaryId" id="subsidiaryId" value={formData.subsidiaryId} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        {subsidiaries.map(sub => (
-                                            <option key={sub.id} value={sub.id}>{sub.name}</option>
-                                        ))}
-                                    </select>
+                                    <FormSelect
+                                        name="subsidiaryId"
+                                        value={formData.subsidiaryId}
+                                        onChange={handleChange}
+                                        className="mt-1 w-full"
+                                        options={subsidiaries.map(sub => ({ value: sub.id, label: sub.name }))}
+                                    />
                                 </div>
                             </div>
 

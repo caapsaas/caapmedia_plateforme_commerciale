@@ -1,6 +1,7 @@
 import React from 'react';
 import { FormDefinition, ProductSpecification, SpecFieldType, SpecRule } from '../../types/models';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 export type SpecValues = Record<string, any>;
 
@@ -126,19 +127,22 @@ const FormRenderer: React.FC<FormRendererProps> = ({ schema, values, onChange, r
 
             case SpecFieldType.SELECT:
                 input = (
-                    <select
-                        id={spec.technicalKey}
-                        disabled={isDisabled}
-                        required={isRequired}
+                    <ErpSelect
                         value={value}
-                        onChange={e => onChange(spec.technicalKey, e.target.value)}
-                        className={INPUT_CLASSES}
-                    >
-                        <option value="">{spec.placeholder || t('specBuilder.formRenderer.selectPlaceholder')}</option>
-                        {(spec.possibleValues ?? []).map(opt => (
-                            <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                    </select>
+                        onChange={val => onChange(spec.technicalKey, val)}
+                        options={[
+                            { value: '', label: spec.placeholder || t('specBuilder.formRenderer.selectPlaceholder') },
+                            ...(spec.possibleValues ?? []).map(opt => ({
+                                value: opt.value,
+                                label: opt.label,
+                            })),
+                        ]}
+                        placeholder={spec.placeholder || t('specBuilder.formRenderer.selectPlaceholder')}
+                        disabled={isDisabled}
+                        ariaLabel={spec.name}
+                        size="md"
+                        className="mt-1 w-full"
+                    />
                 );
                 break;
 

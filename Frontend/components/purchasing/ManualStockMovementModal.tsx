@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../i18n';
 import { AsyncSelect } from '../ui/AsyncSelect';
+import ErpSelect from '../ui/ErpSelect';
 
 interface ManualStockMovementModalProps {
     isOpen: boolean;
@@ -54,7 +55,7 @@ const ManualStockMovementModal: React.FC<ManualStockMovementModalProps> = ({ isO
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!itemId || !quantity || Number(quantity) <= 0) return;
+        if (!itemId || !type || !quantity || Number(quantity) <= 0) return;
         createMutation.mutate({ itemId, type, quantity: Number(quantity), reason: reason || undefined });
     };
 
@@ -86,11 +87,17 @@ const ManualStockMovementModal: React.FC<ManualStockMovementModalProps> = ({ isO
 
                         <div>
                             <label htmlFor="type" className="block text-sm font-medium text-slate-700">{t('stockMovements.type')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                            <select id="type" value={type} onChange={e => setType(e.target.value as StockMovementType)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                {MANUAL_MOVEMENT_TYPES.map(movementType => (
-                                    <option key={movementType} value={movementType}>{t(`stockMovements.types.${movementType}`)}</option>
-                                ))}
-                            </select>
+                            <ErpSelect<StockMovementType>
+                                value={type}
+                                onChange={setType}
+                                size="md"
+                                className="mt-1 w-full"
+                                ariaLabel={t('stockMovements.type')}
+                                options={MANUAL_MOVEMENT_TYPES.map(movementType => ({
+                                    value: movementType,
+                                    label: t(`stockMovements.types.${movementType}`),
+                                }))}
+                            />
                         </div>
 
                         <div>

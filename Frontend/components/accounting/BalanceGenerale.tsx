@@ -14,6 +14,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
+import { ErpSelect } from '../ui/ErpSelect';
 
 interface BalanceGeneraleProps {
   fiscalPeriods: FiscalYear[];
@@ -104,14 +105,19 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
         <div className="flex items-center space-x-2">
           <Calendar className="w-4 h-4 text-slate-400" />
           <span className="text-sm font-medium text-slate-600">Exercice :</span>
-          <select
+          <ErpSelect
             value={fiscalYearId}
-            onChange={(e) => setFiscalYearId(e.target.value)}
-            className="px-3 py-1.5 border border-slate-200 rounded text-sm outline-none focus:ring-2 focus:ring-[#c6e911]"
-          >
-            {fiscalPeriods.length === 0 && <option value="">Aucun exercice</option>}
-            {fiscalPeriods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+            onChange={setFiscalYearId}
+            options={
+              fiscalPeriods.length === 0
+                ? [{ value: '', label: 'Aucun exercice' }]
+                : fiscalPeriods.map((p) => ({ value: p.id, label: p.name }))
+            }
+            placeholder="Aucun exercice"
+            ariaLabel="Exercice fiscal"
+            size="sm"
+            className="min-w-[160px]"
+          />
         </div>
         <div className="flex items-center space-x-2">
           <span className="text-sm font-medium text-slate-600">Du</span>

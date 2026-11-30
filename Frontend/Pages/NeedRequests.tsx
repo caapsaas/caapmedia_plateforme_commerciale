@@ -31,6 +31,7 @@ import {
 } from "../services/apiPurchasing/apiNeedRequests";
 import NeedRequestDialog from "../components/purchasing/NeedRequestDialog";
 import NeedRequestPaymentPanel from "../components/purchasing/NeedRequestPaymentPanel";
+import ErpSelect from "../components/ui/ErpSelect";
 
 const statuses = ["PENDING", "APPROVED", "REJECTED"] as const;
 const statusStyle = {
@@ -291,40 +292,39 @@ export default function NeedRequests() {
               }}
             />
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3">
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-slate-400" />
-            <select
-              aria-label={t("needs.filter")}
-              className="min-w-0 flex-1 bg-white py-3 text-sm text-slate-600 outline-none"
-              value={filter}
-              onChange={(event) => {
-                setFilter(event.target.value as NeedStatus | "");
-                setPage(1);
-              }}
-            >
-              <option value="">{t("needs.all")}</option>
-              {statuses.map((status) => (
-                <option key={status} value={status}>
-                  {t(`needs.${status}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3">
-            <ArrowDownUp className="h-4 w-4 text-slate-400" />
-            <select
-              aria-label={t("needs.sort")}
-              className="min-w-0 flex-1 bg-white py-3 text-sm text-slate-600 outline-none"
-              value={sort}
-              onChange={(event) => {
-                setSort(event.target.value as "recent" | "pending");
-                setPage(1);
-              }}
-            >
-              <option value="recent">{t("needs.recent")}</option>
-              <option value="pending">{t("needs.pendingFirst")}</option>
-            </select>
-          </div>
+          <ErpSelect<NeedStatus | "">
+            value={filter}
+            onChange={(val) => {
+              setFilter(val);
+              setPage(1);
+            }}
+            options={[
+              { value: "", label: t("needs.all") },
+              ...statuses.map((status) => ({
+                value: status,
+                label: t(`needs.${status}`),
+              })),
+            ]}
+            leadingIcon={<SlidersHorizontal className="h-4 w-4" />}
+            ariaLabel={t("needs.filter")}
+            size="md"
+            className="min-w-[180px]"
+          />
+          <ErpSelect<"recent" | "pending">
+            value={sort}
+            onChange={(val) => {
+              setSort(val);
+              setPage(1);
+            }}
+            options={[
+              { value: "recent", label: t("needs.recent") },
+              { value: "pending", label: t("needs.pendingFirst") },
+            ]}
+            leadingIcon={<ArrowDownUp className="h-4 w-4" />}
+            ariaLabel={t("needs.sort")}
+            size="md"
+            className="min-w-[180px]"
+          />
         </div>
         {query.isError && (
           <div

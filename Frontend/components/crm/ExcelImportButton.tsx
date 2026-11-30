@@ -108,11 +108,14 @@ function ExcelImportButton({ columns, onImport, title }: ExcelImportButtonProps)
                 return names.some(name => normalizedHeader === name || (normalizedHeader.length >= 5 && name.includes(normalizedHeader)) || (name.length >= 5 && normalizedHeader.includes(name)));
             };
             const headerCandidates = matrix.map((row, index) => {
-                const recognizedCells = row.reduce((count, cell) => count + Number(columns.some(column => matchHeader(String(cell ?? ''), column))), 0);
+                const recognizedCells = row.reduce<number>((count, cell) => count + Number(columns.some(column => matchHeader(String(cell ?? ''), column))), 0);
                 const requiredMatches = columns.filter(column => column.required && row.some(cell => matchHeader(String(cell ?? ''), column))).length;
                 return { index, score: recognizedCells, requiredMatches };
             });
-            const bestHeader = headerCandidates.reduce((best, candidate) => candidate.score > best.score ? candidate : best, { index: -1, score: 0, requiredMatches: 0 });
+            const bestHeader = headerCandidates.reduce<{ index: number; score: number; requiredMatches: number }>(
+                (best, candidate) => candidate.score > best.score ? candidate : best,
+                { index: -1, score: 0, requiredMatches: 0 }
+            );
             // One coincidental word in a title or data row must never be enough to
             // classify it as the header. Require several recognized column labels.
             const headerRow = bestHeader.score >= Math.min(3, columns.length) && bestHeader.requiredMatches > 0 ? bestHeader.index : -1;

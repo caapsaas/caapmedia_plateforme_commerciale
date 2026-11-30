@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
 import FormInput from '../ui/FormInput';
 import FormSelect from '../ui/FormSelect';
+import ErpSelect from '../ui/ErpSelect';
 import Button from '../ui/Button';
 import FormSection from '../ui/FormSection';
 import Card, { CardHeader, CardBody } from '../ui/Card';
@@ -239,9 +240,10 @@ const EmployeeFormModalModern: React.FC<EmployeeFormModalModernProps> = ({
     return fieldErrors;
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value, validity } = e.target;
-    const actualValue = numericFields.includes(name) && validity.badInput ? NaN : value;
+  const handleChange = (e: { target: { name?: string; value: string; validity?: { badInput?: boolean } } }) => {
+    const name = e.target.name ?? '';
+    const { value, validity } = e.target;
+    const actualValue = numericFields.includes(name) && validity?.badInput ? NaN : value;
     setFormData((prev: any) => ({
       ...prev, [name]: actualValue, ...(name === 'targetNetSalary' ? { salaryInputMode: 'NET' } : {}),
     }));
@@ -680,18 +682,21 @@ const EmployeeFormModalModern: React.FC<EmployeeFormModalModernProps> = ({
                   {/* Formulaire d'ajout */}
                   <div className="pt-4 border-t border-slate-200">
                     <div className="flex gap-2">
-                      <select
+                      <ErpSelect
+                        ariaLabel="Type d'indemnité / avantage"
                         value={newIndemnitiesForm.type}
-                        onChange={(e) => setNewIndemnitiesForm({ ...newIndemnitiesForm, type: e.target.value })}
-                        className="flex-1 px-3 py-2 border border-slate-300 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
-                      >
-                        <option value="">Type d'indemnité / avantage</option>
-                        {indemnitiesOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => setNewIndemnitiesForm({ ...newIndemnitiesForm, type: val })}
+                        placeholder="Type d'indemnité / avantage"
+                        options={[
+                          { value: '', label: "Type d'indemnité / avantage" },
+                          ...indemnitiesOptions.map((option) => ({
+                            value: option.value,
+                            label: option.label,
+                          })),
+                        ]}
+                        size="md"
+                        className="flex-1"
+                      />
 
                       <input
                         type="number"

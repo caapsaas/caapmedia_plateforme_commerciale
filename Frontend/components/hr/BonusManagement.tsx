@@ -13,6 +13,7 @@ import { getEmployees } from '../../services/apihr/apiEmployees';
 import IconPlus from '../icons/IconPlus';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import ErpSelect from '../ui/ErpSelect';
 
 interface PayrollBonus {
   id: string;
@@ -391,19 +392,23 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Employé <span className="text-red-500">*</span>
                 </label>
-                <select
+                <ErpSelect
+                  ariaLabel="Employé"
+                  required
                   value={bonusFormData.employeeId}
-                  onChange={(e) => setBonusFormData({ ...bonusFormData, employeeId: e.target.value })}
+                  onChange={(val) => setBonusFormData({ ...bonusFormData, employeeId: val })}
                   disabled={isLoadingEmployees}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-50"
-                >
-                  <option value="">— Sélectionner —</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.firstName} {emp.lastName}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="— Sélectionner —"
+                  options={[
+                    { value: '', label: '— Sélectionner —' },
+                    ...employees.map((emp) => ({
+                      value: emp.id,
+                      label: `${emp.firstName} ${emp.lastName}`,
+                    })),
+                  ]}
+                  size="md"
+                  className="w-full"
+                />
               </div>
 
               {/* Type de bonus */}
@@ -411,17 +416,22 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Type de bonus <span className="text-red-500">*</span>
                 </label>
-                <select
+                <ErpSelect
+                  ariaLabel="Type de bonus"
+                  required
                   value={bonusFormData.bonusTypeId}
-                  onChange={(e) => setBonusFormData({ ...bonusFormData, bonusTypeId: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                >
-                  <option value="">— Sélectionner —</option>
-                  <option value="PERFORMANCE">Bonus de performance</option>
-                  <option value="THIRTEENTH_MONTH">13e mois</option>
-                  <option value="ANNUAL">Bonus annuel</option>
-                  <option value="SPECIAL">Bonus spécial</option>
-                </select>
+                  onChange={(val) => setBonusFormData({ ...bonusFormData, bonusTypeId: val })}
+                  placeholder="— Sélectionner —"
+                  options={[
+                    { value: '', label: '— Sélectionner —' },
+                    { value: 'PERFORMANCE', label: 'Bonus de performance' },
+                    { value: 'THIRTEENTH_MONTH', label: '13e mois' },
+                    { value: 'ANNUAL', label: 'Bonus annuel' },
+                    { value: 'SPECIAL', label: 'Bonus spécial' },
+                  ]}
+                  size="md"
+                  className="w-full"
+                />
               </div>
 
               {/* Montant brut */}
@@ -445,16 +455,20 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Méthode de paiement
                 </label>
-                <select
+                <ErpSelect
+                  ariaLabel="Méthode de paiement"
                   value={bonusFormData.paymentMethod}
-                  onChange={(e) => setBonusFormData({ ...bonusFormData, paymentMethod: e.target.value })}
-                  className="w-full px-3 py-2 border border-orange-300 rounded-md text-slate-700 bg-orange-50 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                >
-                  <option value="DEFAULT">Par défaut (celle de l'employé)</option>
-                  <option value="BANK_TRANSFER">Virement bancaire</option>
-                  <option value="CHECK">Chèque</option>
-                  <option value="CASH">Espèces</option>
-                </select>
+                  onChange={(val) => setBonusFormData({ ...bonusFormData, paymentMethod: val })}
+                  options={[
+                    { value: 'DEFAULT', label: "Par défaut (celle de l'employé)" },
+                    { value: 'BANK_TRANSFER', label: 'Virement bancaire' },
+                    { value: 'CHECK', label: 'Chèque' },
+                    { value: 'CASH', label: 'Espèces' },
+                  ]}
+                  size="md"
+                  className="w-full"
+                  triggerClassName="border-orange-300 bg-orange-50"
+                />
               </div>
             </div>
 

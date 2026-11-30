@@ -8,6 +8,7 @@ import { getImageUrl } from '../../utils/imageUtils';
 import IconSparkles from '../icons/IconSparkles';
 import IconUpload from '../icons/IconUpload';
 import IconX from '../icons/IconX';
+import FormSelect from '../ui/FormSelect';
 
 interface ServiceFormModalProps {
     isOpen: boolean;
@@ -69,12 +70,14 @@ const ServiceFormModal: React.FC<ServiceFormModalProps> = ({ isOpen, onClose, on
         setImageError(null);
     }, [item, isOpen, initialFormState]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-        const { name, value, type } = e.target;
-        if (type === 'checkbox') {
-            setFormData(prev => ({ ...prev, [name]: (e.target as HTMLInputElement).checked }));
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | { target: { value: string; name?: string } }) => {
+        const target = e.target;
+        const name = target.name;
+        if (!name) return;
+        if ('type' in target && target.type === 'checkbox') {
+            setFormData(prev => ({ ...prev, [name]: (target as HTMLInputElement).checked }));
         } else {
-            setFormData(prev => ({ ...prev, [name]: value }));
+            setFormData(prev => ({ ...prev, [name]: target.value }));
         }
     };
 
@@ -153,20 +156,32 @@ const ServiceFormModal: React.FC<ServiceFormModalProps> = ({ isOpen, onClose, on
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label htmlFor="category" className="block text-sm font-medium text-slate-700">{t('configuration.serviceForm.category')}</label>
-                                    <select name="category" id="category" value={formData.category} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        {Object.keys(categoryToKeyMap).map(cat => (
-                                            <option key={cat} value={cat}>{t(categoryToKeyMap[cat])}</option>
-                                        ))}
-                                    </select>
+                                    <FormSelect
+                                        name="category"
+                                        value={formData.category}
+                                        onChange={handleChange}
+                                        className="mt-1 w-full"
+                                        options={Object.keys(categoryToKeyMap).map(cat => ({
+                                            value: cat,
+                                            label: t(categoryToKeyMap[cat]),
+                                        }))}
+                                    />
                                 </div>
                                 <div>
                                     <label htmlFor="productRange" className="block text-sm font-medium text-slate-700">{t('configuration.serviceForm.range')}</label>
-                                    <select name="productRange" id="productRange" value={formData.productRange || ''} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        <option value="">{t('productRange.none')}</option>
-                                        {Object.keys(rangeToKeyMap).map(rangeKey => (
-                                            <option key={rangeKey} value={rangeKey}>{t(rangeToKeyMap[rangeKey])}</option>
-                                        ))}
-                                    </select>
+                                    <FormSelect
+                                        name="productRange"
+                                        value={formData.productRange || ''}
+                                        onChange={handleChange}
+                                        className="mt-1 w-full"
+                                        options={[
+                                            { value: '', label: t('productRange.none') },
+                                            ...Object.keys(rangeToKeyMap).map(rangeKey => ({
+                                                value: rangeKey,
+                                                label: t(rangeToKeyMap[rangeKey]),
+                                            })),
+                                        ]}
+                                    />
                                 </div>
                             </div>
                             <div>

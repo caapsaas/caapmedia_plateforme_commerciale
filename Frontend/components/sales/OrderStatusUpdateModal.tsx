@@ -3,6 +3,7 @@ import { Order, OrderDeliveryInput, OrderStatus } from '../../types';
 import { useI18n } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
 import { allowedOrderTransitions } from '../../utils/orderWorkflow';
+import ErpSelect from '../ui/ErpSelect';
 
 interface OrderStatusUpdateModalProps {
     isOpen: boolean;
@@ -74,19 +75,18 @@ const OrderStatusUpdateModal: React.FC<OrderStatusUpdateModalProps> = ({ isOpen,
                     <div className="p-6 space-y-4">
                         {allowedStatuses.length > 1 && <div>
                             <label htmlFor="status" className="block text-sm font-medium text-slate-700">{t('sales.updateStatusModal.newStatus')}</label>
-                            <select
-                                id="status"
+                            <ErpSelect<OrderStatus>
                                 value={newStatus}
+                                onChange={setNewStatus}
                                 disabled={isSaving}
-                                onChange={e => setNewStatus(e.target.value as OrderStatus)}
-                                className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
-                            >
-                                {allowedStatuses.map(status => (
-                                    <option key={status} value={status}>
-                                        {t(`order.status_${status}`)}
-                                    </option>
-                                ))}
-                            </select>
+                                size="md"
+                                className="mt-1 w-full"
+                                ariaLabel={t('sales.updateStatusModal.newStatus')}
+                                options={allowedStatuses.map(status => ({
+                                    value: status,
+                                    label: t(`order.status_${status}`),
+                                }))}
+                            />
                         </div>}
                         {isCancellation && (
                             <label className="block text-sm font-medium text-slate-700">

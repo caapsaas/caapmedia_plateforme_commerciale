@@ -10,6 +10,8 @@ import { getPackagingUnits, addPackagingUnit, removePackagingUnit } from '../../
 import IconSparkles from '../icons/IconSparkles';
 import IconPlus from '../icons/IconPlus';
 import IconDelete from '../icons/IconDelete';
+import ErpSelect from '../ui/ErpSelect';
+import FormSelect from '../ui/FormSelect';
 
 interface StockItemFormModalProps {
     isOpen: boolean;
@@ -59,10 +61,17 @@ const PackagingUnitsEditor: React.FC<{ itemId: string; baseUnitId?: string }> = 
                 ))}
             </div>
             <div className="grid grid-cols-12 gap-2 items-center">
-                <select value={unitId} onChange={e => setUnitId(e.target.value)} className="col-span-5 border-slate-300 rounded-md shadow-sm py-1.5 px-2 border text-sm">
-                    <option value="">{t('configuration.form.selectUnit')}</option>
-                    {availableUnits.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                </select>
+                <ErpSelect
+                    value={unitId}
+                    onChange={setUnitId}
+                    size="sm"
+                    className="col-span-5"
+                    ariaLabel={t('configuration.form.selectUnit')}
+                    options={[
+                        { value: '', label: t('configuration.form.selectUnit') },
+                        ...availableUnits.map(u => ({ value: u.id, label: u.name })),
+                    ]}
+                />
                 <input
                     type="number"
                     min="0"
@@ -133,8 +142,9 @@ const StockItemFormModal: React.FC<StockItemFormModalProps> = ({ isOpen, onClose
         setDescriptionError(null);
     }, [item, isOpen, initialFormState]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
@@ -178,20 +188,32 @@ const StockItemFormModal: React.FC<StockItemFormModalProps> = ({ isOpen, onClose
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label htmlFor="category" className="block text-sm font-medium text-slate-700">{t('configuration.form.category')}</label>
-                                    <select name="category" id="category" value={formData.category} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        {Object.keys(categoryToKeyMap).map(cat => (
-                                            <option key={cat} value={cat}>{t(categoryToKeyMap[cat])}</option>
-                                        ))}
-                                    </select>
+                                    <FormSelect
+                                        name="category"
+                                        value={formData.category}
+                                        onChange={handleChange}
+                                        className="mt-1 w-full"
+                                        options={Object.keys(categoryToKeyMap).map(cat => ({
+                                            value: cat,
+                                            label: t(categoryToKeyMap[cat]),
+                                        }))}
+                                    />
                                 </div>
                                 <div>
                                     <label htmlFor="productRange" className="block text-sm font-medium text-slate-700">{t('configuration.form.range')}</label>
-                                    <select name="productRange" id="productRange" value={formData.productRange || ''} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        <option value="">{t('productRange.none')}</option>
-                                        {Object.keys(rangeToKeyMap).map(rangeKey => (
-                                            <option key={rangeKey} value={rangeKey}>{t(rangeToKeyMap[rangeKey])}</option>
-                                        ))}
-                                    </select>
+                                    <FormSelect
+                                        name="productRange"
+                                        value={formData.productRange || ''}
+                                        onChange={handleChange}
+                                        className="mt-1 w-full"
+                                        options={[
+                                            { value: '', label: t('productRange.none') },
+                                            ...Object.keys(rangeToKeyMap).map(rangeKey => ({
+                                                value: rangeKey,
+                                                label: t(rangeToKeyMap[rangeKey]),
+                                            })),
+                                        ]}
+                                    />
                                 </div>
                             </div>
                             <div>
@@ -234,10 +256,16 @@ const StockItemFormModal: React.FC<StockItemFormModalProps> = ({ isOpen, onClose
                             </div>
                             <div>
                                 <label htmlFor="baseUnitId" className="block text-sm font-medium text-slate-700">{t('configuration.form.baseUnit')}</label>
-                                <select name="baseUnitId" id="baseUnitId" value={formData.baseUnitId || ''} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                    <option value="">{t('configuration.form.selectUnit')}</option>
-                                    {units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                                </select>
+                                <FormSelect
+                                    name="baseUnitId"
+                                    value={formData.baseUnitId || ''}
+                                    onChange={handleChange}
+                                    className="mt-1 w-full"
+                                    options={[
+                                        { value: '', label: t('configuration.form.selectUnit') },
+                                        ...units.map(u => ({ value: u.id, label: u.name })),
+                                    ]}
+                                />
                             </div>
                             {item && (
                                 <PackagingUnitsEditor itemId={item.id} baseUnitId={formData.baseUnitId} />

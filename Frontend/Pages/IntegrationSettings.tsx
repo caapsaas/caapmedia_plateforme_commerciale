@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import Pagination from '../components/common/Pagination';
 import IconSettings from '../components/icons/IconSettings';
+import ErpSelect from '../components/ui/ErpSelect';
 import { useAuth } from '../context/AuthContext';
 import { useClientPagination } from '../hooks/useClientPagination';
 import { useI18n } from '../i18n';
@@ -113,26 +114,40 @@ export default function IntegrationSettings() {
     </header>
 
     <div className="flex flex-wrap gap-3 border-y border-slate-200 py-3">
-      <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        {t('integrationAudit.categoryLabel')}
-        <select className={buttonClass} value={category} onChange={(event) => {
-          setCategory(event.target.value);
-          setPage(1);
-        }}>
-          <option value="all">{t('integrationAudit.all')}</option>
-          {categories.map((key) => <option key={key} value={key}>{t(`integrationAudit.category.${key}`)}</option>)}
-        </select>
-      </label>
-      <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        {t('integrationAudit.checkLabel')}
-        <select className={buttonClass} value={state} onChange={(event) => {
-          setState(event.target.value);
-          setPage(1);
-        }}>
-          <option value="all">{t('integrationAudit.all')}</option>
-          {checkStates.map((key) => <option key={key} value={key}>{t(`integrationAudit.state.${key}`)}</option>)}
-        </select>
-      </label>
+      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <span>{t('integrationAudit.categoryLabel')}</span>
+        <ErpSelect
+          value={category}
+          onChange={(val) => {
+            setCategory(val);
+            setPage(1);
+          }}
+          options={[
+            { value: 'all', label: t('integrationAudit.all') },
+            ...categories.map((key) => ({ value: key, label: t(`integrationAudit.category.${key}`) })),
+          ]}
+          ariaLabel={t('integrationAudit.categoryLabel')}
+          size="sm"
+          className="min-w-[180px]"
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <span>{t('integrationAudit.checkLabel')}</span>
+        <ErpSelect
+          value={state}
+          onChange={(val) => {
+            setState(val);
+            setPage(1);
+          }}
+          options={[
+            { value: 'all', label: t('integrationAudit.all') },
+            ...checkStates.map((key) => ({ value: key, label: t(`integrationAudit.state.${key}`) })),
+          ]}
+          ariaLabel={t('integrationAudit.checkLabel')}
+          size="sm"
+          className="min-w-[180px]"
+        />
+      </div>
     </div>
     {isPending && <p role="status" className="text-sm text-slate-600">{t('common.loading')}</p>}
     {isError && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-900">{t('integrationAudit.loadError')}</p>}

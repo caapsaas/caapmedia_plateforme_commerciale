@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { SecretariatTask, SecretariatTaskStatus, Subsidiary, Employee } from '../../types';
 import { useI18n } from '../../i18n';
 import { SaveSecretariatTaskDto } from '../../services/apisecretariat/apiSecretariat';
+import ErpSelect from '../ui/ErpSelect';
 
 interface TaskFormModalProps {
     isOpen: boolean;
@@ -42,13 +43,15 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({ isOpen, onClose, onSave, 
         }
     }, [task, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.status) return;
         // Send date in ISO 8601 format (YYYY-MM-DD)
         const dueDate = formData.dueDate;
 
@@ -87,11 +90,22 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({ isOpen, onClose, onSave, 
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <label htmlFor="assignedToId" className="block text-sm font-medium text-slate-700">{t('secretariat.tasks.table.assignedTo')}</label>
-                                    <select name="assignedToId" id="assignedToId" value={formData.assignedToId} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        <option value="">-- Not assigned --</option>
-                                        {employees.map(emp => <option key={emp.id} value={emp.id}>{`${emp.firstName} ${emp.lastName}`}</option>)}
-                                    </select>
+                                    <label className="block text-sm font-medium text-slate-700">{t('secretariat.tasks.table.assignedTo')}</label>
+                                    <ErpSelect
+                                        value={formData.assignedToId}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, assignedToId: val }))}
+                                        ariaLabel={t('secretariat.tasks.table.assignedTo')}
+                                        placeholder="-- Not assigned --"
+                                        clearable
+                                        className="mt-1 w-full"
+                                        options={[
+                                            { value: '', label: '-- Not assigned --' },
+                                            ...employees.map(emp => ({
+                                                value: emp.id,
+                                                label: `${emp.firstName} ${emp.lastName}`,
+                                            })),
+                                        ]}
+                                    />
                                 </div>
                                 <div>
                                     <label htmlFor="dueDate" className="block text-sm font-medium text-slate-700">{t('secretariat.tasks.table.dueDate')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
@@ -99,10 +113,18 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({ isOpen, onClose, onSave, 
                                 </div>
                             </div>
                             <div>
-                                <label htmlFor="status" className="block text-sm font-medium text-slate-700">{t('secretariat.tasks.table.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select name="status" id="status" value={formData.status} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                    {Object.values(SecretariatTaskStatus).map(s => <option key={s} value={s}>{t(`secretariat.tasks.statuses.${s}`)}</option>)}
-                                </select>
+                                <label className="block text-sm font-medium text-slate-700">{t('secretariat.tasks.table.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                <ErpSelect<SecretariatTaskStatus>
+                                    value={formData.status}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, status: val }))}
+                                    ariaLabel={t('secretariat.tasks.table.status')}
+                                    required
+                                    className="mt-1 w-full"
+                                    options={Object.values(SecretariatTaskStatus).map(s => ({
+                                        value: s,
+                                        label: t(`secretariat.tasks.statuses.${s}`),
+                                    }))}
+                                />
                             </div>
                         </div>
                     </div>

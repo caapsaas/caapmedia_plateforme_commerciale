@@ -6,6 +6,7 @@ import { CreatePurchaseOrderDto } from '../../services/apiPurchasing/apiPurchase
 import { getSuppliersPaginated } from '../../services/apiPurchasing/apiSupplier';
 import { getStockItemsPaginated } from '../../services/apiPurchasing/apiStockItems';
 import { AsyncSelect } from '../ui/AsyncSelect';
+import ErpSelect from '../ui/ErpSelect';
 
 interface PurchaseOrderFormModalProps {
     isOpen: boolean;
@@ -108,11 +109,18 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
                             </div>
                             <div>
                                 <label htmlFor="paymentTerms" className="block text-sm font-medium text-slate-700">{t('purchasing.form.paymentTerms')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select id="paymentTerms" value={paymentTerms} onChange={e => setPaymentTerms(e.target.value as PaymentTerms)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                    <option value={PaymentTerms.IMMEDIATE}>{t('purchasing.terms_IMMEDIATE')}</option>
-                                    <option value={PaymentTerms.CREDIT}>{t('purchasing.terms_CREDIT')}</option>
-                                    <option value={PaymentTerms.DRAFT_PAYMENT}>{t('purchasing.terms_DRAFT_PAYMENT')}</option>
-                                </select>
+                                <ErpSelect<PaymentTerms>
+                                    value={paymentTerms}
+                                    onChange={setPaymentTerms}
+                                    size="md"
+                                    className="mt-1 w-full"
+                                    ariaLabel={t('purchasing.form.paymentTerms')}
+                                    options={[
+                                        { value: PaymentTerms.IMMEDIATE, label: t('purchasing.terms_IMMEDIATE') },
+                                        { value: PaymentTerms.CREDIT, label: t('purchasing.terms_CREDIT') },
+                                        { value: PaymentTerms.DRAFT_PAYMENT, label: t('purchasing.terms_DRAFT_PAYMENT') },
+                                    ]}
+                                />
                             </div>
                             <div>
                                 <label htmlFor="orderDate" className="block text-sm font-medium text-slate-700">{t('purchasing.form.orderDate')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
@@ -146,9 +154,16 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
                                 </div>
                                 <div>
                                      <label htmlFor="purchaseUnit" className="sr-only">{t('purchasing.form.purchaseUnit')}</label>
-                                     <select id="purchaseUnit" value={purchaseUnitId} onChange={e => setPurchaseUnitId(e.target.value)} disabled={!selectedProduct} className="w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border disabled:bg-slate-100">
-                                        {availablePurchaseUnits.map(u => <option key={u.id || 'base'} value={u.id}>{u.name}</option>)}
-                                    </select>
+                                     <ErpSelect
+                                         value={purchaseUnitId}
+                                         onChange={setPurchaseUnitId}
+                                         disabled={!selectedProduct}
+                                         placeholder={t('purchasing.form.purchaseUnit')}
+                                         size="md"
+                                         className="w-full"
+                                         ariaLabel={t('purchasing.form.purchaseUnit')}
+                                         options={availablePurchaseUnits.map(u => ({ value: u.id, label: u.name }))}
+                                     />
                                 </div>
                                 <div>
                                      <label htmlFor="purchasePrice" className="sr-only">{t('purchasing.form.purchasePrice')}</label>

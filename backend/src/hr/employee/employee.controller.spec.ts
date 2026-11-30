@@ -1,7 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import {
+  ContractType,
+  EmployeeStatus,
+  Gender,
+  PaymentMethod,
+} from '@prisma/client';
 import { EmployeeController } from './employee.controller';
 import { EmployeeService } from './employee.service';
 import { LoggerService } from '../../common/utils/logger/logger.service';
+import { FileUploadService } from '../../common/utils/file-upload.service';
+import { PrivateDocumentsService } from '../../common/private-documents/private-documents.service';
 
 describe('EmployeeController', () => {
   let controller: EmployeeController;
@@ -29,6 +37,19 @@ describe('EmployeeController', () => {
             error: jest.fn(),
           },
         },
+        {
+          provide: FileUploadService,
+          useValue: {
+            uploadFile: jest.fn(),
+            deleteFile: jest.fn(),
+          },
+        },
+        {
+          provide: PrivateDocumentsService,
+          useValue: {
+            resolveFile: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -50,7 +71,13 @@ describe('EmployeeController', () => {
           email: 'john@example.com',
         },
       ];
-      jest.spyOn(service, 'findAll').mockResolvedValue(mockEmployees as any);
+      jest
+        .spyOn(service, 'findAll')
+        .mockResolvedValue(
+          mockEmployees as unknown as Awaited<
+            ReturnType<EmployeeService['findAll']>
+          >,
+        );
 
       const result = await controller.findAll(
         { user: { subsidiaryId: 'sub-1' } },
@@ -76,16 +103,20 @@ describe('EmployeeController', () => {
         workLocation: 'Office',
         baseSalary: 50000,
         bonus: 5000,
-        gender: 'FEMALE' as any,
-        contractType: 'CDI' as any,
-        status: 'ACTIVE' as any,
-        paymentMethod: 'VIREMENT_BANCAIRE' as any,
+        gender: Gender.FEMALE,
+        contractType: ContractType.CDI,
+        status: EmployeeStatus.ACTIVE,
+        paymentMethod: PaymentMethod.BANK_TRANSFER,
         birthDate: new Date(),
       };
       const mockCreatedEmployee = { id: '1', ...createEmployeeDto };
       jest
         .spyOn(service, 'create')
-        .mockResolvedValue(mockCreatedEmployee as any);
+        .mockResolvedValue(
+          mockCreatedEmployee as unknown as Awaited<
+            ReturnType<EmployeeService['create']>
+          >,
+        );
 
       const result = await controller.create(createEmployeeDto, {
         user: { subsidiaryId: 'sub-1' },

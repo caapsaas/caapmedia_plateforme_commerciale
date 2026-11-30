@@ -15,6 +15,7 @@ import NeedRequestPaymentPanel from '../purchasing/NeedRequestPaymentPanel';
 import { getPayableNeedRequests } from '../../services/apiPurchasing/apiNeedRequests';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import ErpSelect from '../ui/ErpSelect';
 
 interface ExpenseBoxViewProps {
   subsidiary: Subsidiary;
@@ -173,10 +174,25 @@ const ExpenseBoxView: React.FC<ExpenseBoxViewProps> = ({ subsidiary }) => {
         <NeedRequestDialog title={t('needs.payTitle')} busy={payingNeed} onClose={() => setNeedPaymentOpen(false)}>
           <div className="space-y-4 p-6">
             <label htmlFor="expense-box-need" className="block text-sm font-semibold">{t('needs.selectPayable')}</label>
-            <select id="expense-box-need" value={needId} disabled={payingNeed} onChange={(event) => setNeedId(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
-              <option value="">{t(payableNeeds.isError ? 'needs.error' : payableNeeds.isLoading ? 'common.loading' : payableNeeds.data?.length ? 'needs.selectPayable' : 'needs.noPayable')}</option>
-              {payableNeeds.data?.map((request) => <option key={request.id} value={request.id}>{request.title}</option>)}
-            </select>
+            <ErpSelect
+              value={needId}
+              disabled={payingNeed}
+              onChange={(val) => setNeedId(val)}
+              placeholder={t(payableNeeds.isError ? 'needs.error' : payableNeeds.isLoading ? 'common.loading' : payableNeeds.data?.length ? 'needs.selectPayable' : 'needs.noPayable')}
+              ariaLabel={t('needs.selectPayable')}
+              size="md"
+              className="w-full"
+              options={[
+                {
+                  value: '',
+                  label: t(payableNeeds.isError ? 'needs.error' : payableNeeds.isLoading ? 'common.loading' : payableNeeds.data?.length ? 'needs.selectPayable' : 'needs.noPayable'),
+                },
+                ...(payableNeeds.data?.map((request) => ({
+                  value: request.id,
+                  label: request.title,
+                })) ?? []),
+              ]}
+            />
             {need && <NeedRequestPaymentPanel
               key={need.id}
               request={need}

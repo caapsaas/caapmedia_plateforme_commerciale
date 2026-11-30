@@ -19,6 +19,7 @@ import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import SubsidiaryFilter from '../filters/SubsidiaryFilter';
 import { AsyncSelect } from '../ui/AsyncSelect';
+import { ErpSelect } from '../ui/ErpSelect';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
 
@@ -246,24 +247,33 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-4 p-4 bg-slate-50 rounded-xl">
-        <select
+        <ErpSelect<JournalEntryStatus | ''>
           value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value as JournalEntryStatus | '')}
-          className="px-3 py-1.5 border border-slate-200 rounded text-sm outline-none focus:ring-2 focus:ring-[#c6e911]"
-        >
-          <option value="">Tous les statuts</option>
-          {(Object.keys(STATUS_LABELS) as JournalEntryStatus[]).map((s) => (
-            <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-          ))}
-        </select>
-        <select
+          onChange={setFilterStatus}
+          options={[
+            { value: '', label: 'Tous les statuts' },
+            ...(Object.keys(STATUS_LABELS) as JournalEntryStatus[]).map((s) => ({
+              value: s,
+              label: STATUS_LABELS[s],
+            })),
+          ]}
+          placeholder="Tous les statuts"
+          ariaLabel="Statut"
+          size="sm"
+          className="min-w-[150px]"
+        />
+        <ErpSelect
           value={filterFiscalYear}
-          onChange={(e) => setFilterFiscalYear(e.target.value)}
-          className="px-3 py-1.5 border border-slate-200 rounded text-sm outline-none focus:ring-2 focus:ring-[#c6e911]"
-        >
-          <option value="">Tous les exercices</option>
-          {fiscalPeriods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+          onChange={setFilterFiscalYear}
+          options={[
+            { value: '', label: 'Tous les exercices' },
+            ...fiscalPeriods.map((p) => ({ value: p.id, label: p.name })),
+          ]}
+          placeholder="Tous les exercices"
+          ariaLabel="Exercice fiscal"
+          size="sm"
+          className="min-w-[170px]"
+        />
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-slate-600">Du</span>
           <input
@@ -485,25 +495,34 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Journal *</label>
-                  <select
-                    required value={form.journalId}
-                    onChange={(e) => setForm((f) => ({ ...f, journalId: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-transparent outline-none"
-                  >
-                    <option value="">Sélectionner...</option>
-                    {journals.map((j) => <option key={j.id} value={j.id}>{j.code} – {j.name}</option>)}
-                  </select>
+                  <ErpSelect
+                    value={form.journalId}
+                    onChange={(val) => setForm((f) => ({ ...f, journalId: val }))}
+                    options={[
+                      { value: '', label: 'Sélectionner...' },
+                      ...journals.map((j) => ({ value: j.id, label: `${j.code} – ${j.name}` })),
+                    ]}
+                    placeholder="Sélectionner..."
+                    ariaLabel="Journal"
+                    required
+                    size="md"
+                    className="w-full"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Exercice fiscal</label>
-                  <select
-                    value={form.fiscalYearId}
-                    onChange={(e) => setForm((f) => ({ ...f, fiscalYearId: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-transparent outline-none"
-                  >
-                    <option value="">Auto (résolu par date)</option>
-                    {fiscalPeriods.filter((p) => !p.isClosed).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+                  <ErpSelect
+                    value={form.fiscalYearId ?? ''}
+                    onChange={(val) => setForm((f) => ({ ...f, fiscalYearId: val }))}
+                    options={[
+                      { value: '', label: 'Auto (résolu par date)' },
+                      ...fiscalPeriods.filter((p) => !p.isClosed).map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                    placeholder="Auto (résolu par date)"
+                    ariaLabel="Exercice fiscal"
+                    size="md"
+                    className="w-full"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Libellé *</label>

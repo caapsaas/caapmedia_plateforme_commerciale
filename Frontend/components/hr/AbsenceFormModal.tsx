@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Subsidiary, AbsenceRecord, AbsenceType, Employee } from '../../types';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 interface AbsenceFormModalProps {
     isOpen: boolean;
@@ -47,7 +48,7 @@ const AbsenceFormModal: React.FC<AbsenceFormModalProps> = ({ isOpen, onClose, on
         }
     }, [absence, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
@@ -61,6 +62,7 @@ const AbsenceFormModal: React.FC<AbsenceFormModalProps> = ({ isOpen, onClose, on
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.employeeId || !formData.typeAbsence) return;
         const employee = employees.find(e => e.id === formData.employeeId);
         
         // Transformer les données du formulaire en un objet simple pour la mutation
@@ -94,18 +96,32 @@ const AbsenceFormModal: React.FC<AbsenceFormModalProps> = ({ isOpen, onClose, on
                         </h3>
                         <div className="mt-4 space-y-4 max-h-[70vh] overflow-y-auto pr-2">
                             <div>
-                                <label htmlFor="employeeId" className="block text-sm font-medium text-slate-700">{t('hr.absences.table.employee')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select name="employeeId" id="employeeId" value={formData.employeeId} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                    <option value="" disabled>{t('login.selectSubsidiary')}</option>
-                                    {employees.map(emp => <option key={emp.id} value={emp.id}>{`${emp.firstName} ${emp.lastName}`}</option>)}
-                                </select>
+                                <label className="block text-sm font-medium text-slate-700">{t('hr.absences.table.employee')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                <ErpSelect
+                                    ariaLabel={t('hr.absences.table.employee')}
+                                    required
+                                    value={formData.employeeId || ''}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, employeeId: val }))}
+                                    placeholder={t('login.selectSubsidiary')}
+                                    options={employees.map(emp => ({ value: emp.id, label: `${emp.firstName} ${emp.lastName}` }))}
+                                    size="md"
+                                    className="mt-1 w-full"
+                                />
                             </div>
                             <div>
-                                <label htmlFor="typeAbsence" className="block text-sm font-medium text-slate-700">{t('configuration.form.absenceType')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select name="typeAbsence" id="typeAbsence" value={formData.typeAbsence} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                    <option value={AbsenceType.JUSTIFIED}>{t('hr.absenceType.JUSTIFIED')}</option>
-                                    <option value={AbsenceType.UNJUSTIFIED}>{t('hr.absenceType.UNJUSTIFIED')}</option>
-                                </select>
+                                <label className="block text-sm font-medium text-slate-700">{t('configuration.form.absenceType')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                <ErpSelect<AbsenceType>
+                                    ariaLabel={t('configuration.form.absenceType')}
+                                    required
+                                    value={formData.typeAbsence || ''}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, typeAbsence: val }))}
+                                    options={[
+                                        { value: AbsenceType.JUSTIFIED, label: t('hr.absenceType.JUSTIFIED') },
+                                        { value: AbsenceType.UNJUSTIFIED, label: t('hr.absenceType.UNJUSTIFIED') },
+                                    ]}
+                                    size="md"
+                                    className="mt-1 w-full"
+                                />
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>

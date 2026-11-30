@@ -82,7 +82,7 @@ const ExpenseManagement: React.FC<ExpenseManagementProps> = ({ subsidiary, expen
     }, [expenses, category, type, period, startDate, endDate]);
     const { pageItems: pageExpenses, meta: expensesMeta, setPage } = useClientPagination(filteredExpenses, 10);
 
-    const updateFilter = (setFilter: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const updateFilter = (setFilter: (value: string) => void) => (event: { target: { value: string; name?: string } }) => {
         setFilter(event.target.value);
         setPage(1);
     };

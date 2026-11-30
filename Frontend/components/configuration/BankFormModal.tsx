@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bank, BankType } from '../../types';
 import { useI18n } from '../../i18n';
+import FormSelect from '../ui/FormSelect';
 
 interface BankFormModalProps {
     isOpen: boolean;
@@ -32,13 +33,15 @@ const BankFormModal: React.FC<BankFormModalProps> = ({ isOpen, onClose, onSave, 
         }
     }, [bank, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.type) return;
         onSave({ id: bank?.id, ...formData });
     };
 
@@ -67,10 +70,17 @@ const BankFormModal: React.FC<BankFormModalProps> = ({ isOpen, onClose, onSave, 
                             </div>
                             <div>
                                 <label htmlFor="type" className="block text-sm font-medium text-slate-700">{t('configuration.bank.type')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                <select name="type" id="type" value={formData.type} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm bg-white">
-                                    <option value={BankType.COMMERCIAL_BANK}>{t('configuration.bank.types.COMMERCIAL_BANK')}</option>
-                                    <option value={BankType.PUBLIC_BANK}>{t('configuration.bank.types.PUBLIC_BANK')}</option>
-                                </select>
+                                <FormSelect
+                                    name="type"
+                                    value={formData.type}
+                                    onChange={handleChange}
+                                    required
+                                    className="mt-1 w-full"
+                                    options={[
+                                        { value: BankType.COMMERCIAL_BANK, label: t('configuration.bank.types.COMMERCIAL_BANK') },
+                                        { value: BankType.PUBLIC_BANK, label: t('configuration.bank.types.PUBLIC_BANK') },
+                                    ]}
+                                />
                             </div>
                         </div>
                     </div>

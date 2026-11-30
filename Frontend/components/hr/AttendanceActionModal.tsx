@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Subsidiary, Employee, AttendanceRecord, AttendanceStatus } from '../../types';
 import { useI18n } from '../../i18n';
 import SignaturePad from '../common/SignaturePad';
+import ErpSelect from '../ui/ErpSelect';
 
 interface AttendanceActionModalProps {
     isOpen: boolean;
@@ -56,6 +57,7 @@ const AttendanceActionModal: React.FC<AttendanceActionModalProps> = ({ isOpen, o
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!selectedEmployeeId || !status) return;
         setIsSigning(true);
     };
     
@@ -75,11 +77,17 @@ const AttendanceActionModal: React.FC<AttendanceActionModalProps> = ({ isOpen, o
                             <div className="mt-4 space-y-4 max-h-[70vh] overflow-y-auto pr-2">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
-                                        <label htmlFor="employeeId" className="block text-sm font-medium text-slate-700">{t('hr.attendance.employee')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                        <select name="employeeId" id="employeeId" value={selectedEmployeeId} onChange={e => setSelectedEmployeeId(e.target.value)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                            <option value="" disabled>Select an employee</option>
-                                            {employees.map(emp => <option key={emp.id} value={emp.id}>{`${emp.firstName} ${emp.lastName}`}</option>)}
-                                        </select>
+                                        <label className="block text-sm font-medium text-slate-700">{t('hr.attendance.employee')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                        <ErpSelect
+                                            ariaLabel={t('hr.attendance.employee')}
+                                            required
+                                            value={selectedEmployeeId}
+                                            onChange={(val) => setSelectedEmployeeId(val)}
+                                            placeholder="Select an employee"
+                                            options={employees.map(emp => ({ value: emp.id, label: `${emp.firstName} ${emp.lastName}` }))}
+                                            size="md"
+                                            className="mt-1 w-full"
+                                        />
                                     </div>
                                     <div>
                                         <label htmlFor="attendanceDate" className="block text-sm font-medium text-slate-700">{t('hr.attendance.date')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
@@ -87,13 +95,21 @@ const AttendanceActionModal: React.FC<AttendanceActionModalProps> = ({ isOpen, o
                                     </div>
                                 </div>
                                 <div>
-                                    <label htmlFor="status" className="block text-sm font-medium text-slate-700">{t('hr.attendance.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                    <select name="status" id="status" value={status} onChange={e => setStatus(e.target.value as AttendanceStatus)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        <option value="PRESENT">{t('hr.attendance.status_PRESENT')}</option>
-                                        <option value="ABSENT_JUSTIFIED">{t('hr.attendance.status_ABSENT_JUSTIFIED')}</option>
-                                        <option value="ABSENT_UNJUSTIFIED">{t('hr.attendance.status_ABSENT_UNJUSTIFIED')}</option>
-                                        <option value="HOLIDAY">{t('hr.attendance.status_HOLIDAY')}</option>
-                                    </select>
+                                    <label className="block text-sm font-medium text-slate-700">{t('hr.attendance.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                    <ErpSelect<AttendanceStatus>
+                                        ariaLabel={t('hr.attendance.status')}
+                                        required
+                                        value={status}
+                                        onChange={(val) => setStatus(val)}
+                                        options={[
+                                            { value: AttendanceStatus.PRESENT, label: t('hr.attendance.status_PRESENT') },
+                                            { value: AttendanceStatus.ABSENT_JUSTIFIED, label: t('hr.attendance.status_ABSENT_JUSTIFIED') },
+                                            { value: AttendanceStatus.ABSENT_UNJUSTIFIED, label: t('hr.attendance.status_ABSENT_UNJUSTIFIED') },
+                                            { value: AttendanceStatus.HOLIDAY, label: t('hr.attendance.status_HOLIDAY') },
+                                        ]}
+                                        size="md"
+                                        className="mt-1 w-full"
+                                    />
                                 </div>
                                 {status === 'PRESENT' && (
                                     <div className="grid grid-cols-2 gap-4">

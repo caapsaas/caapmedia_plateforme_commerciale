@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../i18n';
 import { submitQrPointage } from '../services/apihr/apiAttendance';
+import ErpSelect from '../components/ui/ErpSelect';
 
 function getPointageError(error: unknown) {
   if (!isAxiosError<{ code?: string; message?: { code?: string } | string | string[] }>(error)) {
@@ -152,19 +153,18 @@ export const PointagePage: React.FC = () => {
           </div>
 
           <div>
-            <label htmlFor="action" className="block text-sm font-medium text-slate-700 mb-2">
-              Type de pointage
-            </label>
-            <select
-              id="action"
+            <ErpSelect<'arrival' | 'departure'>
+              label="Type de pointage"
               value={action}
-              onChange={(e) => setAction(e.target.value as 'arrival' | 'departure')}
-              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c6e911] focus:border-transparent"
+              onChange={(val) => setAction(val)}
+              options={[
+                { value: 'arrival', label: t('qrPointage.arrival') },
+                { value: 'departure', label: t('qrPointage.departure') },
+              ]}
               disabled={loading}
-            >
-              <option value="arrival">{t('qrPointage.arrival')}</option>
-              <option value="departure">{t('qrPointage.departure')}</option>
-            </select>
+              size="md"
+              className="w-full"
+            />
           </div>
 
           <button

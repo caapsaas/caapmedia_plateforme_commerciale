@@ -29,6 +29,7 @@ import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import ErpSelect from '../ui/ErpSelect';
 
 interface AbsenceManagementProps {
   subsidiary: Subsidiary;
@@ -425,8 +426,28 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
             <div className="flex items-center gap-3"><span className="rounded-xl bg-lime-50 p-2.5 text-lime-700"><CalendarDays className="w-5 h-5" /></span><div><h2 className="font-bold text-slate-900">{t('hr.absences.calendar.title')}</h2><p className="text-sm text-slate-500">{t('hr.absences.calendar.subtitle')}</p></div></div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => { const d = new Date(calendarYear, calendarMonth - 1, 1); setCalendarMonth(d.getMonth()); setCalendarYear(d.getFullYear()); setSelectedDay(''); setShowAllPeriods(false); }} className="p-2 rounded-lg border hover:bg-slate-50" aria-label={t('hr.absences.calendar.previousMonth')}><ChevronLeft className="w-4 h-4" /></button>
-              <select aria-label={t('hr.absences.calendar.month')} value={calendarMonth} onChange={(e) => { setCalendarMonth(Number(e.target.value)); setSelectedDay(''); setShowAllPeriods(false); }} className="rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white">{Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{new Intl.DateTimeFormat(language, { month: 'long' }).format(new Date(2024, m, 1))}</option>)}</select>
-              <select aria-label={t('hr.absences.calendar.year')} value={calendarYear} onChange={(e) => { setCalendarYear(Number(e.target.value)); setSelectedDay(''); setShowAllPeriods(false); }} className="rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white">{Array.from({ length: 9 }, (_, i) => calendarYear - 4 + i).map((year) => <option key={year} value={year}>{year}</option>)}</select>
+              <ErpSelect<number>
+                ariaLabel={t('hr.absences.calendar.month')}
+                value={calendarMonth}
+                onChange={(val) => { setCalendarMonth(Number(val)); setSelectedDay(''); setShowAllPeriods(false); }}
+                options={Array.from({ length: 12 }, (_, m) => ({
+                  value: m,
+                  label: new Intl.DateTimeFormat(language, { month: 'long' }).format(new Date(2024, m, 1)),
+                }))}
+                size="sm"
+                className="min-w-[140px]"
+              />
+              <ErpSelect<number>
+                ariaLabel={t('hr.absences.calendar.year')}
+                value={calendarYear}
+                onChange={(val) => { setCalendarYear(Number(val)); setSelectedDay(''); setShowAllPeriods(false); }}
+                options={Array.from({ length: 9 }, (_, i) => calendarYear - 4 + i).map((year) => ({
+                  value: year,
+                  label: String(year),
+                }))}
+                size="sm"
+                className="min-w-[100px]"
+              />
               <button type="button" onClick={() => { const d = new Date(calendarYear, calendarMonth + 1, 1); setCalendarMonth(d.getMonth()); setCalendarYear(d.getFullYear()); setSelectedDay(''); setShowAllPeriods(false); }} className="p-2 rounded-lg border hover:bg-slate-50" aria-label={t('hr.absences.calendar.nextMonth')}><ChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
@@ -541,19 +562,18 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
                 className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
               />
             </div>
-            <div className="relative">
-              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <select
-                aria-label={t('hr.absences.filters.allTypes')}
-                value={typeFilter}
-                onChange={(event) => setTypeFilter(event.target.value as 'ALL' | AbsenceType)}
-                className="min-w-[180px] appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-              >
-                {TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{t(option.translationKey)}</option>
-                ))}
-              </select>
-            </div>
+            <ErpSelect<'ALL' | AbsenceType>
+              ariaLabel={t('hr.absences.filters.allTypes')}
+              value={typeFilter}
+              onChange={(val) => setTypeFilter(val)}
+              leadingIcon={<Filter className="w-4 h-4" />}
+              options={TYPE_OPTIONS.map((option) => ({
+                value: option.value as 'ALL' | AbsenceType,
+                label: t(option.translationKey),
+              }))}
+              size="sm"
+              className="min-w-[180px]"
+            />
             <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
               <span>{t('hr.absences.filters.fromDate')}</span>
               <input

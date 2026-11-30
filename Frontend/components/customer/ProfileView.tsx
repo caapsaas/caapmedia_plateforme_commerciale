@@ -31,19 +31,19 @@ const ProfileView: React.FC<ProfileViewProps> = ({ customer, onUpdateClient }) =
             <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                     <label className="block text-sm font-medium text-slate-700">{t('ecommerce.fullName')}</label>
-                    <input type="text" name="name" value={formData.name} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
+                    <input type="text" name="name" value={formData.name ?? ''} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
                 </div>
                 <div>
                     <label className="block text-sm font-medium text-slate-700">{t('ecommerce.email')}</label>
-                    <input type="email" name="email" value={formData.email} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
+                    <input type="email" name="email" value={formData.email ?? ''} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
                 </div>
                  <div>
                     <label className="block text-sm font-medium text-slate-700">{t('clients.phone')}</label>
-                    <input type="tel" name="phone" value={formData.phone} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
+                    <input type="tel" name="phone" value={formData.phone ?? ''} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
                 </div>
                  <div>
                     <label className="block text-sm font-medium text-slate-700">{t('ecommerce.deliveryAddress')}</label>
-                    <input type="text" name="address" value={formData.address} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
+                    <input type="text" name="address" value={formData.address ?? ''} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
                 </div>
                 <div className="text-right">
                     <button type="submit" className="px-6 py-2 bg-[#c6e911] text-slate-800 font-bold rounded-lg hover:bg-[#adc40f]">

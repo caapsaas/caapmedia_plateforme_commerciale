@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ExpenseRecord, ExpenseCategory, ExpenseType } from '../../types';
 import { useI18n } from '../../i18n';
 import { getPayrollPaymentSummary } from '../../services/apihr/apiPayroll';
+import FormSelect from '../ui/FormSelect';
 
 interface ExpenseFormModalProps {
     isOpen: boolean;
@@ -79,8 +80,11 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
         }
     }, [expense, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const handleChange = (
+        e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement> | { target: { value: string; name?: string } }
+    ) => {
         const { name, value } = e.target;
+        if (!name) return;
 
         if (name === 'amount') {
             const numValue = parseFloat(value);
@@ -98,6 +102,7 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.category || !formData.type) return;
         const { period, ...dataToSave } = formData;
         onSave(dataToSave);
     };
@@ -120,15 +125,31 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label htmlFor="category" className="block text-sm font-medium text-slate-700">{t('expenses.table.category')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                    <select name="category" id="category" value={formData.category} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        {Object.values(ExpenseCategory).map(cat => <option key={cat} value={cat}>{t(`expenses.categories.${cat}`)}</option>)}
-                                    </select>
+                                    <FormSelect
+                                        name="category"
+                                        value={formData.category}
+                                        onChange={handleChange}
+                                        required
+                                        className="mt-1 w-full"
+                                        options={Object.values(ExpenseCategory).map(cat => ({
+                                            value: cat,
+                                            label: t(`expenses.categories.${cat}`),
+                                        }))}
+                                    />
                                 </div>
                                 <div>
                                     <label htmlFor="type" className="block text-sm font-medium text-slate-700">{t('expenses.table.type')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                    <select name="type" id="type" value={formData.type} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        {Object.values(ExpenseType).map(tVal => <option key={tVal} value={tVal}>{t(`expenses.types.${tVal}`)}</option>)}
-                                    </select>
+                                    <FormSelect
+                                        name="type"
+                                        value={formData.type}
+                                        onChange={handleChange}
+                                        required
+                                        className="mt-1 w-full"
+                                        options={Object.values(ExpenseType).map(tVal => ({
+                                            value: tVal,
+                                            label: t(`expenses.types.${tVal}`),
+                                        }))}
+                                    />
                                 </div>
                             </div>
 

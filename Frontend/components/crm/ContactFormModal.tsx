@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Contact, ContactStatus } from '../../types';
 import { AsyncSelect } from '../ui/AsyncSelect';
+import ErpSelect from '../ui/ErpSelect';
 import { getAccountsPaginated } from '../../services/apiCrm/apiCrm';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
@@ -46,8 +47,9 @@ const ContactFormModal: React.FC<ContactFormModalProps> = ({ isOpen, onClose, on
         setCreatedAccountInfo(null); // Réinitialiser les infos de compte à chaque ouverture
     }, [contact, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
@@ -178,10 +180,17 @@ const ContactFormModal: React.FC<ContactFormModalProps> = ({ isOpen, onClose, on
                                 <input type="text" name="address" id="address" value={formData.address} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm" />
                             </div>
                             <div>
-                                <label htmlFor="status" className="block text-sm font-medium text-slate-700">{t('crm.contacts.status')}</label>
-                                <select name="status" id="status" value={formData.status} onChange={handleChange} className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border">
-                                    {Object.values(ContactStatus).map(s => <option key={s} value={s}>{t(`crm.contacts.statuses.${s}`)}</option>)}
-                                </select>
+                                <label className="block text-sm font-medium text-slate-700">{t('crm.contacts.status')}</label>
+                                <ErpSelect<ContactStatus>
+                                    value={formData.status ?? ''}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, status: val }))}
+                                    ariaLabel={t('crm.contacts.status')}
+                                    className="mt-1 w-full"
+                                    options={Object.values(ContactStatus).map(s => ({
+                                        value: s,
+                                        label: t(`crm.contacts.statuses.${s}`),
+                                    }))}
+                                />
                             </div>
                         </div>
                     </div>

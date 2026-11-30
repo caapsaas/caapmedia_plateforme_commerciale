@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getSubsidiaries } from '../../services/apiCommon/apiSubsidiaries';
 import { useAuth } from '../../context/AuthContext';
 import { UserRole } from '../../types';
+import ErpSelect from '../ui/ErpSelect';
 
 /**
  * Détermine si l'utilisateur connecté a une vue consolidée (toutes filiales)
@@ -45,18 +46,23 @@ const SubsidiaryFilter: React.FC<SubsidiaryFilterProps> = ({ value, onChange, cl
   if (!isConsolidatedView) return null;
 
   return (
-    <div className={className}>
-      <label className="text-sm font-medium text-slate-700 mr-2">Filiale :</label>
-      <select
+    <div className={`flex items-center gap-2 ${className ?? ''}`.trim()}>
+      <label className="text-sm font-medium text-slate-700 shrink-0">Filiale :</label>
+      <ErpSelect
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-      >
-        <option value="">Consolidé (toutes filiales)</option>
-        {subsidiaries.map((s) => (
-          <option key={s.id} value={s.id}>{s.subsidiaryName || s.name}</option>
-        ))}
-      </select>
+        onChange={onChange}
+        options={[
+          { value: '', label: 'Consolidé (toutes filiales)' },
+          ...subsidiaries.map((s) => ({
+            value: s.id,
+            label: s.subsidiaryName || s.name || '',
+          })),
+        ]}
+        placeholder="Consolidé (toutes filiales)"
+        ariaLabel="Filiale"
+        size="sm"
+        className="min-w-[220px]"
+      />
     </div>
   );
 };

@@ -14,6 +14,7 @@ import autoTable from 'jspdf-autotable';
 import type { UserOptions } from 'jspdf-autotable';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import ErpSelect from '../ui/ErpSelect';
 
 declare module 'jspdf' {
   interface jsPDF {
@@ -347,28 +348,35 @@ const ExternalTransactions: React.FC<ExternalTransactionsProps> = ({ subsidiary 
                 value: filters.type || '',
                 onChange: (v: string) => setFilters({ ...filters, type: v || undefined }),
                 placeholder: t('externalTransactions.filters.allTypes'),
-                options: Object.values(ExternalTransactionType).map(type => ({
-                  value: type, label: t(`externalTransactions.types.${type}`),
-                })),
+                options: [
+                  { value: '', label: t('externalTransactions.filters.allTypes') },
+                  ...Object.values(ExternalTransactionType).map(type => ({
+                    value: type, label: t(`externalTransactions.types.${type}`),
+                  })),
+                ],
               },
               {
                 value: filters.status || '',
                 onChange: (v: string) => setFilters({ ...filters, status: v as ExternalTransactionStatus || undefined }),
                 placeholder: t('externalTransactions.filters.allStatus'),
-                options: Object.values(ExternalTransactionStatus).map(s => ({
-                  value: s, label: t(`externalTransactions.status.${s}`),
-                })),
+                options: [
+                  { value: '', label: t('externalTransactions.filters.allStatus') },
+                  ...Object.values(ExternalTransactionStatus).map(s => ({
+                    value: s, label: t(`externalTransactions.status.${s}`),
+                  })),
+                ],
               },
             ].map((sel, i) => (
-              <select
+              <ErpSelect
                 key={i}
                 value={sel.value}
-                onChange={e => sel.onChange(e.target.value)}
-                className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-              >
-                <option value="">{sel.placeholder}</option>
-                {sel.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+                onChange={sel.onChange}
+                options={sel.options}
+                placeholder={sel.placeholder}
+                ariaLabel={sel.placeholder}
+                size="sm"
+                className="min-w-[160px]"
+              />
             ))}
             <input
               type="date"
@@ -576,15 +584,17 @@ const ExternalTransactions: React.FC<ExternalTransactionsProps> = ({ subsidiary 
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                       {t('externalTransactions.form.type')} <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <ErpSelect<ExternalTransactionType>
                       value={formData.externalTransactionType}
-                      onChange={e => setFormData({ ...formData, externalTransactionType: e.target.value as ExternalTransactionType })}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] focus:outline-none"
-                    >
-                      {Object.values(ExternalTransactionType).map(type => (
-                        <option key={type} value={type}>{t(`externalTransactions.types.${type}`)}</option>
-                      ))}
-                    </select>
+                      onChange={val => setFormData({ ...formData, externalTransactionType: val })}
+                      ariaLabel={t('externalTransactions.form.type')}
+                      size="md"
+                      className="w-full"
+                      options={Object.values(ExternalTransactionType).map(type => ({
+                        value: type,
+                        label: t(`externalTransactions.types.${type}`),
+                      }))}
+                    />
                     {formData.externalTransactionType === ExternalTransactionType.OTHER_FINANCIAL && (
                       <input
                         type="text"
@@ -600,15 +610,17 @@ const ExternalTransactions: React.FC<ExternalTransactionsProps> = ({ subsidiary 
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                       {t('externalTransactions.form.category')} <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <ErpSelect<ExternalTransactionCategory>
                       value={formData.externalTransactionCategory}
-                      onChange={e => setFormData({ ...formData, externalTransactionCategory: e.target.value as ExternalTransactionCategory })}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] focus:outline-none"
-                    >
-                      {Object.values(ExternalTransactionCategory).map(cat => (
-                        <option key={cat} value={cat}>{t(`externalTransactions.categories.${cat}`)}</option>
-                      ))}
-                    </select>
+                      onChange={val => setFormData({ ...formData, externalTransactionCategory: val })}
+                      ariaLabel={t('externalTransactions.form.category')}
+                      size="md"
+                      className="w-full"
+                      options={Object.values(ExternalTransactionCategory).map(cat => ({
+                        value: cat,
+                        label: t(`externalTransactions.categories.${cat}`),
+                      }))}
+                    />
                     {formData.externalTransactionCategory === ExternalTransactionCategory.OTHER && (
                       <input
                         type="text"
@@ -627,15 +639,17 @@ const ExternalTransactions: React.FC<ExternalTransactionsProps> = ({ subsidiary 
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                       {t('externalTransactions.form.paymentMethod')} <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <ErpSelect<PaymentMethod>
                       value={formData.paymentMethod}
-                      onChange={e => setFormData({ ...formData, paymentMethod: e.target.value as PaymentMethod })}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] focus:outline-none"
-                    >
-                      {Object.values(PaymentMethod).map(m => (
-                        <option key={m} value={m}>{t(`paymentMethods.${m}`)}</option>
-                      ))}
-                    </select>
+                      onChange={val => setFormData({ ...formData, paymentMethod: val })}
+                      ariaLabel={t('externalTransactions.form.paymentMethod')}
+                      size="md"
+                      className="w-full"
+                      options={Object.values(PaymentMethod).map(m => ({
+                        value: m,
+                        label: t(`paymentMethods.${m}`),
+                      }))}
+                    />
                   </div>
 
                   {(formData.paymentMethod === PaymentMethod.BANK_TRANSFER || formData.paymentMethod === PaymentMethod.CHECK) && (
@@ -687,18 +701,21 @@ const ExternalTransactions: React.FC<ExternalTransactionsProps> = ({ subsidiary 
                   <span>{t('externalTransactions.form.impactsTreasury')}</span>
                 </label>
                 {formData.impactsTreasury && (
-                  <select
+                  <ErpSelect
                     value={formData.treasuryAccountId}
-                    onChange={(e) => setFormData({ ...formData, treasuryAccountId: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
-                  >
-                    <option value="">-- {t('externalTransactions.form.selectTreasuryAccount')} --</option>
-                    {treasuryAccounts.map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.accountName} ({acc.accountType})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, treasuryAccountId: val })}
+                    placeholder={`-- ${t('externalTransactions.form.selectTreasuryAccount')} --`}
+                    ariaLabel={t('externalTransactions.form.selectTreasuryAccount')}
+                    size="md"
+                    className="w-full"
+                    options={[
+                      { value: '', label: `-- ${t('externalTransactions.form.selectTreasuryAccount')} --` },
+                      ...treasuryAccounts.map((acc) => ({
+                        value: acc.id,
+                        label: `${acc.accountName} (${acc.accountType})`,
+                      })),
+                    ]}
+                  />
                 )}
               </div>
 

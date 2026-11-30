@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { useToast } from '../../context/ToastContext';
 import { getTreasuryAccounts } from '../../services/apiFinance/apiTreasury';
 import { paySupplierDebt } from '../../services/apiFinance/apiDebts';
+import ErpSelect from '../ui/ErpSelect';
 
 interface PaySupplierDebtModalProps {
   isOpen: boolean;
@@ -139,21 +140,22 @@ const PaySupplierDebtModal: React.FC<PaySupplierDebtModalProps> = ({
               <span className="text-red-600">{formatCurrency(remainingAmount)}</span>
             </div>
             <div>
-              <label htmlFor="treasuryAccountId" className="block text-sm font-medium text-slate-700">{t('supplierDebts.payModal.account')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-              <select
-                id="treasuryAccountId"
+              <label className="block text-sm font-medium text-slate-700">{t('supplierDebts.payModal.account')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+              <ErpSelect
                 value={treasuryAccountId}
-                onChange={(e) => setTreasuryAccountId(e.target.value)}
-                required
-                className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
-              >
-                <option value="">-- {t('common.select')} --</option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.accountName} ({acc.accountType === AccountType.BANQUE ? 'Banque' : 'Coffre'}) - {formatCurrency(acc.balance)}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setTreasuryAccountId(val)}
+                placeholder={`-- ${t('common.select')} --`}
+                ariaLabel={t('supplierDebts.payModal.account')}
+                size="md"
+                className="mt-1 w-full"
+                options={[
+                  { value: '', label: `-- ${t('common.select')} --` },
+                  ...accounts.map((acc) => ({
+                    value: acc.id,
+                    label: `${acc.accountName} (${acc.accountType === AccountType.BANQUE ? 'Banque' : 'Coffre'}) - ${formatCurrency(acc.balance)}`,
+                  })),
+                ]}
+              />
               {accounts.length === 0 && (
                 <p className="mt-1 text-xs text-rose-600">
                   {t('supplierDebts.payModal.noCompatibleAccount')}

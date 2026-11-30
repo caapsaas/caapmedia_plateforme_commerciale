@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { CompanyDocument, DocumentCategory, DocumentStatus } from '../../types';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 interface DocumentFormModalProps {
     isOpen: boolean;
@@ -34,8 +35,9 @@ const DocumentFormModal: React.FC<DocumentFormModalProps> = ({ isOpen, onClose, 
         setFile(null);
     }, [document, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { value: string; name?: string } }) => {
         const { name, value } = e.target;
+        if (!name) return;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
@@ -49,6 +51,7 @@ const DocumentFormModal: React.FC<DocumentFormModalProps> = ({ isOpen, onClose, 
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.category || !formData.status) return;
         const data = new FormData();
         if (document?.id) {
             data.append('id', document.id);
@@ -82,16 +85,32 @@ const DocumentFormModal: React.FC<DocumentFormModalProps> = ({ isOpen, onClose, 
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <label htmlFor="category" className="block text-sm font-medium text-slate-700">{t('secretariat.documents.table.category')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                    <select name="category" id="category" value={formData.category} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        {Object.values(DocumentCategory).map(cat => <option key={cat} value={cat}>{t(`secretariat.documents.categories.${cat}`)}</option>)}
-                                    </select>
+                                    <label className="block text-sm font-medium text-slate-700">{t('secretariat.documents.table.category')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                    <ErpSelect<DocumentCategory>
+                                        value={formData.category}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, category: val }))}
+                                        ariaLabel={t('secretariat.documents.table.category')}
+                                        required
+                                        className="mt-1 w-full"
+                                        options={Object.values(DocumentCategory).map(cat => ({
+                                            value: cat,
+                                            label: t(`secretariat.documents.categories.${cat}`),
+                                        }))}
+                                    />
                                 </div>
                                 <div>
-                                    <label htmlFor="status" className="block text-sm font-medium text-slate-700">{t('secretariat.documents.table.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                                    <select name="status" id="status" value={formData.status} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm">
-                                        {Object.values(DocumentStatus).map(s => <option key={s} value={s}>{t(`secretariat.documents.statuses.${s}`)}</option>)}
-                                    </select>
+                                    <label className="block text-sm font-medium text-slate-700">{t('secretariat.documents.table.status')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                    <ErpSelect<DocumentStatus>
+                                        value={formData.status}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, status: val }))}
+                                        ariaLabel={t('secretariat.documents.table.status')}
+                                        required
+                                        className="mt-1 w-full"
+                                        options={Object.values(DocumentStatus).map(s => ({
+                                            value: s,
+                                            label: t(`secretariat.documents.statuses.${s}`),
+                                        }))}
+                                    />
                                 </div>
                             </div>
                              <div>

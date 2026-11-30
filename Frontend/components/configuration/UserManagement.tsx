@@ -27,6 +27,7 @@ import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import CrmListSkeleton from '../ui/CrmListSkeleton';
 import Pagination from '../common/Pagination';
+import ErpSelect from '../ui/ErpSelect';
 
 const USERS_PAGE_SIZE = 10;
 
@@ -403,19 +404,16 @@ const UserManagement: React.FC = () => {
                         <label className="block text-xs font-medium text-[var(--muted-foreground)] mb-1">
                             {t('userGovernance.transferTarget')}
                         </label>
-                        <select
+                        <ErpSelect
                             value={transferToSubsidiaryId}
-                            onChange={(e) => setTransferToSubsidiaryId(e.target.value)}
-                            className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-[var(--radius-sm)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
-                        >
-                            {allSubsidiaries
+                            onChange={setTransferToSubsidiaryId}
+                            size="md"
+                            className="w-full"
+                            ariaLabel={t('userGovernance.transferTarget')}
+                            options={allSubsidiaries
                                 .filter((s) => s.id !== transferTargetUser?.subsidiaryId)
-                                .map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                        {s.subsidiaryName}
-                                    </option>
-                                ))}
-                        </select>
+                                .map((s) => ({ value: s.id, label: s.subsidiaryName }))}
+                        />
                     </div>
                     <div>
                         <label className="block text-xs font-medium text-[var(--muted-foreground)] mb-1">

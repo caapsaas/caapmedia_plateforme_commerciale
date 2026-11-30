@@ -7,6 +7,7 @@ import FormRenderer, { SpecValues } from '../common/FormRenderer';
 import IconPlus from '../icons/IconPlus';
 import IconDelete from '../icons/IconDelete';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -187,15 +188,20 @@ const ProductionCostPanel: React.FC<CostPanelProps> = ({
                                     <div key={step.id} className="grid grid-cols-[24px_1fr_96px_80px_32px] gap-2 items-center px-3 py-2.5 bg-slate-50 rounded-xl border border-slate-100">
                                         <span className="text-xs font-bold text-slate-300 text-center">{idx + 1}</span>
                                         <div>
-                                            <select value={step.equipmentId} onChange={e => updateEquipment(step.id, e.target.value)}
-                                                className="w-full px-2 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911] bg-white">
-                                                <option value="">— Machine —</option>
-                                                {configuredEquipments.map(eq => (
-                                                    <option key={eq.id} value={eq.id}>
-                                                        {eq.equipmentName}{eq.hourlyRate == null && ` · ${t('production.equipmentCosts.unpricedOrder')}`}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            <ErpSelect
+                                                value={step.equipmentId}
+                                                onChange={val => updateEquipment(step.id, val)}
+                                                size="md"
+                                                className="w-full"
+                                                ariaLabel="Machine"
+                                                options={[
+                                                    { value: '', label: '— Machine —' },
+                                                    ...configuredEquipments.map(eq => ({
+                                                        value: eq.id,
+                                                        label: `${eq.equipmentName}${eq.hourlyRate == null ? ` · ${t('production.equipmentCosts.unpricedOrder')}` : ''}`,
+                                                    })),
+                                                ]}
+                                            />
                                             {step.hourlyRateSnapshot > 0 && (
                                                 <p className="text-[10px] text-slate-400 mt-0.5 ml-1">{fmt(step.hourlyRateSnapshot)} F/h</p>
                                             )}

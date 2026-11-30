@@ -24,7 +24,7 @@ export const LoadingProvider: React.FC<{ children: ReactNode }> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [loadingCount, setLoadingCount] = useState(0);
   const [label, setLabel] = useState<string>();
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   const show = useCallback((newLabel?: string) => {
     setLoadingCount((prev) => prev + 1);

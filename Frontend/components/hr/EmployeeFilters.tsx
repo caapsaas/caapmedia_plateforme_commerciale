@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Employee, EmployeeStatus, ContractType } from '../../types';
 import Badge from '../ui/Badge';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 interface EmployeeFiltersProps {
   employees: Employee[];
@@ -25,6 +26,7 @@ const EmployeeFilters: React.FC<EmployeeFiltersProps> = ({
   onSortChange,
 }) => {
   const { t } = useI18n();
+  const [sortBy, setSortBy] = useState<'name-asc' | 'name-desc' | 'hire-date' | 'salary'>('name-asc');
 
   const departments = [...new Set(employees.map((e) => e.department))].sort();
   const statuses = Object.values(EmployeeStatus);
@@ -96,32 +98,39 @@ const EmployeeFilters: React.FC<EmployeeFiltersProps> = ({
         {/* Department Filter */}
         <div>
           <label className="block text-sm font-semibold text-slate-700 mb-2">Department</label>
-          <select
+          <ErpSelect
+            ariaLabel="Department"
             value={selectedDepartment || ''}
-            onChange={(e) => onDepartmentChange(e.target.value || null)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:border-[#c6e911] focus:ring-2 focus:ring-[#c6e911]/20"
-          >
-            <option value="">All Departments</option>
-            {departments.map((dept) => (
-              <option key={dept} value={dept}>
-                {dept}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => onDepartmentChange(val || null)}
+            placeholder="All Departments"
+            options={[
+              { value: '', label: 'All Departments' },
+              ...departments.map((dept) => ({ value: dept, label: dept })),
+            ]}
+            size="md"
+            className="w-full"
+          />
         </div>
 
         {/* Sort */}
         <div>
           <label className="block text-sm font-semibold text-slate-700 mb-2">Sort By</label>
-          <select
-            onChange={(e) => onSortChange(e.target.value as any)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:border-[#c6e911] focus:ring-2 focus:ring-[#c6e911]/20"
-          >
-            <option value="name-asc">Name (A-Z)</option>
-            <option value="name-desc">Name (Z-A)</option>
-            <option value="hire-date">Hire Date</option>
-            <option value="salary">Salary</option>
-          </select>
+          <ErpSelect<'name-asc' | 'name-desc' | 'hire-date' | 'salary'>
+            ariaLabel="Sort By"
+            value={sortBy}
+            onChange={(val) => {
+              setSortBy(val);
+              onSortChange(val);
+            }}
+            options={[
+              { value: 'name-asc', label: 'Name (A-Z)' },
+              { value: 'name-desc', label: 'Name (Z-A)' },
+              { value: 'hire-date', label: 'Hire Date' },
+              { value: 'salary', label: 'Salary' },
+            ]}
+            size="md"
+            className="w-full"
+          />
         </div>
 
         {/* View Toggle */}

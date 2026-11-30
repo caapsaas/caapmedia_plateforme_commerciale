@@ -81,8 +81,8 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
                     { label: t('invoice.unitPrice'), key: 'unitPrice', align: 'right', formatter: (v) => formatCurrency(v) },
                     { label: t('invoice.totalPrice'), key: 'total', align: 'right', formatter: (v) => formatCurrency(v) },
                 ]}
-                data={order.orderItems.map((item) => ({
-                    productName: item.product.name,
+                data={(order.orderItems ?? []).map((item) => ({
+                    productName: item.product?.name ?? t('common.notAvailable'),
                     quantity: item.quantity,
                     unitPrice: item.unitPrice,
                     total: item.unitPrice * item.quantity - (item.discount ?? 0),

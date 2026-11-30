@@ -8,6 +8,7 @@ import DocumentTable from '../components/common/DocumentTable';
 import DocumentFooter from '../components/common/DocumentFooter';
 import DocumentWatermark from '../components/common/DocumentWatermark';
 import { printElementAsPdf, exportElementToPdf } from '../utils/pdfExporter';
+import ErpSelect from '../components/ui/ErpSelect';
 
 
 interface BonDeLivraisonProps {
@@ -156,17 +157,20 @@ const BonDeLivraison: React.FC<BonDeLivraisonProps> = ({ order, subsidiary, init
                     </button>
                 </div>
                 {deliveries.length > 1 && (
-                    <label className="flex flex-wrap items-center gap-3 px-6 py-3 text-sm font-medium text-slate-700">
-                        {t('bonDeLivraison.chooseDelivery')}
-                        <select value={selectedDeliveryId} onChange={event => setSelectedDeliveryId(event.target.value)}
-                            className="rounded-md border border-slate-300 px-3 py-2">
-                            {deliveries.map((record, index) => (
-                                <option key={record.id} value={record.id}>
-                                    {t('bonDeLivraison.deliveryNumber', { number: index + 1 })} · {formatDate(record.deliveredOn)}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                    <div className="flex flex-wrap items-center gap-3 px-6 py-3 text-sm font-medium text-slate-700">
+                        <span>{t('bonDeLivraison.chooseDelivery')}</span>
+                        <ErpSelect
+                            value={selectedDeliveryId}
+                            onChange={setSelectedDeliveryId}
+                            options={deliveries.map((record, index) => ({
+                                value: record.id,
+                                label: `${t('bonDeLivraison.deliveryNumber', { number: index + 1 })} · ${formatDate(record.deliveredOn)}`,
+                            }))}
+                            ariaLabel={t('bonDeLivraison.chooseDelivery')}
+                            size="md"
+                            className="min-w-[220px]"
+                        />
+                    </div>
                 )}
                 <div className="overflow-y-auto flex-1 bg-slate-50 p-6">
                     <DocumentContent />

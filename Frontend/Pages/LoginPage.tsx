@@ -279,29 +279,7 @@ const handleTwoFactorSubmit = async (e: React.FormEvent) => {
           <p className="text-slate-600 mb-8">{t('login.subtitle')}</p>
 
           <form onSubmit={handleLogin} className="space-y-6">
-            {/* <div>
-              <label htmlFor="subsidiary" className="block text-sm font-medium text-slate-700">{t('login.subsidiary')}</label>
-              <div className="mt-1 relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <IconBuilding className="h-5 w-5 text-gray-400" />
-                </div>
-                <select
-                  id="subsidiary"
-                  name="subsidiary"
-                  required
-                  value={selectedSubsidiary}
-                  onChange={(e) => setSelectedSubsidiary(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-md bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#c6e911] focus:border-transparent transition"
-                  disabled={isLoading}
-                  aria-label={t('login.subsidiary')}
-                >
-                  <option value="" disabled>{t('login.selectSubsidiary')}</option>
-                  {subsidiaries.map(sub => (
-                    <option key={sub.id} value={sub.id}>{sub.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div> */}
+            {/* Subsidiary selection disabled on login */}
 
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-slate-700">{t('login.emailLabel')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>

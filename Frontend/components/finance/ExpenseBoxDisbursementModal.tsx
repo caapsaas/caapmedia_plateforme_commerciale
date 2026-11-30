@@ -4,6 +4,7 @@ import { TreasuryAccount, TreasuryTransactionType } from '../../types';
 import { useI18n } from '../../i18n';
 import { useToast } from '../../context/ToastContext';
 import { createDisbursement } from '../../services/apiFinance/apiTreasury';
+import ErpSelect from '../ui/ErpSelect';
 
 interface ExpenseBoxDisbursementModalProps {
   isOpen: boolean;
@@ -94,11 +95,17 @@ const ExpenseBoxDisbursementModal: React.FC<ExpenseBoxDisbursementModalProps> = 
 
           <div>
             <label className="block text-sm font-medium text-slate-700">{t('expenseBoxDisbursement.operationType')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-            <select value={treasuryType} onChange={(e) => setTreasuryType(e.target.value as TreasuryTransactionType)} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-3 border bg-white">
-              {OPERATION_TYPES.map((type) => (
-                <option key={type} value={type}>{t(`expenseBoxDisbursement.types.${type}`)}</option>
-              ))}
-            </select>
+            <ErpSelect<TreasuryTransactionType>
+              value={treasuryType}
+              onChange={(val) => setTreasuryType(val)}
+              ariaLabel={t('expenseBoxDisbursement.operationType')}
+              size="md"
+              className="mt-1 w-full"
+              options={OPERATION_TYPES.map((type) => ({
+                value: type,
+                label: t(`expenseBoxDisbursement.types.${type}`),
+              }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

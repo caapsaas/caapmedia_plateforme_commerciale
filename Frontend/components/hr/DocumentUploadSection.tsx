@@ -24,7 +24,9 @@ const DocumentUploadSection: React.FC<DocumentUploadSectionProps> = ({
   const [dragOverField, setDragOverField] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<{ [key: string]: string }>({});
 
-  const documentFields = [
+  type SingleDocField = 'contract' | 'idCard' | 'workPermit';
+
+  const documentFields: Array<{ key: SingleDocField; label: string; description: string }> = [
     {
       key: 'contract',
       label: t('hr.documents.contract'),
@@ -137,8 +139,8 @@ const DocumentUploadSection: React.FC<DocumentUploadSectionProps> = ({
     return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
   };
 
-  const DocumentCard = ({ field, label, description }: { field: string; label: string; description?: string }) => {
-    const doc = documents[field as keyof typeof documents];
+  const DocumentCard = ({ field, label, description }: { field: SingleDocField; label: string; description?: string }) => {
+    const doc = documents[field];
     const isDragOver = dragOverField === field;
     const hasError = errors[field];
 

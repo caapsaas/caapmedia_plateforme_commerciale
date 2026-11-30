@@ -8,6 +8,7 @@ import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
+import ErpSelect from '../ui/ErpSelect';
 
 interface AttendanceRecord {
   id: string;
@@ -212,28 +213,28 @@ const AttendanceHistory: React.FC<AttendanceHistoryProps> = () => {
 
           {/* Sélecteur mois / année */}
           <div className="flex items-center gap-2">
-            <select
+            <ErpSelect<number>
+              ariaLabel="Mois"
               value={month}
-              onChange={(e) => setMonth(Number(e.target.value))}
-              className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-            >
-              {monthNames.map((name, i) => (
-                <option key={name} value={i + 1}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
+              onChange={(val) => setMonth(Number(val))}
+              options={monthNames.map((name, i) => ({
+                value: i + 1,
+                label: name,
+              }))}
+              size="sm"
+              className="min-w-[130px]"
+            />
+            <ErpSelect<number>
+              ariaLabel="Année"
               value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-            >
-              {[year - 1, year, year + 1].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setYear(Number(val))}
+              options={[year - 1, year, year + 1].map((y) => ({
+                value: y,
+                label: String(y),
+              }))}
+              size="sm"
+              className="min-w-[95px]"
+            />
           </div>
         </div>
       </div>
@@ -254,20 +255,18 @@ const AttendanceHistory: React.FC<AttendanceHistoryProps> = () => {
           </div>
 
           {/* Filtre statut */}
-          <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="border border-slate-200 rounded-lg pl-10 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911] appearance-none bg-white min-w-[180px]"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ErpSelect
+            ariaLabel="Statut"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            leadingIcon={<Filter className="w-4 h-4" />}
+            options={STATUS_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+            }))}
+            size="sm"
+            className="min-w-[180px]"
+          />
 
           {/* Date de */}
           <input

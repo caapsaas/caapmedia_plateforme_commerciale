@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { SpecificationFormData } from '../../../services/apiE-commerce/apiProduc
 import { getReferenceLists } from '../../../services/apiE-commerce/apiSpecReferenceLists';
 import { useI18n } from '../../../i18n';
 import SlideOverDrawer from '../../common/SlideOverDrawer';
+import ErpSelect from '../../ui/ErpSelect';
 import IconPlus from '../../icons/IconPlus';
 import IconDelete from '../../icons/IconDelete';
 
@@ -202,16 +203,40 @@ const SpecConfigDrawer: React.FC<SpecConfigDrawerProps> = ({ isOpen, onClose, on
                 </div>
                 <div>
                     <label className={fieldLabelClass}>{t('specBuilder.drawer.type')}</label>
-                    <select {...register('type')} className={fieldInputClass}>
-                        {FIELD_TYPES.map(ft => <option key={ft} value={ft}>{t(`specBuilder.fieldTypes.${ft}`)}</option>)}
-                    </select>
+                    <Controller
+                        name="type"
+                        control={control}
+                        render={({ field }) => (
+                            <ErpSelect<SpecFieldType>
+                                value={field.value}
+                                onChange={field.onChange}
+                                options={FIELD_TYPES.map(ft => ({ value: ft, label: t(`specBuilder.fieldTypes.${ft}`) }))}
+                                size="md"
+                                className="mt-1 w-full"
+                                ariaLabel={t('specBuilder.drawer.type')}
+                            />
+                        )}
+                    />
                 </div>
                 <div>
                     <label className={fieldLabelClass}>{t('specBuilder.drawer.group')}</label>
-                    <select {...register('groupId')} className={fieldInputClass}>
-                        <option value="">{t('specBuilder.drawer.noGroup')}</option>
-                        {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-                    </select>
+                    <Controller
+                        name="groupId"
+                        control={control}
+                        render={({ field }) => (
+                            <ErpSelect
+                                value={field.value}
+                                onChange={field.onChange}
+                                options={[
+                                    { value: '', label: t('specBuilder.drawer.noGroup') },
+                                    ...groups.map(g => ({ value: g.id, label: g.name })),
+                                ]}
+                                size="md"
+                                className="mt-1 w-full"
+                                ariaLabel={t('specBuilder.drawer.group')}
+                            />
+                        )}
+                    />
                 </div>
                 <div>
                     <label className={fieldLabelClass}>{t('specBuilder.drawer.helpText')}</label>
@@ -262,12 +287,23 @@ const SpecConfigDrawer: React.FC<SpecConfigDrawerProps> = ({ isOpen, onClose, on
                         </div>
 
                         {optionsSource === 'reference' ? (
-                            <select {...register('referenceListKey')} className={fieldInputClass}>
-                                <option value="">{t('specBuilder.drawer.selectReferenceList')}</option>
-                                {referenceLists.map(list => (
-                                    <option key={list.key} value={list.key}>{list.name}</option>
-                                ))}
-                            </select>
+                            <Controller
+                                name="referenceListKey"
+                                control={control}
+                                render={({ field }) => (
+                                    <ErpSelect
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        options={[
+                                            { value: '', label: t('specBuilder.drawer.selectReferenceList') },
+                                            ...referenceLists.map(list => ({ value: list.key, label: list.name })),
+                                        ]}
+                                        size="md"
+                                        className="mt-1 w-full"
+                                        ariaLabel={t('specBuilder.drawer.selectReferenceList')}
+                                    />
+                                )}
+                            />
                         ) : (
                             <div className="space-y-2">
                                 {fields.map((field, index) => (

@@ -10,7 +10,7 @@ import TableSkeleton from '../components/ui/TableSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Pagination from '../components/common/Pagination';
 import { useClientPagination } from '../hooks/useClientPagination';
-import { PageHeader } from '../components/ui';
+import { ErpSelect, PageHeader } from '../components/ui';
 
 const STATUS_LABELS: Record<AccountingAccessStatus, string> = {
   PENDING: 'En attente',
@@ -186,14 +186,17 @@ const AccountingAccessAdmin: React.FC = () => {
                   onChange={(e) => setApproveForm((f) => ({ ...f, duration: parseInt(e.target.value, 10) || 1 }))}
                   className="w-24 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
                 />
-                <select
+                <ErpSelect<'HOURS' | 'DAYS'>
                   value={approveForm.unit}
-                  onChange={(e) => setApproveForm((f) => ({ ...f, unit: e.target.value as 'HOURS' | 'DAYS' }))}
-                  className="flex-1 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                >
-                  <option value="HOURS">Heures</option>
-                  <option value="DAYS">Jours</option>
-                </select>
+                  onChange={(val) => setApproveForm((f) => ({ ...f, unit: val }))}
+                  options={[
+                    { value: 'HOURS', label: 'Heures' },
+                    { value: 'DAYS', label: 'Jours' },
+                  ]}
+                  ariaLabel="Unité de durée"
+                  size="md"
+                  className="flex-1"
+                />
               </div>
             </div>
             <div className="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">

@@ -11,6 +11,7 @@ import { printElementAsPdf } from '../../utils/pdfExporter';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import EmptyState from '../ui/EmptyState';
+import { ErpSelect } from '../ui/ErpSelect';
 
 interface SyscohadaStatementsProps {
   fiscalPeriods: FiscalYear[];
@@ -154,16 +155,19 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex gap-2 items-center">
             <label className="text-sm font-medium text-slate-700">Exercice :</label>
-            <select
+            <ErpSelect
               value={fiscalYearId}
-              onChange={(e) => setFiscalYearId(e.target.value)}
-              className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-            >
-              {fiscalPeriods.length === 0 && <option value="">Aucun exercice</option>}
-              {fiscalPeriods.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
+              onChange={setFiscalYearId}
+              options={
+                fiscalPeriods.length === 0
+                  ? [{ value: '', label: 'Aucun exercice' }]
+                  : fiscalPeriods.map((p) => ({ value: p.id, label: p.name }))
+              }
+              placeholder="Aucun exercice"
+              ariaLabel="Exercice fiscal"
+              size="sm"
+              className="min-w-[160px]"
+            />
           </div>
           <SubsidiaryFilter value={subsidiaryId} onChange={setSubsidiaryId} />
           <div className="flex rounded-lg overflow-hidden border border-slate-200">

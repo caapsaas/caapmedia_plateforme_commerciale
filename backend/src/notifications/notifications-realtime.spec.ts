@@ -40,7 +40,11 @@ describe('Notification persistence and realtime delivery', () => {
       sse.subscribe('cashier', UserRole.COMMERCIAL).subscribe(wrongRole),
       sse.subscribe('other-user', UserRole.CAISSIER).subscribe(wrongUser),
     ];
-    const notification = { id: 'notification', targetRole: UserRole.CAISSIER };
+    const notification = {
+      id: 'notification',
+      recipientId: 'cashier',
+      targetRole: UserRole.CAISSIER,
+    };
     const create = jest.fn().mockImplementation(() => {
       expect(delivered).not.toHaveBeenCalled();
       return Promise.resolve(notification);

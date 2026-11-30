@@ -14,6 +14,7 @@ import TableSkeleton from '../ui/TableSkeleton';
 import ConfigurationSearch from './ConfigurationSearch';
 import { getImageUrl } from '../../utils/imageUtils';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 type SubsidiaryForm = {
   subsidiaryName: string;
@@ -186,18 +187,21 @@ const SubsidiaryManagement: React.FC = () => {
                   className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
                 />
               </label>
-              <label className="text-sm font-medium text-slate-700">
-                {t('subsidiaryCameroon.taxRegime')}
-                <select
+              <div className="text-sm font-medium text-slate-700">
+                <label className="block">{t('subsidiaryCameroon.taxRegime')}</label>
+                <ErpSelect
                   value={form.taxRegime}
-                  onChange={(event) => setField('taxRegime', event.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2"
-                >
-                  <option value="REEL">{t('subsidiaryCameroon.regimes.REEL')}</option>
-                  <option value="SIMPLIFIE">{t('subsidiaryCameroon.regimes.SIMPLIFIE')}</option>
-                  <option value="LIBERATOIRE">{t('subsidiaryCameroon.regimes.LIBERATOIRE')}</option>
-                </select>
-              </label>
+                  onChange={(value) => setField('taxRegime', value)}
+                  size="md"
+                  className="mt-1 w-full font-normal"
+                  ariaLabel={t('subsidiaryCameroon.taxRegime')}
+                  options={[
+                    { value: 'REEL', label: t('subsidiaryCameroon.regimes.REEL') },
+                    { value: 'SIMPLIFIE', label: t('subsidiaryCameroon.regimes.SIMPLIFIE') },
+                    { value: 'LIBERATOIRE', label: t('subsidiaryCameroon.regimes.LIBERATOIRE') },
+                  ]}
+                />
+              </div>
               <label className="text-sm font-medium text-slate-700">Capital social (FCFA)<input required min="0" type="number" value={form.shareCapital} onChange={(event) => setField('shareCapital', Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /> <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
               <label className="text-sm font-medium text-slate-700">Taux IS (%)<input required min="0" max="100" step="0.01" type="number" value={form.taxRate * 100} onChange={(event) => setField('taxRate', Number(event.target.value) / 100)} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /></label>
               <label className="text-sm font-medium text-slate-700">{t('subsidiaryThresholds.expenseBoxUnitLimit')}<input min="0" type="number" value={form.expenseBoxUnitLimit} onChange={(event) => setField('expenseBoxUnitLimit', Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /></label>

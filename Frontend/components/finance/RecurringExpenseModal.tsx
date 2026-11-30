@@ -7,6 +7,7 @@ import {
   createRecurringExpense,
   RecurringExpenseCreationData,
 } from '../../services/apiFinance/apiRecurringExpenses';
+import ErpSelect from '../ui/ErpSelect';
 
 interface RecurringExpenseModalProps {
   isOpen: boolean;
@@ -62,7 +63,7 @@ const RecurringExpenseModal: React.FC<RecurringExpenseModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description || (!isVariableAmount && amount <= 0) || !startDate) return;
+    if (!description || (!isVariableAmount && amount <= 0) || !startDate || !frequency || !category || !expenseRecordType) return;
     submit({
       description,
       amount: isVariableAmount ? 0 : amount,
@@ -123,45 +124,48 @@ const RecurringExpenseModal: React.FC<RecurringExpenseModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700">{t('recurringExpenses.modal.frequency')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                  <select
+                  <ErpSelect<RecurringExpenseFrequency>
                     value={frequency}
-                    onChange={(e) => setFrequency(e.target.value as RecurringExpenseFrequency)}
-                    required
-                    className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"
-                  >
-                    {Object.values(RecurringExpenseFrequency).map((f) => (
-                      <option key={f} value={f}>{t(`recurringExpenses.frequency.${f}`)}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFrequency(val)}
+                    ariaLabel={t('recurringExpenses.modal.frequency')}
+                    size="md"
+                    className="mt-1 w-full"
+                    options={Object.values(RecurringExpenseFrequency).map((f) => ({
+                      value: f,
+                      label: t(`recurringExpenses.frequency.${f}`),
+                    }))}
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700">{t('recurringExpenses.modal.category')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                  <select
+                  <ErpSelect<ExpenseCategory>
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                    required
-                    className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"
-                  >
-                    {Object.values(ExpenseCategory).map((c) => (
-                      <option key={c} value={c}>{t(`expenses.categories.${c}`)}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setCategory(val)}
+                    ariaLabel={t('recurringExpenses.modal.category')}
+                    size="md"
+                    className="mt-1 w-full"
+                    options={Object.values(ExpenseCategory).map((c) => ({
+                      value: c,
+                      label: t(`expenses.categories.${c}`),
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700">{t('recurringExpenses.modal.type')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
-                  <select
+                  <ErpSelect<ExpenseType>
                     value={expenseRecordType}
-                    onChange={(e) => setExpenseRecordType(e.target.value as ExpenseType)}
-                    required
-                    className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"
-                  >
-                    {Object.values(ExpenseType).map((t2) => (
-                      <option key={t2} value={t2}>{t(`expenses.types.${t2}`)}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setExpenseRecordType(val)}
+                    ariaLabel={t('recurringExpenses.modal.type')}
+                    size="md"
+                    className="mt-1 w-full"
+                    options={Object.values(ExpenseType).map((t2) => ({
+                      value: t2,
+                      label: t(`expenses.types.${t2}`),
+                    }))}
+                  />
                 </div>
               </div>
 

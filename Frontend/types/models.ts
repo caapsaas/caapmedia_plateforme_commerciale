@@ -1029,6 +1029,7 @@ export enum CustomerPaymentMethod {
 export interface EmployeeDocument {
     name: string;
     url: string;
+    size?: number;
 }
 
 export interface Employee {

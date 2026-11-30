@@ -17,6 +17,7 @@ import {
     EquipmentWithCost, CommercialParams, ResolvedWorkflow,
 } from '../services/apiProduction/apiProduction';
 import SelectFilter from '../components/filters/SelectFilter';
+import ErpSelect from '../components/ui/ErpSelect';
 import { SpecValues } from '../components/common/FormRenderer';
 import type { ProductionCostResult, ProductionStep, ProductionSummary } from '../components/ecommerce/ProductionCostModal';
 import AddItemMultiStepModal from '../components/ecommerce/AddItemMultiStepModal';
@@ -403,13 +404,17 @@ const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, 
             <div className="col-span-12 lg:col-span-5 bg-white p-6 rounded-xl shadow-md flex flex-col">
                 {!selectedCustomer && (
                     <div className="mb-4 space-y-2">
-                        <label className="block text-sm font-medium text-slate-700">
-                            {t('newOrder.customerType')}
-                            <select value={customerMode} onChange={e => { setCustomerMode(e.target.value as 'existing' | 'occasional'); setSubmitError(''); }} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 bg-white">
-                                <option value="existing">{t('newOrder.existingCustomer')}</option>
-                                <option value="occasional">{t('newOrder.occasionalCustomer')}</option>
-                            </select>
-                        </label>
+                        <ErpSelect<'existing' | 'occasional'>
+                            label={t('newOrder.customerType')}
+                            value={customerMode}
+                            onChange={(val) => { setCustomerMode(val); setSubmitError(''); }}
+                            options={[
+                                { value: 'existing', label: t('newOrder.existingCustomer') },
+                                { value: 'occasional', label: t('newOrder.occasionalCustomer') },
+                            ]}
+                            size="md"
+                            className="w-full"
+                        />
                         {customerMode === 'occasional' ? (
                             <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
                                 <p className="text-xs text-slate-600">{t('newOrder.occasionalHint')}</p>
@@ -576,26 +581,26 @@ const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, 
                     </div>
 
                     <div className="mt-4">
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
-                            {t('newOrder.paymentMethod')}
-                        </label>
-                        <select
+                        <ErpSelect<CustomerPaymentMethod>
+                            label={t('newOrder.paymentMethod')}
                             value={selectedPaymentMethod}
-                            onChange={(e) => setSelectedPaymentMethod(e.target.value as CustomerPaymentMethod)}
-                            className="w-full p-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
-                        >
-                            <option value="" disabled>{t('payment.chooseMethod')}</option>
-                            <option value={CustomerPaymentMethod.PAY_ON_DELIVERY}>{t('newOrder.paymentMethod_PAY_ON_DELIVERY')}</option>
-                            <option value={CustomerPaymentMethod.CASH}>{t('payment.CASH')}</option>
-                            <option value={CustomerPaymentMethod.BANK_TRANSFER}>{t('payment.BANK_TRANSFER')}</option>
-                            <option value={CustomerPaymentMethod.CHECK}>{t('payment.CHECK')}</option>
-                            <option value={CustomerPaymentMethod.CARD}>{t('newOrder.paymentMethod_CARD')}</option>
-                            <option value={CustomerPaymentMethod.ORANGE_MONEY}>{t('newOrder.paymentMethod_ORANGE_MONEY')}</option>
-                            <option value={CustomerPaymentMethod.WAVE}>{t('newOrder.paymentMethod_WAVE')}</option>
-                            <option value={CustomerPaymentMethod.MOBILE_MONEY}>{t('newOrder.paymentMethod_MOBILE_MONEY')}</option>
-                            <option value={CustomerPaymentMethod.PAYCAAP}>{t('newOrder.paymentMethod_PAYCAAP')}</option>
-                            <option value={CustomerPaymentMethod.CUSTOMER_CREDIT}>{t('newOrder.paymentMethod_CUSTOMER_CREDIT')}</option>
-                        </select>
+                            onChange={(val) => setSelectedPaymentMethod(val)}
+                            placeholder={t('payment.chooseMethod')}
+                            options={[
+                                { value: CustomerPaymentMethod.PAY_ON_DELIVERY, label: t('newOrder.paymentMethod_PAY_ON_DELIVERY') },
+                                { value: CustomerPaymentMethod.CASH, label: t('payment.CASH') },
+                                { value: CustomerPaymentMethod.BANK_TRANSFER, label: t('payment.BANK_TRANSFER') },
+                                { value: CustomerPaymentMethod.CHECK, label: t('payment.CHECK') },
+                                { value: CustomerPaymentMethod.CARD, label: t('newOrder.paymentMethod_CARD') },
+                                { value: CustomerPaymentMethod.ORANGE_MONEY, label: t('newOrder.paymentMethod_ORANGE_MONEY') },
+                                { value: CustomerPaymentMethod.WAVE, label: t('newOrder.paymentMethod_WAVE') },
+                                { value: CustomerPaymentMethod.MOBILE_MONEY, label: t('newOrder.paymentMethod_MOBILE_MONEY') },
+                                { value: CustomerPaymentMethod.PAYCAAP, label: t('newOrder.paymentMethod_PAYCAAP') },
+                                { value: CustomerPaymentMethod.CUSTOMER_CREDIT, label: t('newOrder.paymentMethod_CUSTOMER_CREDIT') },
+                            ]}
+                            size="md"
+                            className="w-full"
+                        />
                     </div>
 
                     {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}

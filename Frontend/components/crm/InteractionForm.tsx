@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Interaction, InteractionType } from '../../types';
 import { useI18n } from '../../i18n';
+import ErpSelect from '../ui/ErpSelect';
 
 interface InteractionFormProps {
     onSave: (data: { type: InteractionType; notes: string; }) => void;
@@ -25,15 +26,16 @@ const InteractionForm: React.FC<InteractionFormProps> = ({ onSave }) => {
         <form onSubmit={handleSubmit} className="p-4 bg-slate-100 rounded-lg">
             <h4 className="font-semibold text-slate-700 mb-2">{t('crm.contacts.details.logInteraction')}</h4>
             <div className="space-y-3">
-                 <select 
-                    value={type} 
-                    onChange={e => setType(e.target.value as InteractionType)}
-                    className="w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
-                >
-                    {Object.values(InteractionType).map(it => (
-                        <option key={it} value={it}>{t(`crm.interactions.types.${it}`)}</option>
-                    ))}
-                </select>
+                <ErpSelect<InteractionType>
+                    value={type}
+                    onChange={setType}
+                    ariaLabel={t('crm.contacts.details.logInteraction')}
+                    className="w-full"
+                    options={Object.values(InteractionType).map(it => ({
+                        value: it,
+                        label: t(`crm.interactions.types.${it}`),
+                    }))}
+                />
                 <textarea
                     value={notes}
                     onChange={e => setNotes(e.target.value)}

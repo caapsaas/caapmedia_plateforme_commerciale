@@ -1,4 +1,5 @@
 import { RoleGuard } from '../../common/auth/role/role.guard';
+import { SuperAdminReadOnly } from '../../common/auth/role/role.decorator';
 import { PayNeedRequestDto } from './dto/pay-need-request.dto';
 import {
   Body,
@@ -20,6 +21,7 @@ import {
 } from './dto/need-request.dto';
 import { NeedRequestsService } from './need-requests.service';
 
+@SuperAdminReadOnly()
 @Controller('purchasing/need-requests')
 @UseGuards(JwtAuthGuard, RoleGuard)
 export class NeedRequestsController {

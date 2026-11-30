@@ -14,6 +14,7 @@ import IconExport from '../icons/IconExport';
 import IconPdf from '../icons/IconPdf';
 import { SaveSecretariatTaskDto, getSecretariatTasks, getSecretariatTasksPaginated } from '../../services/apisecretariat/apiSecretariat';
 import EmptyState from '../ui/EmptyState';
+import ErpSelect from '../ui/ErpSelect';
 import TableSkeleton from '../ui/TableSkeleton';
 import Pagination from '../common/Pagination';
 
@@ -86,7 +87,8 @@ const TaskManagement: React.FC<TaskManagementProps> = ({ subsidiary, canEdit, em
         }
     };
     
-    const getAssigneeName = (id: string) => {
+    const getAssigneeName = (id?: string) => {
+        if (!id) return 'N/A';
         const employee = employees.find(e => e.id === id);
         return employee ? `${employee.firstName} ${employee.lastName}`: 'N/A';
     }
@@ -206,16 +208,19 @@ const TaskManagement: React.FC<TaskManagementProps> = ({ subsidiary, canEdit, em
                                 <td className="px-6 py-4">{getAssigneeName(task.assignedToId)}</td>
                                 <td className="px-6 py-4">{fmtDate(task.dueDate, language)}</td>
                                 <td className="px-6 py-4">
-                                    <select
+                                    <ErpSelect<SecretariatTaskStatus>
                                         disabled={!canEdit}
-                                        value={task.status} 
-                                        onChange={(e) => handleStatusChange(task.id, e.target.value as SecretariatTaskStatus)}
-                                        className={`w-full text-xs font-semibold rounded-md border-0 focus:ring-0 py-1 ${getStatusClass(task.status)}`}
-                                    >
-                                        {Object.values(SecretariatTaskStatus).map(s => (
-                                            <option key={s} value={s}>{t(`secretariat.tasks.statuses.${s}`)}</option>
-                                        ))}
-                                    </select>
+                                        value={task.status}
+                                        onChange={(val) => handleStatusChange(task.id, val)}
+                                        ariaLabel={t('secretariat.tasks.table.status')}
+                                        size="sm"
+                                        className="w-full min-w-[140px]"
+                                        triggerClassName={`border-0 font-semibold ${getStatusClass(task.status)}`}
+                                        options={Object.values(SecretariatTaskStatus).map(s => ({
+                                            value: s,
+                                            label: t(`secretariat.tasks.statuses.${s}`),
+                                        }))}
+                                    />
                                 </td>
                                 <td className="px-6 py-4 text-center space-x-1 no-print">
                                     {canEdit && (<button onClick={() => handleOpenEditModal(task)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>

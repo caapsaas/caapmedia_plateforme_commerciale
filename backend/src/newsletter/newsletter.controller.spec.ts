@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NewsletterController } from './newsletter.controller';
+import { NewsletterService } from './newsletter.service';
 
 describe('NewsletterController', () => {
   let controller: NewsletterController;
@@ -7,6 +8,14 @@ describe('NewsletterController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [NewsletterController],
+      providers: [
+        {
+          provide: NewsletterService,
+          useValue: {
+            create: jest.fn(),
+          },
+        },
+      ],
     }).compile();
 
     controller = module.get<NewsletterController>(NewsletterController);
