@@ -189,7 +189,7 @@ const PaySupplierDebtModal: React.FC<PaySupplierDebtModalProps> = ({
             <button
               type="submit"
               disabled={isPending || amount <= 0 || !treasuryAccountId}
-              className="px-4 py-2 bg-[#c6e911] text-slate-800 rounded-md hover:bg-[#adc40f] transition-colors disabled:opacity-50"
+              className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors disabled:opacity-50"
             >
               {isPending ? '...' : t('supplierDebts.payModal.submit')}
             </button>

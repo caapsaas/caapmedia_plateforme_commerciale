@@ -131,7 +131,7 @@ const AccountingAccessAdmin: React.FC = () => {
           {/* Historique */}
           <div>
             <h3 className="text-sm font-semibold text-slate-500 uppercase mb-2">Historique</h3>
-            <div className="bg-white rounded-xl shadow overflow-hidden">
+            <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
               <table className="min-w-full divide-y divide-slate-200">
                 <thead className="bg-slate-50">
                   <tr>

@@ -148,11 +148,11 @@ const TaskManagement: React.FC<TaskManagementProps> = ({ subsidiary, canEdit, em
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('secretariat.tasks.title')}</h3>
+                <h3 className="text-base font-semibold text-slate-900">{t('secretariat.tasks.title')}</h3>
                 <div className="flex items-center space-x-2 no-print">
-                    {canEdit && (<button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                    {canEdit && (<button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                         <IconPlus className="h-4 w-4" />
                         <span>{t('secretariat.tasks.add')}</span>
                     </button>)}
@@ -180,14 +180,14 @@ const TaskManagement: React.FC<TaskManagementProps> = ({ subsidiary, canEdit, em
                 />
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.tasks.table.title')}</th>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.tasks.table.assignedTo')}</th>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.tasks.table.dueDate')}</th>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.tasks.table.status')}</th>
-                            <th scope="col" className="px-6 py-3 text-center no-print">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.tasks.table.title')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.tasks.table.assignedTo')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.tasks.table.dueDate')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.tasks.table.status')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center no-print">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -200,14 +200,14 @@ const TaskManagement: React.FC<TaskManagementProps> = ({ subsidiary, canEdit, em
                                 </td>
                             </tr>
                         ) : tasks.map((task) => (
-                            <tr key={task.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4">
+                            <tr key={task.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                <td className="px-4 py-3">
                                     <div className="font-semibold text-slate-900">{task.title}</div>
                                     <div className="text-xs text-slate-500">{task.description}</div>
                                 </td>
-                                <td className="px-6 py-4">{getAssigneeName(task.assignedToId)}</td>
-                                <td className="px-6 py-4">{fmtDate(task.dueDate, language)}</td>
-                                <td className="px-6 py-4">
+                                <td className="px-4 py-3">{getAssigneeName(task.assignedToId)}</td>
+                                <td className="px-4 py-3">{fmtDate(task.dueDate, language)}</td>
+                                <td className="px-4 py-3">
                                     <ErpSelect<SecretariatTaskStatus>
                                         disabled={!canEdit}
                                         value={task.status}
@@ -222,7 +222,7 @@ const TaskManagement: React.FC<TaskManagementProps> = ({ subsidiary, canEdit, em
                                         }))}
                                     />
                                 </td>
-                                <td className="px-6 py-4 text-center space-x-1 no-print">
+                                <td className="px-4 py-3 text-center space-x-1 no-print">
                                     {canEdit && (<button onClick={() => handleOpenEditModal(task)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
                                         <IconEdit className="h-5 w-5" />
                                     </button>)}

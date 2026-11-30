@@ -202,7 +202,7 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
       ) : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-white border border-slate-100 rounded-xl shadow-sm h-14 animate-pulse" style={{ opacity: 1 - i * 0.15 }} />
+            <div key={i} className="bg-white rounded-[var(--radius-md)] h-14 animate-pulse border border-[var(--border)]" style={{ opacity: 1 - i * 0.15 }} />
           ))}
         </div>
       ) : !data ? (
@@ -217,7 +217,7 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* ACTIF */}
-            <div className="bg-white rounded-xl shadow overflow-hidden">
+            <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
               <div className="bg-blue-700 text-white px-4 py-3">
                 <h3 className="font-bold text-sm uppercase tracking-wide">Actif</h3>
               </div>
@@ -246,7 +246,7 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
             </div>
 
             {/* PASSIF */}
-            <div className="bg-white rounded-xl shadow overflow-hidden">
+            <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
               <div className="bg-slate-700 text-white px-4 py-3">
                 <h3 className="font-bold text-sm uppercase tracking-wide">Passif</h3>
               </div>
@@ -304,7 +304,7 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Produits */}
-            <div className="bg-white rounded-xl shadow overflow-hidden">
+            <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
               <div className="bg-emerald-700 text-white px-4 py-3">
                 <h3 className="font-bold text-sm uppercase tracking-wide">Produits</h3>
               </div>
@@ -327,7 +327,7 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
             </div>
 
             {/* Charges */}
-            <div className="bg-white rounded-xl shadow overflow-hidden">
+            <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
               <div className="bg-red-700 text-white px-4 py-3">
                 <h3 className="font-bold text-sm uppercase tracking-wide">Charges</h3>
               </div>

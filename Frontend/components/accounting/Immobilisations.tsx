@@ -121,7 +121,7 @@ const Immobilisations: React.FC = () => {
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-xl shadow overflow-hidden">
+      <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">

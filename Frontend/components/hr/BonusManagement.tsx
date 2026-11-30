@@ -227,7 +227,7 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
   };
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+    <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
       {/* En-tête */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div className="flex items-center gap-3">
@@ -238,7 +238,7 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
           >
             <IconArrowLeft className="h-5 w-5" />
           </button>
-          <h3 className="text-xl font-semibold text-slate-800">Paiement des bonus</h3>
+          <h3 className="text-base font-semibold text-slate-900">Paiement des bonus</h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -305,8 +305,8 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
 
       {/* Tableau */}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left text-slate-500">
-          <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+        <table className="w-full text-[13px] text-left text-slate-700">
+          <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
             <tr>
               <th className="px-4 py-3">Employé</th>
               <th className="px-4 py-3">Type</th>
@@ -331,7 +331,7 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
               </tr>
             ) : (
               pageBonuses.map((bonus) => (
-                <tr key={bonus.id} className="bg-white border-b hover:bg-slate-50">
+                <tr key={bonus.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
                   <td className="px-4 py-3 font-semibold text-slate-800">
                     {bonus.bonusTypeId || '—'}
                   </td>

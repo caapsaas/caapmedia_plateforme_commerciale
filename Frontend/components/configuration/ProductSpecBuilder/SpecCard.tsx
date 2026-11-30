@@ -29,7 +29,7 @@ const SpecCard: React.FC<SpecCardProps> = ({ spec, onEdit, onDelete }) => {
         <div
             ref={setNodeRef}
             style={style}
-            className="flex items-center gap-2 p-3 bg-white border border-slate-200 rounded-lg shadow-sm"
+            className="flex items-center gap-2 p-3 bg-white rounded-[var(--radius-md)] border border-[var(--border)]"
         >
             <button
                 {...attributes}

@@ -22,6 +22,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../i18n";
 import { UserRole } from "../types";
+import { Button, PageHeader } from "../components/ui";
 import {
   createNeedRequest,
   getNeedRequests,
@@ -204,35 +205,26 @@ export default function NeedRequests() {
   };
   if (!allowed) return <p className="p-6">{t("needs.forbidden")}</p>;
   return (
-    <main className="mx-auto max-w-7xl space-y-6 text-slate-800">
-      <header className="flex flex-wrap items-center justify-between gap-5">
-        <div className="flex items-center gap-4">
-          <span className="hidden h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-[#c6e911] shadow-sm sm:flex">
-            <ClipboardList className="h-7 w-7" />
-          </span>
-          <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              {t("needs.workspace")}
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
-              {t("needs.title")}
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              {t(
-                admin || role === UserRole.FINANCIAL_DIRECTOR
-                  ? "needs.adminIntro"
-                  : "needs.commercialIntro",
-              )}
-            </p>
-          </div>
-        </div>
-        {role === UserRole.COMMERCIAL && (
-          <button onClick={openForm} className={primary}>
-            <Plus className="h-4 w-4" />
-            {t("needs.new")}
-          </button>
+    <main className="space-y-5 text-slate-800">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Argent & Comptabilité" },
+          { label: t("needs.title") },
+        ]}
+        title={t("needs.title")}
+        subtitle={t(
+          admin || role === UserRole.FINANCIAL_DIRECTOR
+            ? "needs.adminIntro"
+            : "needs.commercialIntro",
         )}
-      </header>
+        actions={
+          role === UserRole.COMMERCIAL && (
+            <Button leftIcon={<Plus className="h-4 w-4" />} onClick={openForm}>
+              {t("needs.new")}
+            </Button>
+          )
+        }
+      />
       {notice && (
         <div
           role="status"
@@ -393,7 +385,7 @@ export default function NeedRequests() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
+          <div className="overflow-x-auto rounded-[var(--radius-md)] bg-white border border-[var(--border)]">
             <table className="w-full min-w-[960px] text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-400">
                 <tr>

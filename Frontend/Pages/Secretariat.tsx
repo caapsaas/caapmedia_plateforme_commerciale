@@ -20,6 +20,7 @@ import { getEmployees } from '../services/apihr/apiEmployees';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
+import { PageHeader, TabBar } from '../components/ui';
 
 type SecretariatView = 'documents' | 'meetings' | 'tasks';
 
@@ -110,36 +111,26 @@ const Secretariat: React.FC = () => {
         }
     };
 
-    /**
-     * Un sous-composant pour afficher un bouton d'onglet.
-     * @param {object} props - Les props du bouton.
-     * @param {SecretariatView} props.view - La vue associée à ce bouton.
-     * @param {string} props.label - Le texte à afficher sur le bouton.
-     */
-    const TabButton: React.FC<{ view: SecretariatView; label: string }> = ({ view, label }) => (
-        <button
-            onClick={() => setActiveTab(view)}
-            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#c6e911] ${
-                activeTab === view
-                    ? 'bg-[#c6e911] text-slate-800 shadow'
-                    : 'bg-white text-slate-600 hover:bg-slate-100'
-            }`}
-        >
-            {label}
-        </button>
-    );
-
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                <h2 className="text-3xl font-bold text-slate-800">{t('secretariat.title')}</h2>
-                <div className="flex items-center flex-wrap gap-2 p-1 bg-slate-200 rounded-lg self-start sm:self-center">
-                    <TabButton view="documents" label={t('secretariat.tabs.documents')} />
-                    <TabButton view="meetings" label={t('secretariat.tabs.meetings')} />
-                    <TabButton view="tasks" label={t('secretariat.tabs.tasks')} />
-                </div>
-            </div>
-            
+        <div className="space-y-5">
+            <PageHeader
+                breadcrumbs={[
+                    { label: 'RH, Projets & Secrétariat' },
+                    { label: t('secretariat.title') },
+                ]}
+                title={t('secretariat.title')}
+            >
+                <TabBar<SecretariatView>
+                    active={activeTab}
+                    onChange={setActiveTab}
+                    tabs={[
+                        { value: 'documents', label: t('secretariat.tabs.documents') },
+                        { value: 'meetings', label: t('secretariat.tabs.meetings') },
+                        { value: 'tasks', label: t('secretariat.tabs.tasks') },
+                    ]}
+                />
+            </PageHeader>
+
             <div>
                 {renderActiveView()}
             </div>

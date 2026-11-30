@@ -28,7 +28,7 @@ const JOURNAL_CONFIG: Record<string, { label: string; color: string }> = {
 const fmtFCFA = (v: number) => `${new Intl.NumberFormat('fr-FR').format(Math.round(v))} FCFA`;
 
 const KpiCardSkeleton: React.FC = () => (
-  <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm animate-pulse">
+  <div className="bg-white p-6 rounded-[var(--radius-md)] animate-pulse border border-[var(--border)]">
     <div className="flex items-center justify-between mb-3">
       <div className="h-3 bg-slate-200 rounded w-24" />
       <div className="h-5 w-5 bg-slate-200 rounded" />
@@ -150,7 +150,7 @@ const AccountingDashboard: React.FC<AccountingDashboardProps> = ({ fiscalPeriods
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Monthly chart */}
-        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div className="lg:col-span-2 bg-white rounded-[var(--radius-md)] p-6 border border-[var(--border)]">
           <h3 className="text-sm font-semibold text-slate-700 mb-4">Écritures validées par mois</h3>
           {monthlyData.length === 0 ? (
             <div className="py-16 text-center text-slate-400 text-sm">Aucune écriture validée récente.</div>
@@ -168,7 +168,7 @@ const AccountingDashboard: React.FC<AccountingDashboardProps> = ({ fiscalPeriods
         </div>
 
         {/* Quick stats */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <div className="bg-white rounded-[var(--radius-md)] p-6 space-y-4 border border-[var(--border)]">
           <h3 className="text-sm font-semibold text-slate-700">Statistiques rapides</h3>
           <div className="flex items-center justify-between text-sm">
             <span className="flex items-center gap-2 text-slate-600"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> Validées</span>
@@ -198,7 +198,7 @@ const AccountingDashboard: React.FC<AccountingDashboardProps> = ({ fiscalPeriods
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent entries */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div className="bg-white rounded-[var(--radius-md)] p-6 border border-[var(--border)]">
           <h3 className="text-sm font-semibold text-slate-700 mb-4">Écritures récentes</h3>
           {recentEntries.length === 0 ? (
             <div className="py-8 text-center text-slate-400 text-sm">Aucune écriture.</div>
@@ -229,7 +229,7 @@ const AccountingDashboard: React.FC<AccountingDashboardProps> = ({ fiscalPeriods
         </div>
 
         {/* Journal distribution */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div className="bg-white rounded-[var(--radius-md)] p-6 border border-[var(--border)]">
           <h3 className="text-sm font-semibold text-slate-700 mb-4">Répartition par journal</h3>
           {journalDistribution.length === 0 ? (
             <div className="py-8 text-center text-slate-400 text-sm">Aucune écriture validée.</div>

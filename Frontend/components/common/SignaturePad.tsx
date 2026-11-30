@@ -118,7 +118,7 @@ const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onClose, title, cle
                 </div>
                  <div className="px-4 py-3 bg-slate-50 flex justify-end space-x-3 rounded-b-lg">
                     <button onClick={clearCanvas} className="px-4 py-2 bg-slate-200 text-slate-800 rounded-md hover:bg-slate-300 transition-colors">{clearLabel}</button>
-                    <button onClick={handleSave} className="px-4 py-2 bg-[#c6e911] text-slate-800 rounded-md hover:bg-[#adc40f] transition-colors">{saveLabel}</button>
+                    <button onClick={handleSave} className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">{saveLabel}</button>
                 </div>
             </div>
         </div>

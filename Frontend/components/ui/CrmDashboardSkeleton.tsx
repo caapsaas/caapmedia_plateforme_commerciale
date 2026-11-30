@@ -1,7 +1,7 @@
 import React from 'react';
 
 const KpiCardSkeleton: React.FC = () => (
-    <div className="bg-white p-6 rounded-xl shadow-md border border-slate-100 animate-pulse">
+    <div className="bg-white p-6 rounded-[var(--radius-md)] animate-pulse border border-[var(--border)]">
         <div className="flex items-center justify-between">
             <div className="space-y-3">
                 <div className="h-4 bg-slate-200 rounded w-32" />
@@ -42,7 +42,7 @@ const CrmDashboardSkeleton: React.FC = () => {
 
             {/* Funnel + Tasks */}
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-                <div className="lg:col-span-3 bg-white p-6 rounded-xl shadow-md border border-slate-100">
+                <div className="lg:col-span-3 bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                     <div className="h-6 bg-slate-200 rounded w-48 mb-5 animate-pulse" />
                     <div className="space-y-4">
                         {Array.from({ length: 5 }).map((_, i) => (
@@ -50,7 +50,7 @@ const CrmDashboardSkeleton: React.FC = () => {
                         ))}
                     </div>
                 </div>
-                <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-md border border-slate-100">
+                <div className="lg:col-span-2 bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                     <div className="h-6 bg-slate-200 rounded w-32 mb-4 animate-pulse" />
                     <div className="space-y-3">
                         {Array.from({ length: 4 }).map((_, i) => (
@@ -61,7 +61,7 @@ const CrmDashboardSkeleton: React.FC = () => {
             </div>
 
             {/* Recent Activity */}
-            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-100">
+            <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                 <div className="h-6 bg-slate-200 rounded w-40 mb-4 animate-pulse" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {Array.from({ length: 4 }).map((_, i) => (

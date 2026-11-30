@@ -193,11 +193,11 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ subsidiary,
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('hr.attendance.title')}</h3>
+                <h3 className="text-base font-semibold text-slate-900">{t('hr.attendance.title')}</h3>
                 <div className="flex items-center space-x-2 no-print">
-                    <button onClick={() => setIsActionModalOpen(true)} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                    <button onClick={() => setIsActionModalOpen(true)} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                         <IconPlus className="h-4 w-4" />
                         <span>{t('hr.attendance.record')}</span>
                     </button>
@@ -285,16 +285,16 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ subsidiary,
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-lg font-semibold text-slate-700">Historique des présences</h3>
                 </div>
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('hr.attendance.employee')}</th>
-                            <th scope="col" className="px-6 py-3">{t('hr.attendance.date')}</th>
-                            <th scope="col" className="px-6 py-3">{t('hr.attendance.status')}</th>
-                            <th scope="col" className="px-6 py-3">{t('hr.attendance.arrivalTime')}</th>
-                            <th scope="col" className="px-6 py-3">{t('hr.attendance.breakTime')}</th>
-                            <th scope="col" className="px-6 py-3">{t('hr.attendance.departureTime')}</th>
-                            <th scope="col" className="px-6 py-3 text-center no-print">{t('hr.attendance.signature')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('hr.attendance.employee')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('hr.attendance.date')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('hr.attendance.status')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('hr.attendance.arrivalTime')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('hr.attendance.breakTime')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('hr.attendance.departureTime')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center no-print">{t('hr.attendance.signature')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -307,18 +307,18 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ subsidiary,
                                 </td>
                             </tr>
                         ) : pageAttendances.map((record) => (
-                            <tr key={record.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4 font-semibold">{record.employeeName}</td>
-                                <td className="px-6 py-4">{fmtDate(record.attendanceDate, language)}</td>
-                                <td className="px-6 py-4">
+                            <tr key={record.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                <td className="px-4 py-3 font-semibold">{record.employeeName}</td>
+                                <td className="px-4 py-3">{fmtDate(record.attendanceDate, language)}</td>
+                                <td className="px-4 py-3">
                                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getStatusClass(record.status)}`}>
                                         {t(`hr.attendance.status_${record.status}`)}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4">{record.arrivalTime || 'N/A'}</td>
-                                <td className="px-6 py-4">{record.breakStartTime ? `${record.breakStartTime} - ${record.breakEndTime}` : 'N/A'}</td>
-                                <td className="px-6 py-4">{record.departureTime || 'N/A'}</td>
-                                <td className="px-6 py-4 text-center no-print">
+                                <td className="px-4 py-3">{record.arrivalTime || 'N/A'}</td>
+                                <td className="px-4 py-3">{record.breakStartTime ? `${record.breakStartTime} - ${record.breakEndTime}` : 'N/A'}</td>
+                                <td className="px-4 py-3">{record.departureTime || 'N/A'}</td>
+                                <td className="px-4 py-3 text-center no-print">
                                     {record.signature ? (
                                         <button onClick={() => setViewingSignature({name: record.employeeName, signature: record.signature!})} className="flex items-center mx-auto space-x-2 px-3 py-1 bg-green-100 text-green-700 text-xs font-semibold rounded-md hover:bg-green-200 transition-colors">
                                             <IconSignature className="h-4 w-4" />

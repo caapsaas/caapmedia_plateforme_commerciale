@@ -167,7 +167,7 @@ const ContactManagement: React.FC<ContactManagementProps> = ({
                         }}
                     />}
                     {!readOnly && (
-                        <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                        <button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                             <IconPlus className="h-4 w-4" />
                             <span>{t('crm.contacts.add')}</span>
                         </button>
@@ -175,16 +175,16 @@ const ContactManagement: React.FC<ContactManagementProps> = ({
                 </div>
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('crm.contacts.contact')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.contacts.company')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.contacts.email')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.contacts.status')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">Compte</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('crm.contacts.contracts')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contacts.contact')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contacts.company')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contacts.email')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contacts.status')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">Compte</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('crm.contacts.contracts')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>

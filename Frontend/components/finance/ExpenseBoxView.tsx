@@ -66,7 +66,7 @@ const ExpenseBoxView: React.FC<ExpenseBoxViewProps> = ({ subsidiary }) => {
 
   if (isLoadingAccounts) {
     return (
-      <div className="bg-white p-6 rounded-xl shadow-md animate-pulse space-y-3">
+      <div className="bg-white p-6 rounded-[var(--radius-md)] animate-pulse space-y-3 border border-[var(--border)]">
         <div className="h-6 bg-slate-200 rounded w-48" />
         <div className="h-24 bg-slate-100 rounded" />
       </div>
@@ -109,14 +109,14 @@ const ExpenseBoxView: React.FC<ExpenseBoxViewProps> = ({ subsidiary }) => {
       {!expenseBox ? (
         <EmptyState icon="finance" title={t('expenseBoxDisbursement.noExpenseBox')} />
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-[var(--radius-md)] border border-[var(--border)]">
           <div className="p-6 border-b border-slate-200 bg-slate-50 rounded-t-xl">
             <h4 className="font-semibold text-slate-900">{t('treasuryAccounts.view.movementsSection')}</h4>
           </div>
           <div className="overflow-x-auto">
             <div className="min-w-max w-full">
-            <table className="w-full text-sm text-left text-slate-500">
-              <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+            <table className="w-full text-[13px] text-left text-slate-700">
+              <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                 <tr className="whitespace-nowrap">
                   <th className="px-4 py-3">{t('treasury.date')}</th>
                   <th className="px-4 py-3">{t('treasury.description')}</th>

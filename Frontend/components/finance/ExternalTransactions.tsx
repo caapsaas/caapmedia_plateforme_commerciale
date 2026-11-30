@@ -318,11 +318,11 @@ const ExternalTransactions: React.FC<ExternalTransactionsProps> = ({ subsidiary 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="bg-white rounded-xl border border-slate-100 p-5">
             <p className="text-xs font-medium text-slate-500 mb-1">{t('externalTransactions.stats.total')}</p>
-            <p className="text-2xl font-bold text-slate-800">{statistics.totalTransactions}</p>
+            <p className="text-base font-semibold text-slate-900">{statistics.totalTransactions}</p>
           </div>
           <div className="bg-white rounded-xl border border-slate-100 p-5">
             <p className="text-xs font-medium text-slate-500 mb-1">{t('externalTransactions.stats.totalAmount')}</p>
-            <p className="text-2xl font-bold text-slate-800">{formatAmount(statistics.totalAmount)}</p>
+            <p className="text-base font-semibold text-slate-900">{formatAmount(statistics.totalAmount)}</p>
           </div>
           <div className="bg-white rounded-xl border border-slate-100 p-5">
             <p className="text-xs font-medium text-slate-500 mb-1">{t('externalTransactions.stats.validated')}</p>

@@ -97,8 +97,8 @@ const AccountHistoryModal: React.FC<AccountHistoryModalProps> = ({ isOpen, onClo
 
         <div className="overflow-auto flex-1">
           <div className="min-w-max w-full">
-            <table className="w-full text-sm text-left text-slate-500">
-              <thead className="text-xs text-slate-700 uppercase bg-slate-50 sticky top-0">
+            <table className="w-full text-[13px] text-left text-slate-700">
+              <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)] sticky top-0">
                 <tr className="whitespace-nowrap">
                   <th className="px-4 py-3">{t('treasury.history.date')}</th>
                   <th className="px-4 py-3">{t('treasury.history.description')}</th>

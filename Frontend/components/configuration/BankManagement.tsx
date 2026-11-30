@@ -87,27 +87,27 @@ const BankManagement: React.FC = () => {
     }
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
                 <div>
-                    <h3 className="text-xl font-semibold text-slate-800">{t('configuration.bank.management')}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{t('configuration.bank.management')}</h3>
                     <p className="text-sm text-slate-500 mt-0.5">{t('configuration.bank.managementDescription')}</p>
                 </div>
-                <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                <button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                     <IconPlus className="h-4 w-4" />
                     <span>{t('configuration.bank.add')}</span>
                 </button>
             </div>
             <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('common.search')} aria-label={t('common.search')} className="mb-4 w-full rounded-md border border-slate-300 px-4 py-2 text-sm md:max-w-sm" />
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('configuration.bank.name')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.form.address')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.form.phone')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.bank.type')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.bank.name')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.form.address')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.form.phone')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.bank.type')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -120,12 +120,12 @@ const BankManagement: React.FC = () => {
                                 </td>
                             </tr>
                         ) : pageBanks.map((bank) => (
-                            <tr key={bank.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4 font-semibold text-slate-900">{bank.name}</td>
-                                <td className="px-6 py-4">{bank.address}</td>
-                                <td className="px-6 py-4">{bank.phone}</td>
-                                <td className="px-6 py-4">{t(`configuration.bank.types.${bank.type}`)}</td>
-                                <td className="px-6 py-4 text-center space-x-2">
+                            <tr key={bank.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                <td className="px-4 py-3 font-semibold text-slate-900">{bank.name}</td>
+                                <td className="px-4 py-3">{bank.address}</td>
+                                <td className="px-4 py-3">{bank.phone}</td>
+                                <td className="px-4 py-3">{t(`configuration.bank.types.${bank.type}`)}</td>
+                                <td className="px-4 py-3 text-center space-x-2">
                                     <button onClick={() => handleOpenEditModal(bank)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" title={t('common.edit')}>
                                         <IconEdit className="h-5 w-5" />
                                     </button>

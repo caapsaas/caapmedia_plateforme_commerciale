@@ -224,7 +224,7 @@ const Purchasing: React.FC = () => {
                     onClick={() => setShowHistory(!showHistory)}
                     className="w-full p-4 text-left flex justify-between items-center"
                 >
-                    <h3 className="text-xl font-semibold text-slate-800">{t('purchasing.historyTitle')}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{t('purchasing.historyTitle')}</h3>
                     <IconChevronDown className={`h-6 w-6 transition-transform ${showHistory ? 'rotate-180' : ''}`} />
                 </button>
                 {showHistory && (
@@ -309,8 +309,8 @@ const Purchasing: React.FC = () => {
                             <div className="w-full overflow-x-auto">
                                 <div className="min-w-max w-full">
                                     {isLoading ? (
-                                        <table className="w-full text-sm text-left text-slate-500">
-                                            <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                                        <table className="w-full text-[13px] text-left text-slate-700">
+                                            <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                                                 <tr>
                                                     <th className="px-3 py-3 bg-slate-50 w-8"></th>
                                                     <th className="px-4 py-3 bg-slate-50 whitespace-nowrap">Réf.</th>
@@ -343,8 +343,8 @@ const Purchasing: React.FC = () => {
                                         </table>
                                     ) : (
                                         <>
-                                            <table className="w-full text-sm text-left text-slate-500">
-                                                <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                                            <table className="w-full text-[13px] text-left text-slate-700">
+                                                <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                                                     <tr>
                                                         <th scope="col" className="px-3 py-3 bg-slate-50 whitespace-nowrap"></th>
                                                         <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">Réf.</th>
@@ -501,12 +501,12 @@ const Purchasing: React.FC = () => {
                 )}
             </div>
             ) : (
-            <div className="bg-white rounded-xl shadow-md p-6 pt-0 space-y-4">
+            <div className="bg-white rounded-[var(--radius-md)] p-6 pt-0 space-y-4 border border-[var(--border)]">
                 <button
                     onClick={() => setShowHistory(!showHistory)}
                     className="w-full p-4 text-left flex justify-between items-center"
                 >
-                    <h3 className="text-xl font-semibold text-slate-800">{t('purchasing.tabs.receipts')}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{t('purchasing.tabs.receipts')}</h3>
                     <IconChevronDown className={`h-6 w-6 transition-transform ${showHistory ? 'rotate-180' : ''}`} />
                 </button>
                 {showHistory && (
@@ -514,8 +514,8 @@ const Purchasing: React.FC = () => {
                         <div className="relative w-full max-w-full overflow-hidden">
                             <div className="w-full overflow-x-auto">
                                 <div className="min-w-max w-full">
-                                    <table className="w-full text-sm text-left text-slate-500">
-                                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                                    <table className="w-full text-[13px] text-left text-slate-700">
+                                        <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                                             <tr>
                                                 <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">Réf.</th>
                                                 <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">{t('purchasing.supplier')}</th>

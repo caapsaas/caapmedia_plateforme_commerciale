@@ -198,12 +198,12 @@ const AttendanceHistory: React.FC<AttendanceHistoryProps> = () => {
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <div className="overflow-hidden rounded-[var(--radius-md)] bg-white border border-[var(--border)]">
       {/* Header */}
       <div className="border-b border-slate-200/80 p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">
+            <h2 className="text-base font-semibold text-slate-900">
               Historique des Présences
             </h2>
             <p className="text-sm text-slate-500 mt-1">

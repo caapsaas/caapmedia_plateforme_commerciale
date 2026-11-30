@@ -156,7 +156,7 @@ const MappingsTab: React.FC<{ canModify: boolean }> = ({ canModify }) => {
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
         <table className="min-w-full">
           <tbody>
             <TableSkeleton rows={8} columns={2} />
@@ -192,7 +192,7 @@ const MappingsTab: React.FC<{ canModify: boolean }> = ({ canModify }) => {
           const rows = group.keys.filter((k) => byKey.has(k));
           if (rows.length === 0) return null;
           return (
-            <div key={group.label} className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div key={group.label} className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
               <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
                 <span className="text-slate-400">{group.icon}</span>
                 <h4 className="text-xs font-semibold text-slate-500 uppercase">{group.label}</h4>
@@ -280,7 +280,7 @@ const JournalsTab: React.FC<{ canModify: boolean }> = ({ canModify }) => {
           </button>
         </div>
       )}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
       <table className="min-w-full divide-y divide-slate-200">
         <thead className="bg-slate-50">
           <tr>
@@ -377,7 +377,7 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
         )}
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
         <div className="p-4 border-b border-slate-200">
           <p className="text-sm text-slate-600">Liste des exercices fiscaux</p>
         </div>

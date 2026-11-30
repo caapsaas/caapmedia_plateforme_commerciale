@@ -69,9 +69,9 @@ const RecurringExpenses: React.FC<RecurringExpensesProps> = ({ subsidiary, recur
 
     return (
         <div className="space-y-6">
-            <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+            <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-                    <h3 className="text-xl font-semibold text-slate-800">{t('recurringExpenses.title')}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{t('recurringExpenses.title')}</h3>
                     {canManage && (<button
                         onClick={() => setIsCreateModalOpen(true)}
                         className="flex items-center space-x-2 px-3 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors no-print"
@@ -81,16 +81,16 @@ const RecurringExpenses: React.FC<RecurringExpensesProps> = ({ subsidiary, recur
                     </button>)}
                 </div>
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left text-slate-500">
-                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                    <table className="w-full text-[13px] text-left text-slate-700">
+                        <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                             <tr>
-                                <th scope="col" className="px-6 py-3">{t('recurringExpenses.table.description')}</th>
-                                <th scope="col" className="px-6 py-3">{t('recurringExpenses.table.category')}</th>
-                                <th scope="col" className="px-6 py-3 text-right">{t('recurringExpenses.table.amount')}</th>
-                                <th scope="col" className="px-6 py-3">{t('recurringExpenses.table.frequency')}</th>
-                                <th scope="col" className="px-6 py-3">{t('recurringExpenses.table.nextExecutionDate')}</th>
-                                <th scope="col" className="px-6 py-3 text-center">{t('recurringExpenses.table.status')}</th>
-                                <th scope="col" className="px-6 py-3 text-center no-print">{t('common.actions')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('recurringExpenses.table.description')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('recurringExpenses.table.category')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-right">{t('recurringExpenses.table.amount')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('recurringExpenses.table.frequency')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('recurringExpenses.table.nextExecutionDate')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-center">{t('recurringExpenses.table.status')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-center no-print">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -103,24 +103,24 @@ const RecurringExpenses: React.FC<RecurringExpensesProps> = ({ subsidiary, recur
                                     </td>
                                 </tr>
                             ) : pageExpenses.map((expense) => (
-                                <tr key={expense.id} className="bg-white border-b hover:bg-slate-50">
-                                    <td className="px-6 py-4 font-medium text-slate-900">{expense.description}</td>
-                                    <td className="px-6 py-4">{t(`expenses.categories.${expense.category}`)}</td>
-                                    <td className="px-6 py-4 text-right font-semibold tabular-nums">
+                                <tr key={expense.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                    <td className="px-4 py-3 font-medium text-slate-900">{expense.description}</td>
+                                    <td className="px-4 py-3">{t(`expenses.categories.${expense.category}`)}</td>
+                                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
                                         {expense.isVariableAmount ? (
                                             <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
                                                 {t('recurringExpenses.variableBadge')}
                                             </span>
                                         ) : formatCurrency(expense.amount)}
                                     </td>
-                                    <td className="px-6 py-4">{t(`recurringExpenses.frequency.${expense.frequency}`)}</td>
-                                    <td className="px-6 py-4">{fmtDate(expense.nextExecutionDate, language)}</td>
-                                    <td className="px-6 py-4 text-center">
+                                    <td className="px-4 py-3">{t(`recurringExpenses.frequency.${expense.frequency}`)}</td>
+                                    <td className="px-4 py-3">{fmtDate(expense.nextExecutionDate, language)}</td>
+                                    <td className="px-4 py-3 text-center">
                                         <span className={`px-2 py-1 rounded-full text-xs font-semibold ${expense.isActive ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600'}`}>
                                             {expense.isActive ? t('recurringExpenses.statusActive') : t('recurringExpenses.statusPaused')}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-center no-print space-x-1">
+                                    <td className="px-4 py-3 text-center no-print space-x-1">
                                         {canManage && (<button
                                             onClick={() => toggleActive(expense)}
                                             className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${

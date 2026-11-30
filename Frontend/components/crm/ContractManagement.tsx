@@ -110,27 +110,27 @@ const ContractManagement: React.FC<ContractManagementProps> = ({
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('crm.contracts.title')}</h3>
+                <h3 className="text-base font-semibold text-slate-900">{t('crm.contracts.title')}</h3>
                 {!readOnly && (
-                    <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                    <button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                         <IconPlus className="h-4 w-4" />
                         <span>{t('crm.contracts.add')}</span>
                     </button>
                 )}
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('crm.contracts.table.title')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.contracts.table.client')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.contracts.table.startDate')}</th>
-                            <th scope="col" className="px-6 py-3">{t('crm.contracts.table.endDate')}</th>
-                            <th scope="col" className="px-6 py-3 text-right">{t('crm.contracts.table.amount')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('crm.contracts.table.status')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contracts.table.title')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contracts.table.client')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contracts.table.startDate')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('crm.contracts.table.endDate')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-right">{t('crm.contracts.table.amount')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('crm.contracts.table.status')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -143,18 +143,18 @@ const ContractManagement: React.FC<ContractManagementProps> = ({
                                 </td>
                             </tr>
                         ) : contracts.map((contract) => (
-                            <tr key={contract.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4 font-semibold">{contract.title}</td>
-                                <td className="px-6 py-4">{getClientName(contract.clientId)}</td>
-                                <td className="px-6 py-4">{formatDate(contract.startDate)}</td>
-                                <td className="px-6 py-4">{formatDate(contract.endDate)}</td>
-                                <td className="px-6 py-4 text-right font-medium">{formatCurrency(contract.amount)}</td>
-                                <td className="px-6 py-4 text-center">
+                            <tr key={contract.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                <td className="px-4 py-3 font-semibold">{contract.title}</td>
+                                <td className="px-4 py-3">{getClientName(contract.clientId)}</td>
+                                <td className="px-4 py-3">{formatDate(contract.startDate)}</td>
+                                <td className="px-4 py-3">{formatDate(contract.endDate)}</td>
+                                <td className="px-4 py-3 text-right font-medium">{formatCurrency(contract.amount)}</td>
+                                <td className="px-4 py-3 text-center">
                                     <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getStatusClass(contract.status)}`}>
                                         {t(`crm.contracts.status_${contract.status}`)}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4 text-center space-x-1">
+                                <td className="px-4 py-3 text-center space-x-1">
                                     {!readOnly && (
                                         <button onClick={() => handleOpenEditModal(contract)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
                                             <IconEdit className="h-5 w-5" />

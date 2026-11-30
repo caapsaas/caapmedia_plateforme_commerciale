@@ -182,7 +182,7 @@ const TreasuryAccountTypeView: React.FC<TreasuryAccountTypeViewProps> = ({
         </button>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
         <div className="p-6 border-b border-slate-200 bg-slate-50">
           <h4 className="font-semibold text-lg text-slate-900 flex items-center gap-2">
             <History className="w-5 h-5 text-slate-500" />
@@ -191,8 +191,8 @@ const TreasuryAccountTypeView: React.FC<TreasuryAccountTypeViewProps> = ({
         </div>
         <div className="overflow-x-auto">
           <div className="min-w-max w-full">
-          <table className="w-full text-sm text-left text-slate-500">
-            <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+          <table className="w-full text-[13px] text-left text-slate-700">
+            <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
               <tr className="whitespace-nowrap">
                 <th className="px-4 py-3 whitespace-nowrap">{t('treasury.history.reference')}</th>
                 <th className="px-4 py-3 whitespace-nowrap">{t('treasury.date')}</th>

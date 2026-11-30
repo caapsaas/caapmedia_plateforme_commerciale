@@ -1,7 +1,7 @@
 import React from 'react';
 
 const EmployeeCardSkeleton: React.FC = () => (
-  <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
+  <div className="bg-white rounded-[var(--radius-md)] p-4 border border-[var(--border)]">
     <div className="flex items-start justify-between mb-4">
       <div className="flex items-center gap-3">
         <div className="h-12 w-12 rounded-full bg-slate-200 animate-pulse" />

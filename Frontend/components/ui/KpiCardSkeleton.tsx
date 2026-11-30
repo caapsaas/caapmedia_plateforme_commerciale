@@ -1,7 +1,7 @@
 import React from 'react';
 
 const KpiCardSkeleton: React.FC = () => (
-  <div className="bg-white p-6 rounded-xl shadow-md flex flex-col justify-between">
+  <div className="bg-white p-6 rounded-[var(--radius-md)] flex flex-col justify-between border border-[var(--border)]">
     <div className="flex justify-between items-start">
       <div className="h-4 w-24 bg-slate-200 rounded animate-pulse" />
       <div className="h-8 w-8 bg-slate-200 rounded-full animate-pulse" />
