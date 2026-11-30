@@ -29,7 +29,11 @@ describe('LeadsService conversion', () => {
   const tx = {
     account: { upsert: jest.fn().mockResolvedValue(account) },
     opportunity: { create: jest.fn().mockResolvedValue(opportunity) },
-    lead: { delete: jest.fn() },
+    proforma: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    quoteRequest: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    lead: {
+      update: jest.fn().mockResolvedValue({ ...lead, convertedAt: new Date() }),
+    },
   };
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue(user) },
@@ -88,7 +92,17 @@ describe('LeadsService conversion', () => {
         stage: OpportunityStage.QUALIFICATION,
       },
     });
-    expect(tx.lead.delete).toHaveBeenCalledWith({ where: { id: lead.id } });
+    expect(tx.proforma.updateMany).toHaveBeenCalledWith({
+      where: { leadId: lead.id },
+      data: { contactId: contact.id, opportunityId: opportunity.id },
+    });
+    expect(tx.lead.update).toHaveBeenCalledWith({
+      where: { id: lead.id },
+      data: expect.objectContaining({
+        convertedContactId: contact.id,
+        convertedOpportunityId: opportunity.id,
+      }),
+    });
     expect(contacts.sendWelcomeEmail).toHaveBeenCalledTimes(1);
   });
 
@@ -97,7 +111,7 @@ describe('LeadsService conversion', () => {
     await expect(service.convert(lead.id, user)).rejects.toThrow(
       'Duplicate contact',
     );
-    expect(tx.lead.delete).not.toHaveBeenCalled();
+    expect(tx.lead.update).not.toHaveBeenCalled();
     expect(contacts.sendWelcomeEmail).not.toHaveBeenCalled();
   });
 

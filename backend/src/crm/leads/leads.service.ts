@@ -27,6 +27,9 @@ import { paginate, PaginatedResult } from 'src/common/pagination/pagination';
 import { withSubsidiaryScope } from 'src/common/utils/subsidiary-scope';
 import type { Lead } from '@prisma/client';
 
+// Réponse identique que l'email soit connu ou non (anti-énumération).
+const PUBLIC_QUOTE_RESPONSE = { success: true } as const;
+
 @Injectable()
 export class LeadsService {
   constructor(
@@ -43,9 +46,17 @@ export class LeadsService {
       where: { email: dto.email },
     });
     if (existing) {
-      throw new ConflictException(
-        `Un lead avec l'email "${dto.email}" existe déjà.`,
-      );
+      // Route non authentifiée : ne jamais modifier la fiche existante, ni la
+      // renvoyer. La demande est seulement rattachée au prospect.
+      await this.prisma.quoteRequest.create({
+        data: {
+          subsidiaryId: existing.subsidiaryId,
+          leadId: existing.id,
+          contactId: existing.convertedContactId,
+          ...this.toQuoteRequester(dto),
+        },
+      });
+      return PUBLIC_QUOTE_RESPONSE;
     }
 
     // Utilise le siège (première filiale par nom) comme filiale par défaut pour les leads publics.
@@ -58,17 +69,34 @@ export class LeadsService {
       );
     }
 
-    return this.prisma.lead.create({
+    await this.prisma.lead.create({
       data: {
         leadName: dto.leadName,
         company: dto.company,
         email: dto.email,
         phone: dto.phone,
         description: dto.description,
-        status: 'NEW' as any,
+        status: LeadStatus.NEW,
         subsidiaryId: defaultSubsidiary.id,
+        quoteRequests: {
+          create: {
+            subsidiaryId: defaultSubsidiary.id,
+            ...this.toQuoteRequester(dto),
+          },
+        },
       },
     });
+    return PUBLIC_QUOTE_RESPONSE;
+  }
+
+  private toQuoteRequester(dto: PublicQuoteRequestDto) {
+    return {
+      requesterName: dto.leadName,
+      requesterCompany: dto.company,
+      requesterEmail: dto.email,
+      requesterPhone: dto.phone,
+      notes: dto.description,
+    };
   }
 
   async create(createLeadDto: CreateLeadDto, user: User) {
@@ -154,7 +182,7 @@ export class LeadsService {
       hasGlobalScope: isSuperAdmin,
     };
     const where: Prisma.LeadWhereInput = withSubsidiaryScope(
-      {},
+      { convertedAt: null },
       scopeCtx,
       filterSubsidiaryId,
     );
@@ -282,6 +310,9 @@ export class LeadsService {
         );
       }
     }
+    if (lead.convertedAt) {
+      throw new BadRequestException('Cette piste a déjà été convertie.');
+    }
     if (lead.status !== LeadStatus.QUALIFIED)
       throw new BadRequestException('Only qualified leads can be converted.');
     if (!lead.email || !lead.phone) {
@@ -337,8 +368,26 @@ export class LeadsService {
         },
       });
 
-      // 4. Supprimer la lead convertie
-      await tx.lead.delete({ where: { id: lead.id } });
+      // 4. Rattacher proformas/devis existants puis conserver la piste en archivage converti
+      await tx.proforma.updateMany({
+        where: { leadId: lead.id },
+        data: {
+          contactId: contact.id,
+          ...(opportunity?.id ? { opportunityId: opportunity.id } : {}),
+        },
+      });
+      await tx.quoteRequest.updateMany({
+        where: { leadId: lead.id },
+        data: { contactId: contact.id },
+      });
+      await tx.lead.update({
+        where: { id: lead.id },
+        data: {
+          convertedContactId: contact.id,
+          convertedOpportunityId: opportunity.id,
+          convertedAt: new Date(),
+        },
+      });
 
       return {
         message: 'Lead converted successfully.',
