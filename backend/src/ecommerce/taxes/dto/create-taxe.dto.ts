@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -7,16 +8,20 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { PartialType } from '@nestjs/mapped-types';
+import { OmitType, PartialType } from '@nestjs/mapped-types';
+import { TaxKind } from '@prisma/client';
 
 export class CreateTaxDto {
   @IsString()
   @IsNotEmpty()
   taxRatesName: string;
 
+  @IsEnum(TaxKind)
+  kind: TaxKind;
+
   @IsNumber()
   @Min(0)
-  @Max(1) // Le taux est un pourcentage, donc entre 0 et 1 (ex: 0.1925 pour 19.25%)
+  @Max(1) // Fraction : 0.05 pour 5 %
   rate: number;
 
   @IsBoolean()
@@ -28,4 +33,7 @@ export class CreateTaxDto {
   description?: string;
 }
 
-export class UpdateTaxDto extends PartialType(CreateTaxDto) {}
+// Changer le type d'un taux déjà utilisé fausserait les documents et régimes liés.
+export class UpdateTaxDto extends PartialType(
+  OmitType(CreateTaxDto, ['kind'] as const),
+) {}

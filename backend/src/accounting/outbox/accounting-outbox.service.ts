@@ -44,6 +44,7 @@ export interface AccountingOutboxPayload {
   destinationAccountType?: AccountType;
   expenseCategory?: ExpenseCategory;
   withTva?: boolean;
+  taxAmount?: number;
   feesAmount?: number;
   declaredAmount?: number;
   receivedAmount?: number;

@@ -4,6 +4,7 @@ import { EntriesService } from '../entries/entries.service';
 import { PeriodsService } from '../periods/periods.service';
 import { MappingsService } from '../accounts/mappings.service';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
+import { DEFAULT_VAT_WHERE } from '../../ecommerce/taxes/tax-settings';
 
 export type OperationSource =
   | 'TREASURY_INCOME'
@@ -37,6 +38,7 @@ export interface JournalizationContext {
   destinationAccountType?: AccountType; // virement inter-comptes (TREASURY_TRANSFER)
   expenseCategory?: ExpenseCategory; // pour dépenses : catégorie SYSCOHADA
   withTva?: boolean; // inclure TVA dans l'écriture
+  taxAmount?: number; // vente : TVA réellement facturée (absente = aucune TVA)
   feesAmount?: number; // frais bancaires / opérateur retenus sur encaissement différé
   declaredAmount?: number; // remise de caisse avec écart : montant déclaré caisse
   receivedAmount?: number; // remise de caisse avec écart : montant compté coffre
@@ -157,7 +159,6 @@ export class JournalizationService {
 
   private requiresTvaRate(ctx: JournalizationContext): boolean {
     return (
-      ctx.sourceType === 'SALE_PAID' ||
       ctx.sourceType === 'EXPENSE_RECORD' ||
       (ctx.sourceType === 'TREASURY_EXPENSE' && !!ctx.withTva)
     );
@@ -165,7 +166,7 @@ export class JournalizationService {
 
   private async getDefaultTvaRate(): Promise<number> {
     const taxRate = await this.prisma.taxRate.findFirstOrThrow({
-      where: { isDefault: true },
+      where: DEFAULT_VAT_WHERE,
     });
     return Number(taxRate.rate);
   }
@@ -292,31 +293,30 @@ export class JournalizationService {
 
       // ── VENTE CLIENT (PAYÉE) ────────────────────────────────────────
       case 'SALE_PAID': {
-        const amountHT = amount / (1 + tvaRate);
-        const tvaAmount = amount - amountHT;
-        return {
-          journalCode: 'JV',
-          lines: [
-            {
-              accountNumber: mappings['SALES_CLIENT'] || '411000',
-              description: 'Vente client',
-              debitAmount: amount,
-              creditAmount: 0,
-            },
-            {
-              accountNumber: mappings['SALES_REVENUE'] || '706000',
-              description: 'Produit HT',
-              debitAmount: 0,
-              creditAmount: amountHT,
-            },
-            {
-              accountNumber: mappings['TVA_COLLECTEE'] || '443100',
-              description: `TVA collectée ${(tvaRate * 100).toFixed(2)}%`,
-              debitAmount: 0,
-              creditAmount: tvaAmount,
-            },
-          ],
-        };
+        const tvaAmount = ctx.taxAmount ?? 0;
+        const lines: BuiltLine[] = [
+          {
+            accountNumber: mappings['SALES_CLIENT'] || '411000',
+            description: 'Vente client',
+            debitAmount: amount,
+            creditAmount: 0,
+          },
+          {
+            accountNumber: mappings['SALES_REVENUE'] || '706000',
+            description: 'Produit HT',
+            debitAmount: 0,
+            creditAmount: amount - tvaAmount,
+          },
+        ];
+        if (tvaAmount > 0) {
+          lines.push({
+            accountNumber: mappings['TVA_COLLECTEE'] || '443100',
+            description: 'TVA collectée',
+            debitAmount: 0,
+            creditAmount: tvaAmount,
+          });
+        }
+        return { journalCode: 'JV', lines };
       }
 
       // ── DÉPENSE OPÉRATIONNELLE (ExpenseRecord) ──────────────────────

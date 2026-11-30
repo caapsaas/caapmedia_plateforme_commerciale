@@ -1,3 +1,4 @@
+import { getNetToPay } from '../../ecommerce/taxes/withholdings';
 import {
   Injectable,
   Optional,
@@ -1411,7 +1412,7 @@ export class TreasuryService {
       : new Prisma.Decimal(0);
     const nextStatus = nextPaid.isZero()
       ? PaymentStatus.UNPAID
-      : nextPaid.greaterThanOrEqualTo(order.totalAmount)
+      : nextPaid.greaterThanOrEqualTo(getNetToPay(order))
         ? PaymentStatus.PAID
         : PaymentStatus.PARTIALLY_PAID;
 
