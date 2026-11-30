@@ -1,7 +1,8 @@
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import React, { useState, useMemo } from 'react';
-import { Product, Contact, Order, CustomerPaymentMethod, TaxRate, ProductOptions } from '../../types';
+import { Product, Contact, Order, CustomerPaymentMethod, TaxRate, ProductOptions, DiscountType } from '../../types';
+import DiscountControl, { computeDiscountAmount } from '../common/DiscountControl';
 import IconCreditCard from '../icons/IconCreditCard';
 import IconMobilePayment from '../icons/IconMobilePayment';
 import IconCash from '../icons/IconCash';
@@ -29,11 +30,13 @@ import { SpecValues } from '../common/FormRenderer';
 import { ProductionCostResult } from '../ecommerce/ProductionCostModal';
 import { CartItem } from '../ecommerce/ShoppingCart';
 import ErpSelect from '../ui/ErpSelect';
+import { Button, PageHeader } from '../ui';
 
 // CartItem étendu pour la caisse : discount et assemblyPrice ajoutés pour la
 // gestion des remises et des coûts d'assemblage par ligne de panier.
 type CaisseCartItem = CartItem & {
     discount?: number;
+    discountType?: DiscountType;
     assemblyPrice?: number;
     productionSteps?: ProductionCostResult['steps'];
     productionSummary?: ProductionCostResult['summary'];
@@ -45,6 +48,9 @@ import EmptyState from '../ui/EmptyState';
 import { getOrders, recordOrderPayment, FindAllOrdersDto, getOrderPaymentAccounts, getFixedOrderPaymentMethod, getOrderOutstandingAmount, PaymentAccount } from '../../services/apiE-commerce/apiOrders';
 import { createDirectSale, CreateDirectSaleDto } from '../../services/apiE-commerce/apiSales';
 import { getTaxes } from '../../services/apiE-commerce/apitaxes';
+import { useVat } from '../../hooks/useVat';
+import { useWithholdings } from '../../hooks/useWithholdings';
+import WithholdingFields from '../common/WithholdingFields';
 import { LazyLoadImage } from 'react-lazy-load-image-component';
 import 'react-lazy-load-image-component/src/effects/blur.css';
 import { getImageUrl } from '../../utils/imageUtils';
@@ -75,7 +81,11 @@ const Caisse: React.FC = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [cart, setCart] = useState<CaisseCartItem[]>([]);
     const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
-    const [applyTax, setApplyTax] = useState(true);
+    const [vatRequested, setVatRequested] = useState(true);
+    const vat = useVat();
+    const applyTax = vat.isAvailable && vatRequested;
+    const [globalDiscount, setGlobalDiscount] = useState(0);
+    const [globalDiscountType, setGlobalDiscountType] = useState<DiscountType>('AMOUNT');
 
     // State for 'payment' mode
     const [loadedOrder, setLoadedOrder] = useState<Order | null>(null);
@@ -138,6 +148,9 @@ const Caisse: React.FC = () => {
             queryClient.invalidateQueries({ queryKey: ['sales'] });
             setOperationSuccess(true);
             setCart([]);
+            setGlobalDiscount(0);
+            setGlobalDiscountType('AMOUNT');
+            withholdings.load();
             setSelectedPaymentMethod(null);
             setSelectedContact(null);
             setTimeout(() => setOperationSuccess(false), 3000);
@@ -196,15 +209,28 @@ const Caisse: React.FC = () => {
         enabled: !!subsidiary && requiresAccount,
     });
 
-    // Calculs financiers respectant les principes métiers Ventes (Sous-total, TVA, Total TTC)
-    const subtotal = useMemo(() =>
-        cart.reduce((sum, item) => sum + (item.unitPrice * item.quantity - (item.discount || 0) + (item.assemblyPrice || 0)), 0),
+    // Calculs financiers respectant les principes métiers Ventes (Sous-total, remises, TVA, Total TTC)
+    const linesSubtotal = useMemo(() =>
+        Math.round(cart.reduce((sum, item) => {
+            const gross = item.unitPrice * item.quantity;
+            const discAmt = computeDiscountAmount(gross, item.discount || 0, item.discountType ?? 'AMOUNT');
+            return sum + Math.max(0, gross - discAmt + (item.assemblyPrice || 0));
+        }, 0) * 100) / 100,
         [cart]
     );
+    const globalDiscountAmount = useMemo(
+        () => computeDiscountAmount(linesSubtotal, globalDiscount, globalDiscountType),
+        [linesSubtotal, globalDiscount, globalDiscountType]
+    );
+    const subtotal = useMemo(
+        () => Math.max(0, Math.round((linesSubtotal - globalDiscountAmount) * 100) / 100),
+        [linesSubtotal, globalDiscountAmount]
+    );
 
-    const defaultTaxRate = useMemo(() => taxRates.find(t => t.isDefault) || { rate: 0, id: '' }, [taxRates]);
+    const defaultTaxRate = useMemo(() => taxRates.find(t => t.kind === 'VAT' && t.isDefault) || { rate: 0, id: '' }, [taxRates]);
     const taxAmount = useMemo(() => applyTax ? subtotal * defaultTaxRate.rate : 0, [subtotal, defaultTaxRate, applyTax]);
     const totalAmount = useMemo(() => subtotal + taxAmount, [subtotal, taxAmount]);
+    const withholdings = useWithholdings(subtotal, taxAmount, applyTax);
 
     // --- NEW SALE MODE LOGIC ---
     // Clic sur un service -> résolution workflow + schema spec et ouverture de la modale unifiée de commande
@@ -239,6 +265,8 @@ const Caisse: React.FC = () => {
                 product,
                 quantity,
                 unitPrice,
+                discount: 0,
+                discountType: 'AMOUNT',
                 totalPrice: result.summary.finalPrice,
                 specValues,
                 productionSteps: result.steps,
@@ -263,22 +291,24 @@ const Caisse: React.FC = () => {
 
             return currentCart.map(item => {
                 if (item.id !== cartItemId) return item;
-                const discount = item.discount || 0;
+                const gross = item.unitPrice * clampedQuantity;
+                const discAmt = computeDiscountAmount(gross, item.discount || 0, item.discountType ?? 'AMOUNT');
                 const assembly = item.assemblyPrice || 0;
-                const total = (item.unitPrice * clampedQuantity) - discount + assembly;
+                const total = Math.max(0, gross - discAmt + assembly);
                 return { ...item, quantity: clampedQuantity, totalPrice: total };
             });
         });
     };
 
-    const updateCartDiscount = (itemId: string, newDiscount: number) => {
+    const updateCartDiscount = (itemId: string, newDiscount: number, mode: DiscountType = 'AMOUNT') => {
         const discountVal = isNaN(newDiscount) ? 0 : Math.max(0, newDiscount);
         setCart(currentCart => currentCart.map(item => {
             if (item.id !== itemId) return item;
-            const lineDiscount = discountVal;
+            const gross = item.unitPrice * item.quantity;
+            const discAmt = computeDiscountAmount(gross, discountVal, mode);
             const assembly = item.assemblyPrice || 0;
-            const total = (item.unitPrice * item.quantity) - lineDiscount + assembly;
-            return { ...item, discount: lineDiscount, totalPrice: total };
+            const total = Math.max(0, gross - discAmt + assembly);
+            return { ...item, discount: discountVal, discountType: mode, totalPrice: total };
         }));
     };
 
@@ -286,9 +316,10 @@ const Caisse: React.FC = () => {
         const assemblyVal = isNaN(newAssemblyPrice) ? 0 : Math.max(0, newAssemblyPrice);
         setCart(currentCart => currentCart.map(item => {
             if (item.id !== itemId) return item;
-            const lineDiscount = item.discount || 0;
+            const gross = item.unitPrice * item.quantity;
+            const discAmt = computeDiscountAmount(gross, item.discount || 0, item.discountType ?? 'AMOUNT');
             const assembly = assemblyVal;
-            const total = (item.unitPrice * item.quantity) - lineDiscount + assembly;
+            const total = Math.max(0, gross - discAmt + assembly);
             return { ...item, assemblyPrice: assembly, totalPrice: total };
         }));
     };
@@ -306,7 +337,11 @@ const Caisse: React.FC = () => {
                 productName: item.product.name,
                 quantity: item.quantity,
                 unitPrice: item.unitPrice,
-                discount: item.discount || 0,
+                discount: computeDiscountAmount(
+                    item.unitPrice * item.quantity,
+                    item.discount || 0,
+                    item.discountType ?? 'AMOUNT',
+                ),
                 assemblyPrice: item.assemblyPrice || 0,
                 specValues: item.specValues,
                 productionSteps: item.productionSteps,
@@ -315,6 +350,9 @@ const Caisse: React.FC = () => {
             customerId: selectedContact.id,
             paymentMethod: selectedPaymentMethod,
             applyTax,
+            ...withholdings.choices,
+            globalDiscount,
+            globalDiscountType,
             bankAccountId: isBankingPayment ? selectedBankAccountId : undefined,
             cashRegisterId: isCashPayment ? selectedBankAccountId : undefined,
             transactionReference: isBankingPayment && transactionReference ? transactionReference : undefined,
@@ -400,11 +438,13 @@ const Caisse: React.FC = () => {
     if (isLoadingProducts || isLoadingContacts || isLoadingOrders) {
         return (
             <div className="h-full flex flex-col">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-3xl font-bold text-slate-800">{t('cashRegister.title')}</h2>
-                </div>
+                <PageHeader
+                    className="mb-5"
+                    breadcrumbs={[{ label: 'Commerce & Clients' }, { label: t('cashRegister.title') }]}
+                    title={t('cashRegister.title')}
+                />
                 <div className="flex-grow grid grid-cols-12 gap-6 h-full">
-                    <div className="col-span-12 lg:col-span-7 bg-white p-6 rounded-xl shadow-md">
+                    <div className="col-span-12 lg:col-span-7 bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                         <div className="h-9 w-full bg-slate-100 rounded-full animate-pulse mb-4" />
                         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
                             {Array.from({ length: 8 }).map((_, i) => (
@@ -416,7 +456,7 @@ const Caisse: React.FC = () => {
                             ))}
                         </div>
                     </div>
-                    <div className="col-span-12 lg:col-span-5 bg-white p-6 rounded-xl shadow-md">
+                    <div className="col-span-12 lg:col-span-5 bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                         <div className="h-6 w-40 bg-slate-100 rounded animate-pulse mb-4" />
                         <div className="h-9 w-full bg-slate-100 rounded-lg animate-pulse" />
                     </div>
@@ -427,16 +467,23 @@ const Caisse: React.FC = () => {
 
     return (
         <div className="h-[calc(100vh-100px)] flex flex-col overflow-hidden space-y-4">
-            <div className="flex justify-between items-center flex-shrink-0">
-                <h2 className="text-2xl font-bold text-slate-800">{t('cashRegister.title')}</h2>
-                <button onClick={() => setIsOrderSelectionModalOpen(true)} className="flex items-center space-x-2 px-4 py-2 bg-slate-600 text-white text-sm font-semibold rounded-md hover:bg-slate-700 transition-colors">
-                    <IconSearchDocument className="h-5 w-5" />
-                    <span>{t('cashRegister.findOrder')}</span>
-                </button>
-            </div>
+            <PageHeader
+                className="flex-shrink-0"
+                breadcrumbs={[{ label: 'Commerce & Clients' }, { label: t('cashRegister.title') }]}
+                title={t('cashRegister.title')}
+                actions={
+                    <Button
+                        variant="outline"
+                        leftIcon={<IconSearchDocument className="h-4 w-4" />}
+                        onClick={() => setIsOrderSelectionModalOpen(true)}
+                    >
+                        {t('cashRegister.findOrder')}
+                    </Button>
+                }
+            />
             <div className="flex-grow grid grid-cols-12 gap-6 min-h-0 overflow-hidden">
                 {/* Product/Order Details Panel (Left) */}
-                <div className="col-span-12 lg:col-span-7 bg-white p-5 rounded-xl shadow-md flex flex-col min-h-0 overflow-hidden">
+                <div className="col-span-12 lg:col-span-7 bg-white p-5 rounded-[var(--radius-md)] flex flex-col min-h-0 overflow-hidden border border-[var(--border)]">
                     {mode === 'new_sale' ? (
                         <>
                             <div className="relative mb-3 flex-shrink-0">
@@ -524,7 +571,7 @@ const Caisse: React.FC = () => {
                 </div>
 
                 {/* Cart and Payment Panel (Right) */}
-                <div className="col-span-12 lg:col-span-5 bg-white p-5 rounded-xl shadow-md flex flex-col min-h-0 overflow-hidden">
+                <div className="col-span-12 lg:col-span-5 bg-white p-5 rounded-[var(--radius-md)] flex flex-col min-h-0 overflow-hidden border border-[var(--border)]">
                     {operationSuccess ? renderSuccessMessage() : (
                     <>
                         {mode === 'new_sale' ? (
@@ -538,7 +585,7 @@ const Caisse: React.FC = () => {
                             {(mode === 'new_sale' && cart.length === 0) ? <p className="h-full flex items-center justify-center text-slate-400 text-sm">{t('cashRegister.cartEmpty')}</p> : (
                                 <ul className="divide-y divide-slate-100">
                                     {mode === 'new_sale' ? cart.map(item => (
-                                        <li key={item.id} className="py-2.5 space-y-1.5 border-b border-slate-100 last:border-0">
+                                        <li key={item.id} className="py-2.5 space-y-2 border-b border-slate-100 last:border-0">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
                                                     <p className="font-semibold text-xs text-slate-800 leading-tight">{item.product.name}</p>
@@ -553,31 +600,25 @@ const Caisse: React.FC = () => {
                                                     </button>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-3 text-[11px] pt-1">
-                                                <div className="flex items-center space-x-1.5">
-                                                    <span className="text-slate-500">{t('newOrder.discount')}:</span>
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        step="0.01"
-                                                        value={item.discount || ''}
-                                                        onChange={(e) => updateCartDiscount(item.id, parseFloat(e.target.value))}
-                                                        className="w-16 p-0.5 text-center text-xs border border-slate-200 rounded text-slate-700 bg-slate-50 focus:bg-white"
-                                                        placeholder="0"
-                                                    />
-                                                </div>
-                                                <div className="flex items-center space-x-1.5">
-                                                    <span className="text-slate-500">{t('newOrder.assemblyPrice')}:</span>
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        step="0.01"
-                                                        value={item.assemblyPrice || ''}
-                                                        onChange={(e) => updateCartAssemblyPrice(item.id, parseFloat(e.target.value))}
-                                                        className="w-16 p-0.5 text-center text-xs border border-slate-200 rounded text-slate-700 bg-slate-50 focus:bg-white"
-                                                        placeholder="0"
-                                                    />
-                                                </div>
+                                            <DiscountControl
+                                                compact
+                                                label={t('newOrder.discount')}
+                                                grossAmount={item.unitPrice * item.quantity}
+                                                discount={item.discount || 0}
+                                                discountType={item.discountType ?? 'AMOUNT'}
+                                                onChange={(val, mode) => updateCartDiscount(item.id, val, mode)}
+                                            />
+                                            <div className="flex items-center space-x-1.5 text-[11px]">
+                                                <span className="text-slate-500">{t('newOrder.assemblyPrice')}:</span>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="0.01"
+                                                    value={item.assemblyPrice || ''}
+                                                    onChange={(e) => updateCartAssemblyPrice(item.id, parseFloat(e.target.value))}
+                                                    className="w-20 p-0.5 text-center text-xs border border-slate-200 rounded text-slate-700 bg-slate-50 focus:bg-white"
+                                                    placeholder="0"
+                                                />
                                             </div>
                                         </li>
                                     )) : null}
@@ -586,27 +627,48 @@ const Caisse: React.FC = () => {
                         </div>
                         <div className="border-t pt-3 mt-3 space-y-3 flex-shrink-0">
                             {mode === 'new_sale' ? (
-                                <div className="space-y-1.5 text-xs border-b pb-2">
+                                <div className="space-y-2 text-xs border-b pb-2">
+                                    {cart.length > 0 && (
+                                        <DiscountControl
+                                            allowTargetPrice
+                                            compact
+                                            label="Remise globale panier"
+                                            grossAmount={linesSubtotal}
+                                            discount={globalDiscount}
+                                            discountType={globalDiscountType}
+                                            onChange={(val, mode) => {
+                                                setGlobalDiscount(val);
+                                                setGlobalDiscountType(mode);
+                                            }}
+                                        />
+                                    )}
+                                    {globalDiscountAmount > 0 && (
+                                        <div className="flex justify-between text-emerald-700 font-medium">
+                                            <span>Remise globale</span>
+                                            <span>-{formatCurrency(globalDiscountAmount)}</span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between text-slate-600">
                                         <span>Sous-total HT</span>
                                         <span className="font-semibold">{formatCurrency(subtotal)}</span>
                                     </div>
-                                    <div className="flex items-center justify-between">
+                                    {vat.isAvailable && <div className="flex items-center justify-between">
                                         <label className="flex items-center space-x-2 text-slate-600 cursor-pointer select-none">
                                             <input
                                                 type="checkbox"
                                                 checked={applyTax}
-                                                onChange={e => setApplyTax(e.target.checked)}
+                                                onChange={e => setVatRequested(e.target.checked)}
                                                 className="rounded text-[#c6e911] focus:ring-[#c6e911] h-3.5 w-3.5"
                                             />
-                                            <span>Appliquer la TVA ({defaultTaxRate.rate ? `${(defaultTaxRate.rate * 100).toFixed(0)}%` : 'TVA'})</span>
+                                            <span>Appliquer la TVA ({defaultTaxRate.rate ? `${(defaultTaxRate.rate * 100).toFixed(2)}%` : 'TVA'})</span>
                                         </label>
                                         <span className="text-slate-600 font-semibold">{formatCurrency(taxAmount)}</span>
-                                    </div>
+                                    </div>}
                                     <div className="flex justify-between font-bold text-base text-slate-800 pt-1 border-t border-slate-100">
                                         <span>Total TTC</span>
                                         <span className="text-slate-900">{formatCurrency(totalAmount)}</span>
                                     </div>
+                                    <WithholdingFields withholdings={withholdings} totalAmount={totalAmount} />
                                 </div>
                             ) : loadedOrder && (
                                 <div className="space-y-2 text-sm">

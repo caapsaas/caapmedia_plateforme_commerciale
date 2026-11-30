@@ -1,3 +1,5 @@
+import WithholdingSummary from '../components/common/WithholdingSummary';
+import { getNetToPay } from '../utils/netToPay';
 import React from 'react';
 import { Order, Subsidiary, Contact } from '../types';
 import { useI18n } from '../i18n';
@@ -98,19 +100,22 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
                         <span className="text-slate-600">{t('invoice.subtotal')}:</span>
                         <span className="font-medium text-slate-800">{formatCurrency(order.subtotal)}</span>
                     </div>
-                    <div className="flex justify-between py-1">
-                        <span className="text-slate-600">{t('invoice.tax')} ({(order.taxRateValue * 100).toFixed(2)}%):</span>
-                        <span className="font-medium text-slate-800">{formatCurrency(order.taxAmount)}</span>
-                    </div>
+                    {order.applyTax !== false && (
+                        <div className="flex justify-between py-1">
+                            <span className="text-slate-600">{t('invoice.tax')} ({(order.taxRateValue * 100).toFixed(2)}%):</span>
+                            <span className="font-medium text-slate-800">{formatCurrency(order.taxAmount)}</span>
+                        </div>
+                    )}
                     <div className="flex justify-between py-2 border-t-2 border-slate-300 mt-2">
                         <span className="font-bold text-lg text-slate-900">{t('invoice.totalTTC')}:</span>
                         <span className="font-bold text-lg text-slate-900">{formatCurrency(order.totalAmount)}</span>
                     </div>
+                    <WithholdingSummary document={order} />
                 </div>
             </div>
 
             <p className="text-sm text-slate-600 italic mb-8">
-                {t('invoice.amountInWords', { amount: amountToWordsFcfa(order.totalAmount) })}
+                {t('invoice.amountInWords', { amount: amountToWordsFcfa(getNetToPay(order)) })}
             </p>
 
             {subsidiary.bankDetails && (

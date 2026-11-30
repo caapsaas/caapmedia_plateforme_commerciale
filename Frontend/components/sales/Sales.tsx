@@ -1,3 +1,4 @@
+import { getNetToPay } from '../../utils/netToPay';
 import { isSuperAdmin as hasSuperAdminRole } from '../../utils/isSuperAdmin';
 import { useOrderNotificationSelection } from '../../hooks/useOrderNotificationSelection';
 import React, { useState, useMemo, useRef, useEffect } from "react";
@@ -72,6 +73,10 @@ type SalesRepOrderPayload = {
   taxAmount?: number;
   totalAmount?: number;
   applyTax?: boolean;
+  applyAir?: boolean;
+  applyVatWithholding?: boolean;
+  globalDiscount?: number;
+  globalDiscountType?: Order['globalDiscountType'];
 };
 
 const initialFilterState: FindAllOrdersDto = { period: "all_time" };
@@ -322,6 +327,10 @@ const Sales: React.FC = () => {
       taxAmount: newOrderData.taxAmount,
       totalAmount: newOrderData.totalAmount,
       applyTax: newOrderData.applyTax,
+      applyAir: newOrderData.applyAir,
+      applyVatWithholding: newOrderData.applyVatWithholding,
+      globalDiscount: newOrderData.globalDiscount,
+      globalDiscountType: newOrderData.globalDiscountType,
     };
 
     // Capturer les données pour enrichir la réponse de l'API (via ref pour éviter race condition)
@@ -466,7 +475,7 @@ const Sales: React.FC = () => {
               onClick={() => setShowOrderHistory(!showOrderHistory)}
               className="w-full p-4 text-left flex justify-between items-center"
             >
-              <h3 className="text-xl font-semibold text-slate-800">
+              <h3 className="text-base font-semibold text-slate-900">
                 {t("sales.orderHistoryTitle")}
               </h3>
               <IconChevronDown
@@ -625,8 +634,8 @@ const Sales: React.FC = () => {
                   <div className="w-full overflow-x-auto">
                     <div className="min-w-max w-full">
                       {isLoadingOrders ? (
-                        <table className="w-full text-sm text-left text-slate-500">
-                          <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                        <table className="w-full text-[13px] text-left text-slate-700">
+                          <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                             <tr>
                               <th className="px-3 py-3 bg-slate-50 w-8"></th>
                               <th className="px-4 py-3 bg-slate-50 whitespace-nowrap">{t("order.orderId")}</th>
@@ -657,8 +666,8 @@ const Sales: React.FC = () => {
                         </table>
                       ) : (
                         <>
-                          <table className="w-full text-sm text-left text-slate-500">
-                            <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                          <table className="w-full text-[13px] text-left text-slate-700">
+                            <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                               <tr>
                                 <th scope="col" className="px-3 py-3 bg-slate-50 whitespace-nowrap"></th>
                                 <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">{t("order.orderId")}</th>
@@ -691,21 +700,21 @@ const Sales: React.FC = () => {
                                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                                         </svg>
                                       </td>
-                                      <td className="px-6 py-4 font-semibold text-slate-800">{order.id}</td>
-                                      <td className="px-6 py-4 truncate max-w-[200px]">{order.customerName}</td>
-                                      <td className="px-6 py-4">{formatDate(order.orderDate ?? order.date)}</td>
-                                      <td className="px-6 py-4 text-right font-bold">
+                                      <td className="px-4 py-3 font-semibold text-slate-800">{order.id}</td>
+                                      <td className="px-4 py-3 truncate max-w-[200px]">{order.customerName}</td>
+                                      <td className="px-4 py-3">{formatDate(order.orderDate ?? order.date)}</td>
+                                      <td className="px-4 py-3 text-right font-bold">
                                         {formatCurrency(order.totalAmount)}
-                                        {order.amountPaid > 0 && order.amountPaid < order.totalAmount && (
+                                        {order.amountPaid > 0 && order.amountPaid < getNetToPay(order) && (
                                           <div className="text-xs text-green-600 font-normal">
                                             Payé: {formatCurrency(order.amountPaid)}
                                           </div>
                                         )}
                                       </td>
-                                      <td className="px-6 py-4 text-right text-slate-500">
+                                      <td className="px-4 py-3 text-right text-slate-500">
                                         {formatCurrency(order.taxAmount)}
                                       </td>
-                                      <td className="px-6 py-4 text-center">
+                                      <td className="px-4 py-3 text-center">
                                         <div className="flex items-center justify-center gap-2">
                                           {hasStatusIssue ? '—' : (
                                             <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getPaymentStatusClass(order.paymentStatus)}`}>
@@ -719,7 +728,7 @@ const Sales: React.FC = () => {
                                           )}
                                         </div>
                                       </td>
-                                      <td className="px-6 py-4 text-center">
+                                      <td className="px-4 py-3 text-center">
                                         <div className="flex items-center justify-center gap-2">
                                           <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getOrderStatusClass(order.status)}`}>
                                             {t(`order.status_${order.status}`)}
@@ -850,12 +859,12 @@ const Sales: React.FC = () => {
           </div>
 
           {/* Top Selling Products Section */}
-          <div className="bg-white rounded-xl shadow-md">
+          <div className="bg-white rounded-[var(--radius-md)] border border-[var(--border)]">
             <button
               onClick={() => setShowTopProducts(!showTopProducts)}
               className="w-full p-4 text-left flex justify-between items-center"
             >
-              <h3 className="text-xl font-semibold text-slate-800">
+              <h3 className="text-base font-semibold text-slate-900">
                 {t("sales.topSellingProducts.title")}
               </h3>
               <IconChevronDown
@@ -865,16 +874,16 @@ const Sales: React.FC = () => {
             {showTopProducts && (
               <div className="p-6 pt-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                  <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                       <tr>
-                        <th className="px-6 py-3">
+                        <th className="px-4 py-2.5">
                           {t("sales.topSellingProducts.product")}
                         </th>
-                        <th className="px-6 py-3 text-center">
+                        <th className="px-4 py-2.5 text-center">
                           {t("sales.topSellingProducts.quantity")}
                         </th>
-                        <th className="px-6 py-3 text-right">
+                        <th className="px-4 py-2.5 text-right">
                           {t("sales.topSellingProducts.revenue")}
                         </th>
                       </tr>
@@ -883,15 +892,15 @@ const Sales: React.FC = () => {
                       {topSellingProducts.map((p) => (
                         <tr
                           key={p.productName}
-                          className="bg-white border-b hover:bg-slate-50"
+                          className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50"
                         >
-                          <td className="px-6 py-4 font-semibold">
+                          <td className="px-4 py-3 font-semibold">
                             {p.productName}
                           </td>
-                          <td className="px-6 py-4 text-center">
+                          <td className="px-4 py-3 text-center">
                             {p.quantity}
                           </td>
-                          <td className="px-6 py-4 text-right font-bold">
+                          <td className="px-4 py-3 text-right font-bold">
                             {formatCurrency(p.totalRevenue)}
                           </td>
                         </tr>
@@ -907,7 +916,7 @@ const Sales: React.FC = () => {
 
       {activeTab === "new" && (
         isLoadingProducts ? (
-          <div className="bg-white rounded-xl shadow-md p-6 space-y-3">
+          <div className="bg-white rounded-[var(--radius-md)] p-6 space-y-3 border border-[var(--border)]">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="h-14 bg-slate-100 rounded animate-pulse" style={{ opacity: 1 - i * 0.15 }} />
             ))}

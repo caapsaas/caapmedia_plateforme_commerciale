@@ -1,3 +1,4 @@
+import { getOrderOutstandingAmount } from '../../services/apiE-commerce/apiOrders';
 import React, { useMemo, useState } from 'react';
 import { Subsidiary, CreditAccount, UserRole } from '../../types';
 import { getCustomerReceivables, CustomerReceivablesStats } from '../../services/apiStatistic/apiFinanceStats';
@@ -88,7 +89,7 @@ const CreditManagement: React.FC<CreditManagementProps> = ({ subsidiary }) => {
                 id: order.id,
                 clientName: order.customerName,
                 companyName: client?.company || '',
-                balance: order.totalAmount - order.amountPaid, // Solde restant dû
+                balance: getOrderOutstandingAmount(order), // Solde restant dû
                 lastPaymentDate: order.paymentStatus === PaymentStatus.PARTIALLY_PAID ? order.paymentDueDate : '', // Date d'échéance pour partiellement payées
                 orderDate: order.date, // Date de la commande
                 paymentDueDate: order.paymentDueDate, // Date d'échéance de paiement
@@ -256,14 +257,14 @@ const CreditManagement: React.FC<CreditManagementProps> = ({ subsidiary }) => {
                 </div>
 
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left text-slate-500">
-                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                    <table className="w-full text-[13px] text-left text-slate-700">
+                        <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                             <tr>
-                                <th scope="col" className="px-6 py-3">{t('credit.customerName')}</th>
-                                <th scope="col" className="px-6 py-3">{t('credit.company')}</th>
-                                <th scope="col" className="px-6 py-3">{t('credit.lastPaymentDate')}</th>
-                                <th scope="col" className="px-6 py-3 text-right">{t('credit.balanceDue')}</th>
-                                <th scope="col" className="px-6 py-3 text-center no-print">{t('common.actions')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('credit.customerName')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('credit.company')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('credit.lastPaymentDate')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-right">{t('credit.balanceDue')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-center no-print">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -271,12 +272,12 @@ const CreditManagement: React.FC<CreditManagementProps> = ({ subsidiary }) => {
                                 <TableSkeleton rows={5} columns={5} />
                             ) : filteredCredits.length > 0 ? (
                                 pageCredits.map((account) => (
-                                    <tr key={`credit-${account.id}-${account.clientName}`} className="bg-white border-b hover:bg-slate-50">
-                                        <td className="px-6 py-4 font-medium text-slate-900">{account.clientName}</td>
-                                        <td className="px-6 py-4">{account.companyName}</td>
-                                        <td className="px-6 py-4">{account.lastPaymentDate ? new Date(account.lastPaymentDate).toLocaleDateString('fr-FR') : t('common.notAvailable')}</td>
-                                        <td className="px-6 py-4 text-right font-bold text-red-600">{formatCurrency(account.balance)}</td>
-                                        <td className="px-6 py-4 text-center no-print">
+                                    <tr key={`credit-${account.id}-${account.clientName}`} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                        <td className="px-4 py-3 font-medium text-slate-900">{account.clientName}</td>
+                                        <td className="px-4 py-3">{account.companyName}</td>
+                                        <td className="px-4 py-3">{account.lastPaymentDate ? new Date(account.lastPaymentDate).toLocaleDateString('fr-FR') : t('common.notAvailable')}</td>
+                                        <td className="px-4 py-3 text-right font-bold text-red-600">{formatCurrency(account.balance)}</td>
+                                        <td className="px-4 py-3 text-center no-print">
                                             <button onClick={() => handleViewDetails(account)} className="font-medium text-[#c6e911] hover:text-[#adc40f] mr-4"><IconEye className="h-4 w-4" /></button>
                                             {canRecordPayment && (
                                                 <button onClick={() => handleRecordPayment(account)} className="font-medium text-green-600 hover:text-green-800"><IconCash className="h-4 w-4" /></button>

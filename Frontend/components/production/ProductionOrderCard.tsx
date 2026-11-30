@@ -27,12 +27,16 @@ const ProductionOrderCard: React.FC<ProductionOrderCardProps> = ({ order, onDrag
             draggable={!readOnly}
             onDragStart={readOnly ? undefined : onDragStart}
             onClick={() => onViewDetails(order)}
-            className={`bg-white rounded-md shadow p-4 border-l-4 border-blue-500 hover:shadow-lg transition-shadow ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}
+            className={`px-3 py-3 hover:bg-slate-50 ${readOnly ? 'cursor-pointer' : 'cursor-grab'}`}
         >
-            <div className="flex justify-between items-start">
-                <h4 className="font-bold text-slate-800 pr-2">{order.id}</h4>
-            </div>
-            <p className="text-sm font-semibold text-slate-600">{order.customerName}</p>
+            <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onViewDetails(order); }}
+                className="break-words text-left text-[13px] font-medium text-slate-900 hover:underline"
+            >
+                {order.customerName}
+            </button>
+            <p className="break-all text-xs text-slate-500">{order.id}</p>
             <p className="text-xs text-slate-500 mt-2 truncate" title={itemSummary}>
                 {itemSummary}
             </p>
