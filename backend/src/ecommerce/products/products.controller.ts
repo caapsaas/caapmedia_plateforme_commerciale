@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -23,7 +24,9 @@ import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
 import { RoleGuard } from 'src/common/auth/role/role.guard';
 import { Roles } from 'src/common/auth/role/role.decorator';
 import { UserRole } from '@prisma/client';
+import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto';
+import { ReplacePricingTiersDto } from './dto/pricing-tiers.dto';
 import { FILE_UPLOAD_CONFIG } from 'src/common/constants/file-upload.const';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
@@ -237,5 +240,34 @@ export class ProductsController {
   )
   remove(@Param('id') id: string) {
     return this.productsService.remove(id);
+  }
+
+  /**
+   * Grilles tarifaires indicatives par paliers de quantité.
+   */
+  @Get(':id/pricing-tiers')
+  @UseGuards(JwtAuthGuard)
+  getPricingTiers(
+    @Param('id') id: string,
+    @Req() req: { user: JwtUser },
+    @Query('subsidiaryId') subsidiaryId?: string,
+  ) {
+    return this.productsService.getPricingTiers(id, req.user, subsidiaryId);
+  }
+
+  @Put(':id/pricing-tiers')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.COMMERCIAL)
+  replacePricingTiers(
+    @Param('id') id: string,
+    @Body() dto: ReplacePricingTiersDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    return this.productsService.replacePricingTiers(
+      id,
+      dto.tiers,
+      req.user,
+      dto.subsidiaryId,
+    );
   }
 }
