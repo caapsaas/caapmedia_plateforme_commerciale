@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator, Check, Minus, Percent, Plus, Search, Sparkles } from 'lucide-react';
+import { Check, Minus, Plus, Search } from 'lucide-react';
 import { TaxRate, UserRole } from '../../types';
 import { useI18n } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
@@ -9,20 +9,15 @@ import IconEdit from '../icons/IconEdit';
 import IconDelete from '../icons/IconDelete';
 import ConfirmationModal from '../common/ConfirmationModal';
 import TaxFormModal from './TaxFormModal';
+import TaxSettingsPanel from './TaxSettingsPanel';
+import TaxRegimesPanel from './TaxRegimesPanel';
+import { getApiErrorMessage } from '../../utils/apiError';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getTaxes, createTax, updateTax, deleteTax } from '../../services/apiE-commerce/apitaxes';
 import { updateSubsidiary } from '../../services/apiCommon/apiSubsidiaries';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
-
-const IS_PRESETS = [
-  { label: 'Exonéré (0%)', value: 0 },
-  { label: 'PME (15%)', value: 15 },
-  { label: 'Simplifié (28%)', value: 28 },
-  { label: 'Réel (30%)', value: 30 },
-  { label: 'Standard (33%)', value: 33 },
-];
 
 const SIM_BASES = [50000, 100000, 500000, 1000000];
 
@@ -61,7 +56,7 @@ const TaxManagement: React.FC = () => {
 
   useEffect(() => {
     if (!simTaxId && taxRates.length > 0) {
-      const def = taxRates.find((r) => r.isDefault) ?? taxRates[0];
+      const def = taxRates.find((r) => r.kind === 'VAT' && r.isDefault);
       if (def) setSimTaxId(def.id);
     }
   }, [taxRates, simTaxId]);
@@ -78,21 +73,32 @@ const TaxManagement: React.FC = () => {
 
   const { pageItems: pageTaxRates, meta: taxMeta, setPage } = useClientPagination(filteredTaxRates, 8);
 
+  // Les taux et régimes déterminent les taxes proposées sur les documents.
+  const invalidateTaxes = () => {
+    for (const key of ['taxes', 'tax-settings', 'tax-regimes']) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+  const showError = (error: unknown) =>
+    toast.error(getApiErrorMessage(error, t('taxConfig.error')));
+
   const { mutate: saveTaxMutate } = useMutation({
     mutationFn: (taxData: Omit<TaxRate, 'id'> & { id?: string }) =>
       taxData.id ? updateTax(taxData.id, taxData) : createTax(taxData),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['taxes'] });
+      invalidateTaxes();
       handleCloseModals();
     },
+    onError: showError,
   });
 
   const { mutate: deleteTaxMutate } = useMutation({
     mutationFn: deleteTax,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['taxes'] });
+      invalidateTaxes();
       handleCloseModals();
     },
+    onError: showError,
   });
 
   const handleCloseModals = () => {
@@ -101,7 +107,8 @@ const TaxManagement: React.FC = () => {
     setEditingTax(null);
   };
 
-  const activeSimTax = taxRates.find((r) => r.id === simTaxId) ?? taxRates[0] ?? null;
+  // Le simulateur HT → TTC n'a de sens que pour la TVA.
+  const activeSimTax = taxRates.find((r) => r.kind === 'VAT' && r.id === simTaxId) ?? null;
   const simTaxAmount = activeSimTax ? Math.round(simBase * activeSimTax.rate) : 0;
   const simTtc = simBase + simTaxAmount;
 
@@ -127,25 +134,6 @@ const TaxManagement: React.FC = () => {
               <span className="px-3 py-1 rounded-full bg-[#F4FCE3] border border-[#D9F19C] text-[#2F3E00] text-sm font-bold tabular-nums shrink-0">
                 {isRateValue.toFixed(2)} %
               </span>
-            </div>
-
-            {/* Pilules régimes fiscaux */}
-            <div className="flex flex-wrap gap-1.5">
-              {IS_PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  disabled={!canEditIsRate}
-                  onClick={() => setIsRateValue(preset.value)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                    Math.abs(isRateValue - preset.value) < 0.01
-                      ? 'bg-slate-900 text-white font-semibold'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
             </div>
 
             {/* Curseur + stepper + Enregistrer */}
@@ -195,8 +183,7 @@ const TaxManagement: React.FC = () => {
         {/* Simulateur live HT → TVA → TTC */}
         <div className={`${subsidiary ? 'lg:col-span-5' : 'lg:col-span-12'} bg-white p-5 sm:p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4`}>
           <div className="flex items-center gap-2">
-            <Calculator className="h-4 w-4 text-[#65A30D]" />
-            <h3 className="text-sm font-semibold text-slate-900">Simulateur fiscal en direct</h3>
+            <h3 className="text-sm font-semibold text-slate-900">Simulateur de TVA</h3>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -233,12 +220,14 @@ const TaxManagement: React.FC = () => {
         </div>
       </div>
 
-      {/* Catalogue de Taxes sous forme de cartes tactiles */}
+      <TaxSettingsPanel />
+      <TaxRegimesPanel taxRates={taxRates} />
+
       <div className="bg-white p-5 sm:p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">{t('configuration.taxManagement')}</h3>
-            <p className="text-xs text-slate-500">Cliquez sur une règle fiscale pour la tester dans le simulateur.</p>
+            <p className="text-xs text-slate-500">{t('taxConfig.ratesHelp')}</p>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="relative">
@@ -299,16 +288,12 @@ const TaxManagement: React.FC = () => {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="h-8 w-8 rounded-[var(--radius-sm)] bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                          <Percent className="h-4 w-4" />
-                        </span>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-900 truncate">{tax.taxRatesName}</p>
-                          {tax.isDefault && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#4D6100]">
-                              <Sparkles className="h-2.5 w-2.5" /> Par défaut
-                            </span>
-                          )}
+                          <p className="text-[11px] text-slate-500">
+                            {t(`taxConfig.kinds.${tax.kind}`)}
+                            {tax.isDefault && ` · ${t('taxConfig.default')}`}
+                          </p>
                         </div>
                       </div>
                       <span className="text-lg font-bold tabular-nums text-slate-900 shrink-0">
@@ -318,7 +303,7 @@ const TaxManagement: React.FC = () => {
 
                     <div className="flex items-center justify-between pt-2 border-t border-[var(--border)]">
                       <span className="text-[11px] text-slate-400 truncate max-w-[160px]">
-                        {tax.description || 'Règle fiscale active'}
+                        {tax.description}
                       </span>
                       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                         <button

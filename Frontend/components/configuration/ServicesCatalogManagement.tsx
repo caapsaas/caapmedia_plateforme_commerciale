@@ -15,7 +15,9 @@ import IconSettings from '../icons/IconSettings';
 import IconArrowLeft from '../icons/IconArrowLeft';
 import IconImage from '../icons/IconImage';
 import ServiceFormModal from './ServiceFormModal';
+import PricingTiersModal from './PricingTiersModal';
 import ConfirmationModal from '../common/ConfirmationModal';
+import { Layers } from 'lucide-react';
 import ProductSpecBuilder from './ProductSpecBuilder/ProductSpecBuilder';
 import { getProductsPaginated, createProduct, updateProduct, deleteProduct } from '../../services/apiE-commerce/apiProducts';
 import TableSkeleton from '../ui/TableSkeleton';
@@ -35,6 +37,7 @@ const ServicesCatalogManagement: React.FC = () => {
     const [editingItem, setEditingItem] = useState<Product | null>(null);
     const [deletingItem, setDeletingItem] = useState<Product | null>(null);
     const [builderTarget, setBuilderTarget] = useState<Product | null>(null);
+    const [pricingTarget, setPricingTarget] = useState<Product | null>(null);
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState('');
 
@@ -83,7 +86,7 @@ const ServicesCatalogManagement: React.FC = () => {
 
     if (builderTarget) {
         return (
-            <div className="bg-white p-6 rounded-xl shadow-md">
+            <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                 <button
                     onClick={() => setBuilderTarget(null)}
                     className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 mb-4"
@@ -98,10 +101,10 @@ const ServicesCatalogManagement: React.FC = () => {
     if (isError) return <div>Erreur lors du chargement des services.</div>;
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('configuration.services')}</h3>
-                <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                <h3 className="text-base font-semibold text-slate-900">{t('configuration.services')}</h3>
+                <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                     <IconPlus className="h-4 w-4" />
                     <span>{t('configuration.addService')}</span>
                 </button>
@@ -116,14 +119,14 @@ const ServicesCatalogManagement: React.FC = () => {
                 />
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('configuration.serviceForm.images')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.serviceForm.name')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.serviceForm.category')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('configuration.serviceForm.isActive')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.serviceForm.images')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.serviceForm.name')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.serviceForm.category')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('configuration.serviceForm.isActive')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -136,8 +139,8 @@ const ServicesCatalogManagement: React.FC = () => {
                                 </td>
                             </tr>
                         ) : services.map(item => (
-                            <tr key={item.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4">
+                            <tr key={item.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                <td className="px-4 py-3">
                                     <div className={`h-10 w-10 flex items-center justify-center rounded-lg border overflow-hidden ${item.productImages?.[0] ? 'border-slate-200 bg-slate-100' : 'border-dashed border-slate-300 text-slate-300'}`}>
                                         {item.productImages?.[0] ? (
                                             <LazyLoadImage
@@ -153,15 +156,18 @@ const ServicesCatalogManagement: React.FC = () => {
                                         )}
                                     </div>
                                 </td>
-                                <td className="px-6 py-4 font-semibold">{item.name}</td>
-                                <td className="px-6 py-4">{t(categoryToKeyMap[item.category] || item.category)}</td>
-                                <td className="px-6 py-4 text-center">
+                                <td className="px-4 py-3 font-semibold">{item.name}</td>
+                                <td className="px-4 py-3">{t(categoryToKeyMap[item.category] || item.category)}</td>
+                                <td className="px-4 py-3 text-center">
                                     <span className={`px-2 py-1 rounded-full text-xs font-semibold ${item.isActive ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
                                         {item.isActive ? t('configuration.serviceForm.isActive') : '-'}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4 text-center">
+                                <td className="px-4 py-3 text-center">
                                     <div className="flex items-center justify-center space-x-1">
+                                        <button onClick={() => setPricingTarget(item)} className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-full transition-colors" title="Grille tarifaire par paliers">
+                                            <Layers className="h-5 w-5" />
+                                        </button>
                                         <button onClick={() => setBuilderTarget(item)} className="p-2 text-slate-500 hover:text-[#8a9e0c] hover:bg-[#c6e911]/20 rounded-full transition-colors" title={t('configuration.builder.configureFields')}>
                                             <IconSettings className="h-5 w-5" />
                                         </button>
@@ -197,6 +203,11 @@ const ServicesCatalogManagement: React.FC = () => {
                     message={t('configuration.modal.deleteConfirmMessage', { itemName: deletingItem.name })}
                 />
             )}
+            <PricingTiersModal
+                isOpen={!!pricingTarget}
+                onClose={() => setPricingTarget(null)}
+                product={pricingTarget}
+            />
         </div>
     );
 };
