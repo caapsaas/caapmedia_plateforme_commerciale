@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useRouterState } from '@tanstack/react-router';
+import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { UserRole } from '../types';
 import { getPendingAccessCount } from '../services/apiAccounting/apiAccountingAccess';
@@ -25,6 +25,7 @@ import IconAccounting from '../components/icons/IconAccounting';
 import { useAuth } from '../context/AuthContext';
 import IconGmoLogo from '../components/icons/IconGmoLogo';
 import SidebarDropdown from '../components/common/SidebarDropdown';
+import LogoutConfirmationModal from '../components/common/LogoutConfirmationModal';
 import IconDocumentChartBar from '../components/icons/IconDocumentChartBar';
 import IconDocumentText from '../components/icons/IconDocumentText';
 import IconWallet from '../components/icons/IconWallet';
@@ -133,9 +134,11 @@ const Sidebar: React.FC = () => {
   // activeRole vient desormais du backend (POST /auth/switch-role), pas d'un
   // apercu local - voir AuthContext.switchRole / Header.tsx.
   const activeRole = user?.activeRole ?? user?.userRole;
+  const router = useRouter();
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
   const [menuSearch, setMenuSearch] = useState('');
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
   // Seul un ADMIN du siège (ou SUPER_ADMIN) peut approuver/refuser les demandes
   // d'accès JIT à la comptabilité — même règle que AccountingAccessService.isHeadquarterAdmin
@@ -638,7 +641,7 @@ const Sidebar: React.FC = () => {
               </Link>
               <button
                 type="button"
-                onClick={() => { setIsSidebarOpen(false); authLogout(); }}
+                onClick={() => { setIsSidebarOpen(false); setIsLogoutConfirmOpen(true); }}
                 title={t('common.logout')}
                 aria-label={t('common.logout')}
                 className="h-8 w-8 flex items-center justify-center rounded-[var(--radius-sm)] text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
@@ -667,7 +670,7 @@ const Sidebar: React.FC = () => {
               </Link>
               <button
                 type="button"
-                onClick={() => { setIsSidebarOpen(false); authLogout(); }}
+                onClick={() => { setIsSidebarOpen(false); setIsLogoutConfirmOpen(true); }}
                 title={t('common.logout')}
                 aria-label={t('common.logout')}
                 className="h-7 w-7 flex items-center justify-center rounded-[var(--radius-sm)] text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
@@ -678,6 +681,15 @@ const Sidebar: React.FC = () => {
           )}
         </div>
       </div>
+      <LogoutConfirmationModal
+        isOpen={isLogoutConfirmOpen}
+        onClose={() => setIsLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setIsLogoutConfirmOpen(false);
+          authLogout();
+          router.navigate({ to: '/login', replace: true });
+        }}
+      />
     </>
   );
 };

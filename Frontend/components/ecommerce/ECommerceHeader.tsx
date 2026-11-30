@@ -8,6 +8,7 @@ import IconMenu from '../icons/IconMenu';
 import IconShoppingCart from '../icons/IconShoppingCart';
 import { categoryToKeyMap } from '../../constants';
 import { Link } from '@tanstack/react-router';
+import LogoutConfirmationModal from '../common/LogoutConfirmationModal';
 
 interface ECommerceHeaderProps {
     dashboardPath: string;
@@ -33,6 +34,7 @@ const ECommerceHeader: React.FC<ECommerceHeaderProps> = (props) => {
     const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
     const [isGuestMenuOpen, setIsGuestMenuOpen] = useState(false);
     const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+    const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
     const [isCompanyMenuOpen, setIsCompanyMenuOpen] = useState(false);
 
     const handleCategoryClick = (mainCategory: string, subCategory?: string) => {
@@ -179,7 +181,7 @@ const ECommerceHeader: React.FC<ECommerceHeaderProps> = (props) => {
                                         <Link to={props.accountPath} onClick={() => setIsAccountMenuOpen(false)} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" role="menuitem">
                                             {t('ecommerce.myAccount')}
                                         </Link>
-                                        <button onClick={() => { props.onLogout(); setIsAccountMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" role="menuitem">{t('common.logout')}</button>
+                                        <button onClick={() => { setIsAccountMenuOpen(false); setIsLogoutConfirmOpen(true); }} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50" role="menuitem">{t('common.logout')}</button>
                                     </div>
                                 )}
                             </>
@@ -245,6 +247,14 @@ const ECommerceHeader: React.FC<ECommerceHeaderProps> = (props) => {
                 </div>
             </div>
              {isCategoryMenuOpen && <CategoryMenu />}
+             <LogoutConfirmationModal
+                 isOpen={isLogoutConfirmOpen}
+                 onClose={() => setIsLogoutConfirmOpen(false)}
+                 onConfirm={() => {
+                     setIsLogoutConfirmOpen(false);
+                     props.onLogout();
+                 }}
+             />
         </header>
     );
 };
