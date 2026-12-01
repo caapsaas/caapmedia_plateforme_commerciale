@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import {
   CreateEquipmentDto,
   UpdateEquipmentDto,
@@ -10,15 +10,32 @@ import {
   resolveScopeContext,
   withSubsidiaryScope,
 } from '../../common/utils/subsidiary-scope';
-import { Prisma } from '@prisma/client';
+import {
+  EquipmentStatus,
+  NotificationType,
+  OrderStatus,
+  Prisma,
+  ProductionPauseReason,
+  UserRole,
+} from '@prisma/client';
+import { getActiveRole } from 'src/common/auth/role/role-identity';
+import { SystemAuditService } from 'src/common/audit/system-audit.service';
+import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
+import { generateId } from 'src/common/utils/generate-id.util';
+import { NotificationsService } from 'src/notifications/notifications.service';
 
 @Injectable()
 export class EquipementService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly audit?: SystemAuditService,
+  ) {}
 
   includeAll = {
-    maintenanceRecords: true,
+    maintenanceRecords: { orderBy: { maintenanceDate: 'desc' as const } },
     subsidiary: true,
+    costConfig: true,
   };
 
   async create(createEquipementDto: CreateEquipmentDto, user: JwtUser) {
@@ -58,19 +75,11 @@ export class EquipementService {
         { subsidiary: { subsidiaryName: 'asc' } },
         { equipmentName: 'asc' },
       ],
-      // Filet de sécurité : la liste équipements alimente une sidebar
-      // maître-détail (pas de pagination cliquable pertinente pour un
-      // référentiel de parc matériel physique, par nature borné).
       take: 1000,
     });
     return equipments;
   }
 
-  /**
-   *
-   * @param id // ID de l'équipement
-   * @returns // Équipement trouvé
-   */
   async findOne(id: string, user: JwtUser) {
     const equipment = await this.prisma.equipment.findUnique({
       where: withSubsidiaryScope({ id }, resolveScopeContext(user)),
@@ -82,18 +91,12 @@ export class EquipementService {
     return equipment;
   }
 
-  /**
-   *
-   * @param id // ID de l'équipement
-   * @param updateEquipementDto // DTO contenant les données de l'équipement à mettre à jour
-   * @returns // Équipement mis à jour
-   */
   async update(
     id: string,
     updateEquipementDto: UpdateEquipmentDto,
     user: JwtUser,
   ) {
-    await this.findOne(id, user);
+    const existing = await this.findOne(id, user);
     const rest = updateEquipementDto;
     const data: Prisma.EquipmentUpdateInput = {
       equipmentName: rest.equipmentName,
@@ -107,24 +110,68 @@ export class EquipementService {
     if (rest.acquisitionDate)
       data.acquisitionDate = new Date(rest.acquisitionDate);
 
-    const equipment = await this.prisma.equipment.update({
+    const updateArgs = {
       where: withSubsidiaryScope({ id }, resolveScopeContext(user)),
       data,
       include: this.includeAll,
-    });
-    if (!equipment) {
-      throw new NotFoundException(`Equipment with ID "${id}" not found`);
-    }
-    return equipment;
+    };
+    const becameOutOfService =
+      rest.status === EquipmentStatus.OUT_OF_SERVICE &&
+      existing.status !== EquipmentStatus.OUT_OF_SERVICE;
+    if (!becameOutOfService) return this.prisma.equipment.update(updateArgs);
+
+    // Tout ou rien : jamais une machine en panne avec ses commandes actives.
+    const { equipment, pausedOrderIds } = await this.prisma.$transaction(
+      async (tx) => {
+        const updated = await tx.equipment.update(updateArgs);
+        return {
+          equipment: updated,
+          pausedOrderIds: await this.pauseOrdersAffectedByBreakdown(
+            tx,
+            updated,
+            user,
+          ),
+        };
+      },
+    );
+    if (!pausedOrderIds.length) return equipment;
+    await this.notifyBreakdown(equipment, pausedOrderIds);
+    return {
+      ...equipment,
+      pausedOrdersCount: pausedOrderIds.length,
+      pausedOrderIds,
+    };
   }
 
-  /**
-   *
-   * @param id // ID de l'équipement
-   * @returns // Équipement supprimé
-   */
+  async archive(id: string, user: JwtUser) {
+    await this.findOne(id, user);
+    return this.prisma.equipment.update({
+      where: withSubsidiaryScope({ id }, resolveScopeContext(user)),
+      data: {
+        isActive: false,
+        archivedAt: new Date(),
+        archivedBy: user.id,
+      },
+      include: this.includeAll,
+    });
+  }
+
   async remove(id: string, user: JwtUser) {
     await this.findOne(id, user);
+    const linkedStepsCount = await (
+      this.prisma as unknown as {
+        orderItemProductionStep?: {
+          count: (args: { where: { equipmentId: string } }) => Promise<number>;
+        };
+      }
+    ).orderItemProductionStep?.count({
+      where: { equipmentId: id },
+    });
+
+    if (linkedStepsCount && linkedStepsCount > 0) {
+      return this.archive(id, user);
+    }
+
     const equipment = await this.prisma.equipment.delete({
       where: withSubsidiaryScope({ id }, resolveScopeContext(user)),
       include: this.includeAll,
@@ -132,19 +179,12 @@ export class EquipementService {
     return equipment;
   }
 
-  /**
-   *
-   * @param query // DTO contenant les filtres de recherche
-   * @returns // Liste des équipements correspondant aux filtres
-   */
   async search(query: SearchEquipmentDto, user: JwtUser) {
-    // On construit l'objet "where" pour Prisma en fonction des filtres fournis
     const where: Prisma.EquipmentWhereInput = withSubsidiaryScope(
       {},
       resolveScopeContext(user),
     );
 
-    // Filtrage par nom de l'équipement (partiel, insensible à la casse)
     if (query.equipmentName) {
       where.equipmentName = {
         contains: query.equipmentName,
@@ -152,61 +192,139 @@ export class EquipementService {
       };
     }
 
-    // Filtrage par statut si fourni
     if (query.status) {
       where.status = query.status;
     }
 
-    // Filtrage par plage de date d'acquisition
     if (query.acquisitionFromDate || query.acquisitionToDate) {
-      where.acquisitionDate = {
-        gte: query.acquisitionFromDate
-          ? new Date(query.acquisitionFromDate)
-          : undefined,
-        lte: query.acquisitionToDate
-          ? new Date(query.acquisitionToDate)
-          : undefined,
-      };
+      where.acquisitionDate = {};
+      if (query.acquisitionFromDate) {
+        where.acquisitionDate.gte = new Date(query.acquisitionFromDate);
+      }
+      if (query.acquisitionToDate) {
+        where.acquisitionDate.lte = new Date(query.acquisitionToDate);
+      }
     }
 
-    // Filtrage par plage de dernière maintenance
-    if (query.lastMaintenanceFromDate || query.lastMaintenanceToDate) {
-      where.lastMaintenanceDate = {
-        gte: query.lastMaintenanceFromDate
-          ? new Date(query.lastMaintenanceFromDate)
-          : undefined,
-        lte: query.lastMaintenanceToDate
-          ? new Date(query.lastMaintenanceToDate)
-          : undefined,
-      };
-    }
-
-    // Filtrage par plage de prochaine maintenance
-    if (query.nextMaintenanceFromDate || query.nextMaintenanceToDate) {
-      where.nextMaintenanceDate = {
-        gte: query.nextMaintenanceFromDate
-          ? new Date(query.nextMaintenanceFromDate)
-          : undefined,
-        lte: query.nextMaintenanceToDate
-          ? new Date(query.nextMaintenanceToDate)
-          : undefined,
-      };
-    }
-
-    // Appel à Prisma pour récupérer les équipements correspondant aux critères
-    // Même filet de sécurité que findAll : référentiel de parc matériel
-    // physique, borné par nature, pas de pagination cliquable pertinente.
     return this.prisma.equipment.findMany({
       where,
-      include: {
-        subsidiary: true,
-        maintenanceRecords: true,
-      },
-      orderBy: [
-        { subsidiary: { subsidiaryName: 'asc' } },
-        { equipmentName: 'asc' },
-      ],
+      include: this.includeAll,
+      orderBy: { equipmentName: 'asc' },
       take: 1000,
     });
+  }
+
+  private async pauseOrdersAffectedByBreakdown(
+    tx: Prisma.TransactionClient,
+    {
+      id: equipmentId,
+      equipmentName,
+      subsidiaryId,
+    }: { id: string; equipmentName: string; subsidiaryId: string },
+    user: JwtUser,
+  ): Promise<string[]> {
+    const affectedOrders = await tx.order.findMany({
+      where: {
+        subsidiaryId,
+        status: OrderStatus.IN_PRODUCTION,
+        isPaused: false,
+        orderItems: {
+          some: {
+            productionSteps: {
+              some: { equipmentId },
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        productionStatus: true,
+      },
+    });
+
+    if (affectedOrders.length === 0) return [];
+
+    const reason = `Panne machine automatique (${equipmentName}) — réaffectation secours requise.`;
+    const now = new Date();
+
+    await tx.order.updateMany({
+      where: {
+        id: { in: affectedOrders.map((o) => o.id) },
+        isPaused: false,
+      },
+      data: {
+        isPaused: true,
+        pauseReasonType: ProductionPauseReason.MACHINE_BREAKDOWN,
+        pauseReason: reason,
+        pausedAt: now,
+        pausedById: user.id,
+      },
+    });
+
+    await tx.orderProductionHistory.createMany({
+      data: affectedOrders.map((order) => ({
+        id: generateId(ID_PREFIXES.ORDERPRODUCTIONHISTORY),
+        orderId: order.id,
+        status: order.productionStatus,
+        fromStatus: order.productionStatus,
+        eventType: 'PAUSE',
+        reason,
+        actorId: user.id,
+        actorName: user.email,
+        metadata: {
+          pauseReasonType: ProductionPauseReason.MACHINE_BREAKDOWN,
+          equipmentId,
+          automatic: true,
+        },
+      })),
+    });
+
+    if (this.audit) {
+      await this.audit.log(
+        {
+          actorId: user.id,
+          actorEmail: user.email,
+          actorRole: getActiveRole(user),
+          subsidiaryId,
+          action: 'EQUIPMENT_BREAKDOWN_AUTO_PAUSE',
+          entityType: 'Equipment',
+          entityId: equipmentId,
+          summary: `${affectedOrders.length} commande(s) mise(s) en pause suite à la panne de ${equipmentName}`,
+          metadata: { orderIds: affectedOrders.map((o) => o.id) },
+        },
+        tx,
+      );
+    }
+    return affectedOrders.map((o) => o.id);
+  }
+
+  private async notifyBreakdown(
+    {
+      id: equipmentId,
+      equipmentName,
+      subsidiaryId,
+    }: { id: string; equipmentName: string; subsidiaryId: string },
+    pausedOrderIds: string[],
+  ) {
+    if (this.notifications) {
+      try {
+        await Promise.all(
+          [UserRole.PRODUCTION_DIRECTOR, UserRole.ADMIN].map((role) =>
+            this.notifications!.notifyUsersByRole(subsidiaryId, role, {
+              title: `Panne machine — ${equipmentName}`,
+              message: `${pausedOrderIds.length} commande(s) en production ont été mises en pause automatiquement (${pausedOrderIds.join(', ')}). Réaffectez vers une machine de secours.`,
+              type: NotificationType.SYSTEM_ALERT,
+              data: {
+                equipmentId,
+                pausedOrderIds,
+                subsidiaryId,
+              },
+            }),
+          ),
+        );
+      } catch {
+        // Non-blocking notification failure
+      }
+    }
   }
 }
