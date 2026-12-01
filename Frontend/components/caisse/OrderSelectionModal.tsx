@@ -1,3 +1,4 @@
+import { getOrderOutstandingAmount } from '../../services/apiE-commerce/apiOrders';
 import React, { useState, useMemo } from 'react';
 import { Order, OrderStatus, PaymentStatus, Contact } from '../../types';
 import { useI18n } from '../../i18n';
@@ -65,7 +66,7 @@ const OrderSelectionModal: React.FC<OrderSelectionModalProps> = ({ isOpen, onClo
                             <EmptyState icon="order" title={t('filter.noResults')} />
                         ) : (
                         <table className="w-full text-sm text-left">
-                            <thead className="text-xs text-slate-700 uppercase bg-slate-50 sticky top-0">
+                            <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)] sticky top-0">
                                 <tr>
                                     <th className="px-4 py-2">{t('order.orderId')}</th>
                                     <th className="px-4 py-2">{t('order.customer')}</th>
@@ -79,7 +80,7 @@ const OrderSelectionModal: React.FC<OrderSelectionModalProps> = ({ isOpen, onClo
                                         <td className="px-4 py-3 font-semibold">{order.id}</td>
                                         <td className="px-4 py-3">{order.customerName}</td>
                                         <td className="px-4 py-3">{fmtDate(order.date, language)}</td>
-                                        <td className="px-4 py-3 text-right font-bold text-red-600">{formatCurrency(order.totalAmount - order.amountPaid)}</td>
+                                        <td className="px-4 py-3 text-right font-bold text-red-600">{formatCurrency(getOrderOutstandingAmount(order))}</td>
                                     </tr>
                                 ))}
                             </tbody>

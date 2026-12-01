@@ -1,3 +1,5 @@
+import WithholdingSummary from '../components/common/WithholdingSummary';
+import { getNetToPay } from '../utils/netToPay';
 import React from 'react';
 import { Order, Subsidiary, Contact } from '../types';
 import { useI18n } from '../i18n';
@@ -35,7 +37,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
 
     const handleExportPdf = async () => {
         if (!invoiceContentRef.current) return;
-        await exportElementToPdf(invoiceContentRef.current, `facture_${order.id}.pdf`);
+        await exportElementToPdf(invoiceContentRef.current, `apercu_${order.id}.pdf`);
     };
 
     // Rendu une seule fois (ref caché pour la capture PDF/impression) puis
@@ -59,8 +61,9 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
                     <p className="text-slate-600">{client.phone}</p>
                 </div>
                 <div className="text-right min-w-[16rem]">
-                    <h2 className="text-2xl font-bold uppercase tracking-tight text-slate-900">{t('invoice.title')}</h2>
-                    <p className="text-slate-600 mt-2">{t('invoice.invoiceNum')} <span className="font-semibold font-mono text-xs">{order.id}</span></p>
+                    <h2 className="text-2xl font-bold uppercase tracking-tight text-slate-900">{t('fiscalInvoice.previewTitle')}</h2>
+                    <p className="font-semibold text-red-700">{t('fiscalInvoice.previewNotice')}</p>
+                    <p className="text-slate-600 mt-2">{t('fiscalInvoice.order')} <span className="font-semibold font-mono text-xs">{order.id}</span></p>
                     <p className="text-slate-600">{t('invoice.date')}: {new Date(order.date).toLocaleDateString(language)}</p>
                     <p className="text-slate-600">{t('invoice.paymentDueDate')}: <span className="font-semibold">{new Date(order.paymentDueDate).toLocaleDateString(language)}</span></p>
                 </div>
@@ -85,7 +88,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
                     productName: item.product?.name ?? t('common.notAvailable'),
                     quantity: item.quantity,
                     unitPrice: item.unitPrice,
-                    total: item.unitPrice * item.quantity - (item.discount ?? 0),
+                    total: item.total ?? item.unitPrice * item.quantity - (item.discount ?? 0) + (item.assemblyPrice ?? 0),
                     specSnapshot: item.specSnapshot,
                     specValues: item.specValues,
                 }))}
@@ -98,19 +101,22 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
                         <span className="text-slate-600">{t('invoice.subtotal')}:</span>
                         <span className="font-medium text-slate-800">{formatCurrency(order.subtotal)}</span>
                     </div>
-                    <div className="flex justify-between py-1">
-                        <span className="text-slate-600">{t('invoice.tax')} ({(order.taxRateValue * 100).toFixed(2)}%):</span>
-                        <span className="font-medium text-slate-800">{formatCurrency(order.taxAmount)}</span>
-                    </div>
+                    {order.applyTax !== false && (
+                        <div className="flex justify-between py-1">
+                            <span className="text-slate-600">{t('invoice.tax')} ({(order.taxRateValue * 100).toFixed(2)}%):</span>
+                            <span className="font-medium text-slate-800">{formatCurrency(order.taxAmount)}</span>
+                        </div>
+                    )}
                     <div className="flex justify-between py-2 border-t-2 border-slate-300 mt-2">
                         <span className="font-bold text-lg text-slate-900">{t('invoice.totalTTC')}:</span>
                         <span className="font-bold text-lg text-slate-900">{formatCurrency(order.totalAmount)}</span>
                     </div>
+                    <WithholdingSummary document={order} />
                 </div>
             </div>
 
             <p className="text-sm text-slate-600 italic mb-8">
-                {t('invoice.amountInWords', { amount: amountToWordsFcfa(order.totalAmount) })}
+                {t('invoice.amountInWords', { amount: amountToWordsFcfa(getNetToPay(order)) })}
             </p>
 
             {subsidiary.bankDetails && (
@@ -145,7 +151,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
                 onClick={e => e.stopPropagation()}
             >
                 <div className="p-6 border-b flex justify-between items-center">
-                    <h3 id="invoice-title" className="text-2xl font-bold text-slate-800">{t('invoice.title')}</h3>
+                    <h3 id="invoice-title" className="text-2xl font-bold text-slate-800">{t('fiscalInvoice.previewTitle')}</h3>
                     <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                     </button>

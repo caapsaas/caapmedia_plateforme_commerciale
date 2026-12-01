@@ -1,30 +1,49 @@
+import type { DocumentWithholdings } from '../../types';
 import { api } from '../api';
-import { ProformaStatus } from '../../types';
+import { DiscountType, ProformaStatus } from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 export interface ProformaItem {
   productId: string;
   quantity: number;
   unitPrice: number;
+  discount?: number;
+  discountType?: DiscountType;
+  assemblyPrice?: number;
+  specValues?: Record<string, unknown>;
+  specSnapshot?: Record<string, unknown>;
+  productionStepsJson?: unknown;
+  marginPercent?: number;
   description?: string;
 }
 
 export interface CreateProformaData {
-  leadId: string;
+  leadId?: string;
   opportunityId?: string;
-  clientName: string;
-  clientEmail: string;
-  clientPhone: string;
+  contactId?: string;
+  clientName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
   clientCompany?: string;
   items: ProformaItem[];
-  taxRate: number;
+  applyTax?: boolean;
+  applyAir?: boolean;
+  applyVatWithholding?: boolean;
+  globalDiscount?: number;
+  globalDiscountType?: DiscountType;
   validityDays?: number;
+  validityDate?: string;
   notes?: string;
 }
 
-export interface Proforma {
+export interface Proforma extends DocumentWithholdings {
   id: string;
   proformaNumber: string;
+  versionNumber?: number;
+  rootProformaId?: string | null;
+  parentProformaId?: string | null;
+  supersededById?: string | null;
+  isLatest?: boolean;
   orderId?: string | null;
   order?: { salesRepId: string | null } | null;
   subsidiary?: {
@@ -37,13 +56,17 @@ export interface Proforma {
     bankName: string;
     accountNumber: string;
   };
-  leadId: string;
-  opportunityId?: string;
+  leadId?: string | null;
+  opportunityId?: string | null;
+  contactId?: string | null;
   clientName: string;
   clientEmail: string;
   clientPhone: string;
   clientCompany?: string;
   items: any[];
+  applyTax?: boolean;
+  globalDiscount?: number | string;
+  globalDiscountType?: DiscountType;
   subtotal: number | string;
   taxRate: number | string;
   taxAmount: number | string;
@@ -51,6 +74,8 @@ export interface Proforma {
   status: ProformaStatus;
   validityDate: string;
   notes?: string;
+  rejectedAt?: string;
+  rejectionReason?: string;
   createdBy: string;
   createdAt: string;
   sentAt?: string;
@@ -66,7 +91,7 @@ export const createProforma = async (data: CreateProformaData): Promise<Proforma
 
 // Récupérer les proformas, paginées, filtrées par statut le cas échéant
 export const getProformasPaginated = async (
-  params: PaginationParams & { status?: ProformaStatus },
+  params: PaginationParams & { status?: ProformaStatus; contactId?: string },
 ): Promise<PaginatedResponse<Proforma>> => {
   const { data } = await api.get('/crm/proformas', { params });
   return data;
@@ -81,6 +106,7 @@ export interface ProformaStatusCounts {
   converted: number;
   accepted: number;
   rejected: number;
+  superseded?: number;
 }
 
 // Compte des proformas par statut, pour les badges d'onglets
@@ -155,8 +181,34 @@ export const convertProforma = async ({
 };
 
 // Refuser une proforma
-export const rejectProforma = async (id: string): Promise<Proforma> => {
-  const { data } = await api.post(`/crm/proformas/${id}/reject`);
+export const rejectProforma = async (id: string, reason?: string): Promise<Proforma> => {
+  const { data } = await api.post(`/crm/proformas/${id}/reject`, reason ? { reason } : {});
+  return data;
+};
+
+// Réviser une proforma en V(n+1)
+export const reviseProforma = async (id: string): Promise<Proforma> => {
+  const { data } = await api.post(`/crm/proformas/${id}/revise`);
+  return data;
+};
+
+export interface ProformaVersionSummary {
+  id: string;
+  proformaNumber: string;
+  versionNumber: number;
+  status: ProformaStatus;
+  isLatest: boolean;
+  totalAmount: number | string;
+  validityDate: string;
+  createdAt: string;
+  sentAt?: string;
+  acceptedAt?: string;
+  rejectedAt?: string;
+  supersededById?: string | null;
+}
+
+export const getProformaVersions = async (id: string): Promise<ProformaVersionSummary[]> => {
+  const { data } = await api.get(`/crm/proformas/${id}/versions`);
   return data;
 };
 

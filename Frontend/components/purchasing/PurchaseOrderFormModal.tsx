@@ -182,7 +182,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
                             <h4 className="font-semibold text-slate-700 mb-2">{t('purchasing.form.orderSummary')}</h4>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
-                                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                                         <tr>
                                             <th className="px-4 py-2">{t('purchasing.form.product')}</th>
                                             <th className="px-4 py-2">{t('purchasing.form.quantity')}</th>

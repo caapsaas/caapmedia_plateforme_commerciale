@@ -12,9 +12,26 @@ function isAuthBootstrap(url: string | undefined): boolean {
   return !!url && AUTH_BOOTSTRAP_ROUTES.some((route) => url.includes(route));
 }
 
+const CONTACT_PORTAL_PATHS = [
+  '/crm/contacts/profile',
+  '/crm/contacts/change-password',
+  '/crm/contacts/logout',
+  '/crm/contacts/orders',
+  '/crm/contacts/notifications',
+  '/crm/contacts/proformas',
+  '/crm/contacts/invoices',
+  '/crm/contacts/credit-notes',
+  '/ecommerce/orders/customer',
+  '/bat/customer-response',
+];
+
 /** Requete du portail client "contact": Bearer token propre, /auth/refresh ne la concerne pas. */
 function isContactRequest(url: string | undefined): boolean {
-  return !!url && url.includes('/crm/') && !!localStorage.getItem('contactToken');
+  return (
+    !!url &&
+    !!localStorage.getItem('contactToken') &&
+    CONTACT_PORTAL_PATHS.some((path) => url.includes(path))
+  );
 }
 
 function getCookie(name: string): string | null {
@@ -65,7 +82,7 @@ api.interceptors.request.use(
     // Le token "contact" (portail client CRM) reste géré en Bearer/localStorage,
     // système distinct du token "user" désormais en cookie httpOnly.
     const contactToken = localStorage.getItem('contactToken');
-    if (contactToken && config.url?.includes('/crm/')) {
+    if (contactToken && isContactRequest(config.url)) {
       config.headers.Authorization = `Bearer ${contactToken}`;
     }
 

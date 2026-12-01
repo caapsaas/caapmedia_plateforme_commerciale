@@ -180,7 +180,7 @@ const GrandLivre: React.FC<GrandLivreProps> = ({ fiscalPeriods }) => {
       ) : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="bg-white border border-slate-100 rounded-xl shadow-sm h-14 animate-pulse" style={{ opacity: 1 - i * 0.12 }} />
+            <div key={i} className="bg-white rounded-[var(--radius-md)] h-14 animate-pulse border border-[var(--border)]" style={{ opacity: 1 - i * 0.12 }} />
           ))}
         </div>
       ) : accounts.length === 0 ? (
@@ -206,7 +206,7 @@ const GrandLivre: React.FC<GrandLivreProps> = ({ fiscalPeriods }) => {
             {pageItems.map((entry) => {
               const isExpanded = !!selectedAccountNumber || expandedAccount === entry.account.accountNumber;
               return (
-                <div key={entry.account.accountNumber} className="bg-white border border-slate-100 rounded-xl shadow-sm overflow-hidden">
+                <div key={entry.account.accountNumber} className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
                   <button
                     className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition-colors text-left"
                     onClick={() => setExpandedAccount(isExpanded ? null : entry.account.accountNumber)}

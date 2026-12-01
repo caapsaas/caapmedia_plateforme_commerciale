@@ -1,3 +1,5 @@
+import WithholdingSummary from '../common/WithholdingSummary';
+import { getNetToPay } from '../../utils/netToPay';
 import ProformaPdfActions from './ProformaPdfActions';
 import DocumentHeader from '../common/DocumentHeader';
 import DocumentTable from '../common/DocumentTable';
@@ -22,6 +24,8 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
   const subtotal = Number(proforma.subtotal);
   const taxAmount = Number(proforma.taxAmount);
   const totalAmount = Number(proforma.totalAmount);
+  const versionNumber = proforma.versionNumber ?? 1;
+  const globalDiscount = Number(proforma.globalDiscount ?? 0);
   const branch = proforma.subsidiary;
   const subsidiary = branch && {
     ...branch,
@@ -40,7 +44,7 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
       >
         <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
           <h3 id="proforma-preview-title" className="text-lg font-bold tracking-tight text-slate-900">
-            {t('proforma.template.documentTitle')} · {proforma.proformaNumber}
+            {t('proforma.template.documentTitle')} · {proforma.proformaNumber} · V{versionNumber}
           </h3>
           <button
             type="button"
@@ -69,7 +73,11 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
               <div className="text-right">
                 <h2 className="text-2xl font-bold uppercase text-slate-800">{t('proforma.template.documentTitle')}</h2>
                 <p className="text-slate-600 mt-1">
-                  {t('proforma.template.number')} <span className="font-semibold">{proforma.proformaNumber}</span>
+                  {t('proforma.template.number')}{' '}
+                  <span className="font-semibold">{proforma.proformaNumber}</span>{' '}
+                  <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">
+                    V{versionNumber}
+                  </span>
                 </p>
                 <p className="text-slate-600">
                   {t('proforma.template.date')} :{' '}
@@ -109,32 +117,60 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
                   formatter: (v) => formatCurrency(v, 2),
                 },
               ]}
-              data={(proforma.items || []).map((item: any) => ({
-                name: item.product?.name || item.productId,
-                description: item.description,
-                quantity: item.quantity,
-                unitPrice: Number(item.unitPrice),
-                total: Number(item.unitPrice) * item.quantity,
-              }))}
+              data={(proforma.items || []).map((item: any) => {
+                const gross = Number(item.unitPrice) * item.quantity;
+                const discRaw = Number(item.discount ?? 0);
+                const discAmt = item.discountType === 'PERCENT' ? (gross * discRaw) / 100 : discRaw;
+                const net = Math.max(0, gross - Math.min(gross, discAmt) + Number(item.assemblyPrice ?? 0));
+                return {
+                  name: item.product?.name || item.productId,
+                  description: [
+                    item.description,
+                    discRaw > 0
+                      ? `Remise : -${discRaw}${item.discountType === 'PERCENT' ? '%' : ' FCFA'}`
+                      : '',
+                    Number(item.assemblyPrice ?? 0) > 0
+                      ? `Finition : +${formatCurrency(Number(item.assemblyPrice), 2)}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                  quantity: item.quantity,
+                  unitPrice: Number(item.unitPrice),
+                  total: net,
+                };
+              })}
               emptyMessage={t('common.notAvailable')}
             />
 
             <div className={`flex justify-end ${proforma.notes ? 'mb-3' : 'mb-8'}`}>
               <div className="w-full max-w-xs space-y-1">
+                {globalDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Remise globale :</span>
+                    <span className="font-medium">
+                      -{globalDiscount}
+                      {proforma.globalDiscountType === 'PERCENT' ? '%' : ' FCFA'}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-slate-600">{t('proforma.template.subtotal')} :</span>
                   <span className="font-medium text-slate-800">{formatCurrency(subtotal, 2)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">
-                    {t('proforma.template.tax')} ({Number(proforma.taxRate)}%) :
-                  </span>
-                  <span className="font-medium text-slate-800">{formatCurrency(taxAmount, 2)}</span>
-                </div>
+                {proforma.applyTax !== false && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">
+                      {t('proforma.template.tax')} ({Number(proforma.taxRate)}%) :
+                    </span>
+                    <span className="font-medium text-slate-800">{formatCurrency(taxAmount, 2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between py-2 border-t-2 border-slate-300 mt-1">
                   <span className="font-bold text-lg text-slate-900">{t('proforma.template.total')} :</span>
                   <span className="font-bold text-lg text-slate-900">{formatCurrency(totalAmount, 2)}</span>
                 </div>
+                <WithholdingSummary document={proforma} />
               </div>
             </div>
 
@@ -148,7 +184,7 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
             )}
 
             <p className="text-sm text-slate-600 italic mb-8">
-              {t('proforma.template.amountInWords', { amount: amountToWordsFcfa(totalAmount) })}
+              {t('proforma.template.amountInWords', { amount: amountToWordsFcfa(getNetToPay(proforma)) })}
             </p>
 
             <DocumentFooter message={t('proforma.template.footerMessage')} subsidiary={subsidiary} />

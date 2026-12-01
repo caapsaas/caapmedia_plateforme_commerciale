@@ -34,6 +34,10 @@ model Subsidiary {
   expenseBoxUnitLimit           Decimal?                       @map("expense_box_unit_limit") @db.Decimal(15, 2)
   expenseBoxImprestCeiling      Decimal?                       @map("expense_box_imprest_ceiling") @db.Decimal(15, 2)
   safeMakerCheckerThreshold     Decimal?                       @map("safe_maker_checker_threshold") @db.Decimal(15, 2)
+  // Code court documentaire (FAC-FIL-YYYY-XXXXXX) & acompte Lot 3
+  code                          String?                        @unique @map("code") @db.VarChar(10)
+  depositEnabled                Boolean                        @default(false) @map("deposit_enabled")
+  defaultDepositPercent         Decimal                        @default(50) @map("default_deposit_percent") @db.Decimal(5, 2)
   absenceRecords                AbsenceRecord[]
   accounts                      Account[]
   attendanceRecords             AttendanceRecord[]
@@ -78,13 +82,20 @@ model Subsidiary {
   needRequests                  NeedRequest[]
   counterparties                Counterparty[]
 
-  payrollBonusTypes     PayrollBonusType[]
-  payrollBonuses        PayrollBonus[]
-  payrollChargePayments  PayrollChargePayment[]
-  payrollCumulatives     PayrollCumulative[]    @relation("PayrollCumulatives")
-  cashRemittances        CashRemittance[]
-  userSubsidiaryAccesses UserSubsidiaryAccess[]
-  supplierCreditNotes    SupplierCreditNote[]
+  payrollBonusTypes       PayrollBonusType[]
+  payrollBonuses          PayrollBonus[]
+  payrollChargePayments   PayrollChargePayment[]
+  payrollCumulatives      PayrollCumulative[]      @relation("PayrollCumulatives")
+  cashRemittances         CashRemittance[]
+  userSubsidiaryAccesses  UserSubsidiaryAccess[]
+  supplierCreditNotes     SupplierCreditNote[]
+  taxRegimeConfig         TaxRegime?               @relation(fields: [taxRegime], references: [code], onDelete: Restrict)
+  taxSettings             SubsidiaryTaxSetting[]
+  productPricingTiers     ProductPricingTier[]
+  fiscalDocumentSequences FiscalDocumentSequence[]
+  customerInvoices        CustomerInvoice[]
+  customerCreditNotes     CustomerCreditNote[]
+  quoteRequests           QuoteRequest[]
 
   @@index([subsidiaryName]) // Ajout de cet index
   @@index([latitude, longitude])
@@ -154,6 +165,12 @@ model User {
   receivedCashRemittances       CashRemittance[]               @relation("CashRemittanceReceivedBy")
   subsidiaryAccesses            UserSubsidiaryAccess[]
   transferHistories             SubsidiaryTransferHistory[]
+  depositWaivedOrders           Order[]                        @relation("OrderDepositWaivedBy")
+  marginApprovedOrders          Order[]                        @relation("OrderMarginApprovedBy")
+  batValidatedOrders            Order[]                        @relation("OrderBatValidatedByUser")
+  issuedCustomerInvoices        CustomerInvoice[]              @relation("CustomerInvoiceIssuedBy")
+  createdCustomerCreditNotes    CustomerCreditNote[]           @relation("CustomerCreditNoteCreatedBy")
+  approvedCustomerCreditNotes   CustomerCreditNote[]           @relation("CustomerCreditNoteApprovedBy")
 
   @@map("users")
 }
@@ -352,24 +369,28 @@ model Item {
   // Papier -> Feuille. Les unités d'achat (ItemPackagingUnit) convertissent vers elle.
   baseUnitId     String?  @map("base_unit_id")
 
-  opportunitieProducts OpportunityProduct[]
-  orderItems           OrderItem[]
-  productImages        ProductImage[]
-  mainSupplier         Supplier?              @relation(fields: [mainSupplierId], references: [id])
-  baseUnit             Unit?                  @relation("ItemBaseUnit", fields: [baseUnitId], references: [id])
-  packagingUnits       ItemPackagingUnit[]
-  purchaseOrderItems   PurchaseOrderItem[]
+  opportunitieProducts    OpportunityProduct[]
+  orderItems              OrderItem[]
+  productImages           ProductImage[]
+  mainSupplier            Supplier?                @relation(fields: [mainSupplierId], references: [id])
+  baseUnit                Unit?                    @relation("ItemBaseUnit", fields: [baseUnitId], references: [id])
+  packagingUnits          ItemPackagingUnit[]
+  purchaseOrderItems      PurchaseOrderItem[]
   // Chantier 5 : un service (SERVICE) définit son propre modèle de formulaire.
-  specGroups           ProductSpecGroup[]
-  specifications       ProductSpecification[]
+  specGroups              ProductSpecGroup[]
+  specifications          ProductSpecification[]
   // Stock par filiale (STOCK_PRODUCT uniquement) — voir ItemStock.
-  stockLevels          ItemStock[]
+  stockLevels             ItemStock[]
   // Journal des mouvements de stock (Chantier 3) — voir StockMovement.
-  stockMovements       StockMovement[]
+  stockMovements          StockMovement[]
   // Coût de production : workflow de fabrication par défaut associé à ce service.
-  productionWorkflow   ProductionWorkflow?
+  productionWorkflow      ProductionWorkflow?
   // Proformas liées à cet article (carelle)
-  proformaItems        ProformaItem[]
+  proformaItems           ProformaItem[]
+  pricingTiers            ProductPricingTier[]
+  customerInvoiceItems    CustomerInvoiceItem[]
+  customerCreditNoteItems CustomerCreditNoteItem[]
+  quoteRequestItems       QuoteRequestItem[]
 
   @@unique([name, type])
   @@index([type])
@@ -783,33 +804,48 @@ model Account {
 }
 
 model Contact {
-  id            String         @id @map("id")
-  contactName   String         @map("contact_name") @db.VarChar(255)
-  company       String         @map("company") @db.VarChar(255)
-  email         String?        @unique @map("email") @db.VarChar(255)
-  phone         String         @map("phone") @db.VarChar(255)
-  since         DateTime       @map("since")
-  address       String         @map("address")
-  passwordHash  String?        @map("password_hash")
-  isOccasional  Boolean        @default(false) @map("is_occasional")
-  isVerified    Boolean        @default(false) @map("is_verified")
-  isActive      Boolean        @default(true) @map("is_active")
-  archivedAt    DateTime?      @map("archived_at")
-  archivedBy    String?        @map("archived_by")
-  accountId     String?        @map("account_id")
-  salesRepId    String?        @map("sales_rep_id")
-  subsidiaryId  String?        @map("subsidiary_id")
-  status        ContactStatus? @map("status")
-  account       Account?       @relation(fields: [accountId], references: [id])
-  salesRep      User?          @relation(fields: [salesRepId], references: [id])
-  subsidiary    Subsidiary?    @relation(fields: [subsidiaryId], references: [id])
-  contracts     Contract[]
-  creditAccount CreditAccount?
-  crmTasks      CrmTask[]
-  interactions  Interaction[]
-  opportunities Opportunity[]
-  orders        Order[]
-  sales         Sale[]
+  id                     String               @id @map("id")
+  contactName            String               @map("contact_name") @db.VarChar(255)
+  company                String               @map("company") @db.VarChar(255)
+  email                  String?              @unique @map("email") @db.VarChar(255)
+  phone                  String               @map("phone") @db.VarChar(255)
+  since                  DateTime             @map("since")
+  address                String               @map("address")
+  passwordHash           String?              @map("password_hash")
+  isOccasional           Boolean              @default(false) @map("is_occasional")
+  isVerified             Boolean              @default(false) @map("is_verified")
+  isActive               Boolean              @default(true) @map("is_active")
+  archivedAt             DateTime?            @map("archived_at")
+  archivedBy             String?              @map("archived_by")
+  accountId              String?              @map("account_id")
+  salesRepId             String?              @map("sales_rep_id")
+  subsidiaryId           String?              @map("subsidiary_id")
+  status                 ContactStatus?       @map("status")
+  // Profil fiscal DGI & sécurité portail client (Lot 3)
+  clientType             ClientType           @default(B2C) @map("client_type")
+  niu                    String?              @map("niu") @db.VarChar(100)
+  rccm                   String?              @map("rccm") @db.VarChar(100)
+  isTvaExempt            Boolean              @default(false) @map("is_tva_exempt")
+  tvaExemptionReason     String?              @map("tva_exemption_reason") @db.VarChar(255)
+  isSubjectToAir         Boolean              @default(false) @map("is_subject_to_air")
+  isSubjectToTvaRetained Boolean              @default(false) @map("is_subject_to_tva_retained")
+  passwordResetToken     String?              @map("password_reset_token") @db.VarChar(255)
+  passwordResetExpires   DateTime?            @map("password_reset_expires")
+  account                Account?             @relation(fields: [accountId], references: [id])
+  salesRep               User?                @relation(fields: [salesRepId], references: [id])
+  subsidiary             Subsidiary?          @relation(fields: [subsidiaryId], references: [id])
+  contracts              Contract[]
+  creditAccount          CreditAccount?
+  crmTasks               CrmTask[]
+  interactions           Interaction[]
+  opportunities          Opportunity[]
+  orders                 Order[]
+  sales                  Sale[]
+  proformas              Proforma[]
+  batValidatedOrders     Order[]              @relation("OrderBatValidatedByContact")
+  customerInvoices       CustomerInvoice[]
+  customerCreditNotes    CustomerCreditNote[]
+  quoteRequests          QuoteRequest[]
 
   @@index([subsidiaryId, since])
   @@index([subsidiaryId, salesRepId, contactName])
@@ -826,7 +862,7 @@ model Sale {
   totalPrice    Decimal               @map("total_price") @db.Decimal(15, 2)
   saleDate      DateTime              @default(now()) @map("sale_date")
   customerName  String                @map("customer_name") @db.VarChar(255)
-  taxRate       Decimal               @map("tax_rate") @db.Decimal(5, 2)
+  taxRate       Decimal               @map("tax_rate") @db.Decimal(5, 4)
   customerId    String                @map("customer_id")
   subsidiaryId  String                @map("subsidiary_id")
   salesRepId    String?               @map("sales_rep_id")
@@ -850,15 +886,46 @@ model Sale {
 }
 
 model TaxRate {
-  id           String  @id @map("id") @db.Text
-  taxRatesName String  @map("tax_rates_name") @db.VarChar(255)
-  rate         Decimal @map("rate") @db.Decimal(5, 4)
-  isDefault    Boolean @default(false) @map("is_default")
-  description  String? @map("description")
+  id           String      @id @map("id") @db.Text
+  taxRatesName String      @map("tax_rates_name") @db.VarChar(255)
+  rate         Decimal     @map("rate") @db.Decimal(5, 4)
+  isDefault    Boolean     @default(false) @map("is_default")
+  description  String?     @map("description")
+  kind         TaxKind     @default(VAT) @map("kind")
   orders       Order[]
+  regimes      TaxRegime[]
 
-  @@index([isDefault])
+  @@index([kind, isDefault])
   @@map("tax_rates")
+}
+
+enum TaxKind {
+  VAT
+  AIR
+  VAT_WITHHOLDING
+}
+
+// Régime fiscal configurable : détermine le taux d'AIR des filiales rattachées.
+model TaxRegime {
+  code         String       @id @map("code") @db.VarChar(100)
+  name         String       @map("name") @db.VarChar(255)
+  airTaxRateId String?      @map("air_tax_rate_id")
+  isActive     Boolean      @default(true) @map("is_active")
+  airTaxRate   TaxRate?     @relation(fields: [airTaxRateId], references: [id], onDelete: Restrict)
+  subsidiaries Subsidiary[]
+
+  @@map("tax_regimes")
+}
+
+// Taxes proposées sur les nouveaux documents d'une filiale.
+model SubsidiaryTaxSetting {
+  subsidiaryId String     @map("subsidiary_id")
+  kind         TaxKind    @map("kind")
+  isEnabled    Boolean    @map("is_enabled")
+  subsidiary   Subsidiary @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+
+  @@id([subsidiaryId, kind])
+  @@map("subsidiary_tax_settings")
 }
 
 model Opportunity {
@@ -907,43 +974,77 @@ model OrderGroup {
 }
 
 model Order {
-  id                   String                   @id @map("id")
-  orderDate            DateTime                 @default(now()) @map("order_date")
-  customerName         String                   @map("customer_name") @db.VarChar(255)
-  subtotal             Decimal                  @default(0) @map("subtotal") @db.Decimal(15, 2)
-  taxAmount            Decimal                  @default(0) @map("tax_amount") @db.Decimal(15, 2)
-  totalAmount          Decimal                  @default(0) @map("total_amount") @db.Decimal(15, 2)
-  taxRateValue         Decimal                  @map("tax_rate_value") @db.Decimal(5, 2)
-  applyTax             Boolean                  @default(true) @map("apply_tax")
-  amountPaid           Decimal                  @default(0) @map("amount_paid") @db.Decimal(15, 2)
-  paymentDueDate       DateTime                 @map("payment_due_date")
-  customerId           String                   @map("customer_id")
-  subsidiaryId         String                   @map("subsidiary_id")
-  taxRateId            String                   @map("tax_rate_id")
-  salesRepId           String?                  @map("sales_rep_id")
-  opportunityId        String?                  @map("opportunity_id")
-  status               OrderStatus              @map("status")
-  productionStatus     ProductionStatus         @map("production_status")
-  paymentStatus        PaymentStatus            @map("payment_status")
-  source               OrderSource              @map("source")
-  groupId              String?                  @map("group_id")
-  paymentMethod        CustomerPaymentMethod?   @map("payment_method")
-  proforma             Proforma?
-  orderItems           OrderItem[]
-  productionHistory    OrderProductionHistory[]
-  cancellationReason   String?                  @map("cancellation_reason") @db.VarChar(1000)
-  deliveries           Json?                    @map("deliveries")
-  customer             Contact                  @relation(fields: [customerId], references: [id])
-  orderGroup           OrderGroup?              @relation(fields: [groupId], references: [id])
-  opportunity          Opportunity?             @relation(fields: [opportunityId], references: [id])
-  salesRep             User?                    @relation(fields: [salesRepId], references: [id])
-  subsidiary           Subsidiary               @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
-  taxRate              TaxRate                  @relation(fields: [taxRateId], references: [id])
-  sales                Sale[]
-  cashRemittanceOrders CashRemittanceOrder[]
+  id                      String                   @id @map("id")
+  orderDate               DateTime                 @default(now()) @map("order_date")
+  customerName            String                   @map("customer_name") @db.VarChar(255)
+  subtotal                Decimal                  @default(0) @map("subtotal") @db.Decimal(15, 2)
+  taxAmount               Decimal                  @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  totalAmount             Decimal                  @default(0) @map("total_amount") @db.Decimal(15, 2)
+  taxRateValue            Decimal                  @map("tax_rate_value") @db.Decimal(5, 4)
+  applyTax                Boolean                  @default(true) @map("apply_tax")
+  applyAir                Boolean                  @default(false) @map("apply_air")
+  airRate                 Decimal                  @default(0) @map("air_rate") @db.Decimal(5, 4)
+  airAmount               Decimal                  @default(0) @map("air_amount") @db.Decimal(15, 2)
+  applyVatWithholding     Boolean                  @default(false) @map("apply_vat_withholding")
+  vatWithholdingRate      Decimal                  @default(0) @map("vat_withholding_rate") @db.Decimal(5, 4)
+  vatWithheldAmount       Decimal                  @default(0) @map("vat_withheld_amount") @db.Decimal(15, 2)
+  amountPaid              Decimal                  @default(0) @map("amount_paid") @db.Decimal(15, 2)
+  paymentDueDate          DateTime                 @map("payment_due_date")
+  customerId              String                   @map("customer_id")
+  subsidiaryId            String                   @map("subsidiary_id")
+  taxRateId               String                   @map("tax_rate_id")
+  salesRepId              String?                  @map("sales_rep_id")
+  opportunityId           String?                  @map("opportunity_id")
+  status                  OrderStatus              @map("status")
+  productionStatus        ProductionStatus         @map("production_status")
+  paymentStatus           PaymentStatus            @map("payment_status")
+  source                  OrderSource              @map("source")
+  groupId                 String?                  @map("group_id")
+  paymentMethod           CustomerPaymentMethod?   @map("payment_method")
+  proforma                Proforma?
+  orderItems              OrderItem[]
+  productionHistory       OrderProductionHistory[]
+  cancellationReason      String?                  @map("cancellation_reason") @db.VarChar(1000)
+  deliveries              Json?                    @map("deliveries")
+  // Remises globales, acompte/dérogation, marge, BAT & délai atelier (Lot 3)
+  globalDiscount          Decimal                  @default(0) @map("global_discount") @db.Decimal(15, 2)
+  globalDiscountType      DiscountType             @default(AMOUNT) @map("global_discount_type")
+  requiredDepositAmount   Decimal                  @default(0) @map("required_deposit_amount") @db.Decimal(15, 2)
+  depositWaived           Boolean                  @default(false) @map("deposit_waived")
+  depositWaivedById       String?                  @map("deposit_waived_by_id")
+  depositWaivedAt         DateTime?                @map("deposit_waived_at")
+  depositWaiverReason     String?                  @map("deposit_waiver_reason") @db.VarChar(500)
+  marginStatus            MarginApprovalStatus     @default(OK) @map("margin_status")
+  marginApprovedById      String?                  @map("margin_approved_by_id")
+  marginApprovedAt        DateTime?                @map("margin_approved_at")
+  marginApprovalReason    String?                  @map("margin_approval_reason") @db.VarChar(500)
+  marginAlertOverMax      Boolean                  @default(false) @map("margin_alert_over_max")
+  batStatus               BatStatus                @default(NONE) @map("bat_status")
+  batFileName             String?                  @map("bat_file_name") @db.VarChar(255)
+  batFileUrl              String?                  @map("bat_file_url")
+  batSentAt               DateTime?                @map("bat_sent_at")
+  batRespondedAt          DateTime?                @map("bat_responded_at")
+  batRejectionReason      String?                  @map("bat_rejection_reason") @db.VarChar(500)
+  batValidatedByContactId String?                  @map("bat_validated_by_contact_id")
+  batValidatedByUserId    String?                  @map("bat_validated_by_user_id")
+  promisedDeliveryDate    DateTime?                @map("promised_delivery_date")
+  customer                Contact                  @relation(fields: [customerId], references: [id])
+  orderGroup              OrderGroup?              @relation(fields: [groupId], references: [id])
+  opportunity             Opportunity?             @relation(fields: [opportunityId], references: [id])
+  salesRep                User?                    @relation(fields: [salesRepId], references: [id])
+  subsidiary              Subsidiary               @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  taxRate                 TaxRate                  @relation(fields: [taxRateId], references: [id])
+  depositWaivedBy         User?                    @relation("OrderDepositWaivedBy", fields: [depositWaivedById], references: [id])
+  marginApprovedBy        User?                    @relation("OrderMarginApprovedBy", fields: [marginApprovedById], references: [id])
+  batValidatedByContact   Contact?                 @relation("OrderBatValidatedByContact", fields: [batValidatedByContactId], references: [id])
+  batValidatedByUser      User?                    @relation("OrderBatValidatedByUser", fields: [batValidatedByUserId], references: [id])
+  sales                   Sale[]
+  cashRemittanceOrders    CashRemittanceOrder[]
   // Sorties de stock liées à cette commande (Chantier 3, "Prélever les
   // matières") — traçabilité facultative uniquement, jamais un calcul.
-  stockMovements       StockMovement[]
+  stockMovements          StockMovement[]
+  customerInvoice         CustomerInvoice?
+  customerCreditNotes     CustomerCreditNote[]
 
   @@index([subsidiaryId, customerId, orderDate(sort: Desc)])
   @@index([subsidiaryId, status])
@@ -1288,6 +1389,7 @@ model FinancialTransaction {
   needRequestPayment     NeedRequestPayment?
   expensePayment         ExpenseRecord?
   cashRemittanceReceipts CashRemittanceReceipt[]
+  customerCreditNotes    CustomerCreditNote[]
 
   @@index([subsidiaryId, transactionDate])
   @@index([financialTransactionType])
@@ -1435,54 +1537,58 @@ model CrmTask {
 }
 
 model Lead {
-  id                    String     @id @default(uuid()) @map("id")
-  leadName              String     @map("lead_name") @db.VarChar(255)
-  company               String     @db.VarChar(255)
-  email                 String?    @unique @db.VarChar(255)
-  phone                 String?    @db.VarChar(255)
-  description           String?
-  externalReference     String?    @map("external_reference")
-  zone                  String?
-  cityArea              String?    @map("city_area")
-  sector                String?
-  caapOffer             String?    @map("caap_offer")
-  yearEndNeed           String?    @map("year_end_need")
-  requestedService      String?    @map("requested_service")
-  score                 String?
-  commercialPriority    String?    @map("commercial_priority")
-  verification          String?
-  nextAction            String?    @map("next_action")
-  commercialStatus      String?    @map("commercial_status")
-  responsibleName       String?    @map("responsible_name")
-  contactDate           String?    @map("contact_date")
-  followUpDate          String?    @map("follow_up_date")
-  followUpNotes         String?    @map("follow_up_notes")
-  whatsappConfirmed     String?    @map("whatsapp_confirmed")
-  observedFact          String?    @map("observed_fact")
-  locationSource        String?    @map("location_source")
-  contactSource         String?    @map("contact_source")
-  signalDate            String?    @map("signal_date")
-  signalSource          String?    @map("signal_source")
-  documentaryConfidence String?    @map("documentary_confidence")
-  fitScore              String?    @map("fit_score")
-  recentSignalScore     String?    @map("recent_signal_score")
-  recurrenceScore       String?    @map("recurrence_score")
-  accessibilityScore    String?    @map("accessibility_score")
-  feasibilityScore      String?    @map("feasibility_score")
-  caapOfferSource       String?    @map("caap_offer_source")
-  consultationDate      String?    @map("consultation_date")
-  country               String?
-  prospectType          String?    @map("prospect_type")
-  officialWebsite       String?    @map("official_website")
-  reservesLogistics     String?    @map("reserves_logistics")
-  linkedinPublic        String?    @map("linkedin_public")
-  preparedMessage       String?    @map("prepared_message")
-  salesRepId            String?    @map("sales_rep_id")
-  subsidiaryId          String     @map("subsidiary_id")
-  status                LeadStatus
-  salesRep              Employee?  @relation(fields: [salesRepId], references: [id])
-  subsidiary            Subsidiary @relation(fields: [subsidiaryId], references: [id])
-  proformas             Proforma[]
+  id                     String         @id @default(uuid()) @map("id")
+  leadName               String         @map("lead_name") @db.VarChar(255)
+  company                String         @db.VarChar(255)
+  email                  String?        @unique @db.VarChar(255)
+  phone                  String?        @db.VarChar(255)
+  description            String?
+  externalReference      String?        @map("external_reference")
+  zone                   String?
+  cityArea               String?        @map("city_area")
+  sector                 String?
+  caapOffer              String?        @map("caap_offer")
+  yearEndNeed            String?        @map("year_end_need")
+  requestedService       String?        @map("requested_service")
+  score                  String?
+  commercialPriority     String?        @map("commercial_priority")
+  verification           String?
+  nextAction             String?        @map("next_action")
+  commercialStatus       String?        @map("commercial_status")
+  responsibleName        String?        @map("responsible_name")
+  contactDate            String?        @map("contact_date")
+  followUpDate           String?        @map("follow_up_date")
+  followUpNotes          String?        @map("follow_up_notes")
+  whatsappConfirmed      String?        @map("whatsapp_confirmed")
+  observedFact           String?        @map("observed_fact")
+  locationSource         String?        @map("location_source")
+  contactSource          String?        @map("contact_source")
+  signalDate             String?        @map("signal_date")
+  signalSource           String?        @map("signal_source")
+  documentaryConfidence  String?        @map("documentary_confidence")
+  fitScore               String?        @map("fit_score")
+  recentSignalScore      String?        @map("recent_signal_score")
+  recurrenceScore        String?        @map("recurrence_score")
+  accessibilityScore     String?        @map("accessibility_score")
+  feasibilityScore       String?        @map("feasibility_score")
+  caapOfferSource        String?        @map("caap_offer_source")
+  consultationDate       String?        @map("consultation_date")
+  country                String?
+  prospectType           String?        @map("prospect_type")
+  officialWebsite        String?        @map("official_website")
+  reservesLogistics      String?        @map("reserves_logistics")
+  linkedinPublic         String?        @map("linkedin_public")
+  preparedMessage        String?        @map("prepared_message")
+  salesRepId             String?        @map("sales_rep_id")
+  subsidiaryId           String         @map("subsidiary_id")
+  status                 LeadStatus
+  convertedContactId     String?        @map("converted_contact_id")
+  convertedOpportunityId String?        @map("converted_opportunity_id")
+  convertedAt            DateTime?      @map("converted_at")
+  salesRep               Employee?      @relation(fields: [salesRepId], references: [id])
+  subsidiary             Subsidiary     @relation(fields: [subsidiaryId], references: [id])
+  proformas              Proforma[]
+  quoteRequests          QuoteRequest[]
 
   @@index([subsidiaryId, leadName])
   @@index([status])
@@ -1632,12 +1738,17 @@ model ProductionWorkflowStep {
 // Paramètres commerciaux globaux (singleton — une seule ligne en base).
 // Définit l'intervalle de marge autorisé que les commerciaux peuvent appliquer.
 model CommercialParams {
-  id               String   @id @map("id")
-  minMarginPercent Decimal  @map("min_margin_percent") @db.Decimal(5, 2)
-  maxMarginPercent Decimal  @map("max_margin_percent") @db.Decimal(5, 2)
-  updatedAt        DateTime @updatedAt @map("updated_at")
-  updatedById      String?  @map("updated_by_id")
-  updatedBy        User?    @relation("CommercialParamsUpdatedBy", fields: [updatedById], references: [id])
+  id                          String   @id @map("id")
+  minMarginPercent            Decimal  @map("min_margin_percent") @db.Decimal(5, 2)
+  maxMarginPercent            Decimal  @map("max_margin_percent") @db.Decimal(5, 2)
+  depositEnabled              Boolean  @default(false) @map("deposit_enabled")
+  defaultDepositPercent       Decimal  @default(50) @map("default_deposit_percent") @db.Decimal(5, 2)
+  proformaDefaultValidityDays Int      @default(15) @map("proforma_default_validity_days")
+  productionSlaHours          Int      @default(72) @map("production_sla_hours")
+  enforceMarginBlock          Boolean  @default(true) @map("enforce_margin_block")
+  updatedAt                   DateTime @updatedAt @map("updated_at")
+  updatedById                 String?  @map("updated_by_id")
+  updatedBy                   User?    @relation("CommercialParamsUpdatedBy", fields: [updatedById], references: [id])
 
   @@map("commercial_params")
 }
@@ -1791,15 +1902,15 @@ model PayrollRecord {
 }
 
 model SupplierDebt {
-  id              String        @id @default(uuid()) @map("id")
-  supplierName    String        @map("supplier_name") @db.VarChar(255)
-  invoiceId       String        @map("invoice_id") @db.VarChar(50)
-  dueDate         DateTime      @map("due_date")
-  amount          Decimal       @db.Decimal(15, 2)
-  invoiceUrl      String?       @map("invoice_url")
-  subsidiaryId    String        @map("subsidiary_id")
-  purchaseOrderId String        @map("purchase_order_id")
-  status          DebtStatus    @map("status")
+  id              String               @id @default(uuid()) @map("id")
+  supplierName    String               @map("supplier_name") @db.VarChar(255)
+  invoiceId       String               @map("invoice_id") @db.VarChar(50)
+  dueDate         DateTime             @map("due_date")
+  amount          Decimal              @db.Decimal(15, 2)
+  invoiceUrl      String?              @map("invoice_url")
+  subsidiaryId    String               @map("subsidiary_id")
+  purchaseOrderId String               @map("purchase_order_id")
+  status          DebtStatus           @map("status")
   purchaseOrder   PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   subsidiary      Subsidiary           @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
   creditNotes     SupplierCreditNote[]
@@ -2764,6 +2875,14 @@ enum NotificationType {
   ACCOUNTING_ACCESS_REQUESTED
   ACCOUNTING_ACCESS_APPROVED
   ACCOUNTING_ACCESS_REJECTED
+  PROFORMA_EXPIRING
+  ORDER_DELAYED
+  BAT_TO_VALIDATE
+  BAT_VALIDATED
+  BAT_REJECTED
+  INVOICE_ISSUED
+  CREDIT_NOTE_ISSUED
+  QUOTE_REQUEST_RECEIVED
 }
 
 enum RecipientType {
@@ -2786,26 +2905,26 @@ model PrefinancementAccount {
 }
 
 model PrefinancementTransaction {
-  id              String                        @id @map("prefinancement_transactions")
-  date            DateTime                      @map("date") @db.Timestamp
-  description     String                        @map("description") @db.Text
-  amount          Decimal                       @map("amount") @db.Decimal(15, 2)
-  type            PrefinancementTransactionType @map("type")
-  category        PrefinancementCategory        @map("category")
-  status          PrefinancementStatus          @map("status")
-  referenceNumber String?                       @map("reference_number") @db.VarChar(100)
+  id                     String                        @id @map("prefinancement_transactions")
+  date                   DateTime                      @map("date") @db.Timestamp
+  description            String                        @map("description") @db.Text
+  amount                 Decimal                       @map("amount") @db.Decimal(15, 2)
+  type                   PrefinancementTransactionType @map("type")
+  category               PrefinancementCategory        @map("category")
+  status                 PrefinancementStatus          @map("status")
+  referenceNumber        String?                       @map("reference_number") @db.VarChar(100)
   relatedOrderId         String?                       @map("related_order_id") @db.VarChar(255)
   treasuryAccountId      String?                       @map("treasury_account_id")
   financialTransactionId String?                       @map("financial_transaction_id")
   validatedById          String?                       @map("validated_by_id")
   validatedAt            DateTime?                     @map("validated_at")
   notes                  String?                       @map("notes") @db.Text
-  subsidiaryId    String                        @map("subsidiary_id")
-  createdBy       String                        @map("created_by")
-  createdAt       DateTime                      @default(now()) @map("created_at") @db.Timestamp
-  updatedAt       DateTime                      @updatedAt @map("updated_at") @db.Timestamp
-  creator         User?                         @relation(fields: [createdBy], references: [id])
-  subsidiary      Subsidiary                    @relation(fields: [subsidiaryId], references: [id])
+  subsidiaryId           String                        @map("subsidiary_id")
+  createdBy              String                        @map("created_by")
+  createdAt              DateTime                      @default(now()) @map("created_at") @db.Timestamp
+  updatedAt              DateTime                      @updatedAt @map("updated_at") @db.Timestamp
+  creator                User?                         @relation(fields: [createdBy], references: [id])
+  subsidiary             Subsidiary                    @relation(fields: [subsidiaryId], references: [id])
 }
 
 enum PrefinancementTransactionType {
@@ -2835,19 +2954,29 @@ enum ProformaStatus {
   REJECTED
   EXPIRED
   CONVERTED
+  SUPERSEDED
 }
 
 model Proforma {
   id             String @id @default(uuid()) @map("id")
   proformaNumber String @unique @map("proforma_number") @db.VarChar(50)
 
-  // Lien au Lead
-  leadId String @map("lead_id")
-  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  // Liens Prospect / Opportunité / Client (au moins 1 requis côté métier)
+  leadId String? @map("lead_id")
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
-  // Lien à l'Opportunity (optionnel)
   opportunityId String?      @map("opportunity_id")
   opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+
+  contactId String?  @map("contact_id")
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  // Versioning (V1 -> V2)
+  versionNumber    Int     @default(1) @map("version_number")
+  rootProformaId   String? @map("root_proforma_id")
+  parentProformaId String? @map("parent_proforma_id")
+  supersededById   String? @map("superseded_by_id")
+  isLatest         Boolean @default(true) @map("is_latest")
 
   // Informations client
   clientName    String  @map("client_name") @db.VarChar(255)
@@ -2858,16 +2987,27 @@ model Proforma {
   // Items
   items ProformaItem[]
 
-  // Montants
-  subtotal    Decimal @default(0) @map("subtotal") @db.Decimal(15, 2)
-  taxRate     Decimal @default(0) @map("tax_rate") @db.Decimal(5, 2)
-  taxAmount   Decimal @default(0) @map("tax_amount") @db.Decimal(15, 2)
-  totalAmount Decimal @default(0) @map("total_amount") @db.Decimal(15, 2)
+  // Montants, remises & TVA optionnelle
+  applyTax            Boolean      @default(true) @map("apply_tax")
+  applyAir            Boolean      @default(false) @map("apply_air")
+  airRate             Decimal      @default(0) @map("air_rate") @db.Decimal(5, 4)
+  airAmount           Decimal      @default(0) @map("air_amount") @db.Decimal(15, 2)
+  applyVatWithholding Boolean      @default(false) @map("apply_vat_withholding")
+  vatWithholdingRate  Decimal      @default(0) @map("vat_withholding_rate") @db.Decimal(5, 4)
+  vatWithheldAmount   Decimal      @default(0) @map("vat_withheld_amount") @db.Decimal(15, 2)
+  globalDiscount      Decimal      @default(0) @map("global_discount") @db.Decimal(15, 2)
+  globalDiscountType  DiscountType @default(AMOUNT) @map("global_discount_type")
+  subtotal            Decimal      @default(0) @map("subtotal") @db.Decimal(15, 2)
+  taxRate             Decimal      @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount           Decimal      @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  totalAmount         Decimal      @default(0) @map("total_amount") @db.Decimal(15, 2)
 
   // Statut & Validité
-  status       ProformaStatus @default(DRAFT) @map("status")
-  validityDate DateTime       @map("validity_date")
-  notes        String?        @map("notes")
+  status          ProformaStatus @default(DRAFT) @map("status")
+  validityDate    DateTime       @map("validity_date")
+  notes           String?        @map("notes")
+  rejectedAt      DateTime?      @map("rejected_at")
+  rejectionReason String?        @map("rejection_reason") @db.VarChar(500)
 
   // Tracking
   createdBy     String    @map("created_by")
@@ -2885,6 +3025,8 @@ model Proforma {
 
   @@index([leadId])
   @@index([opportunityId])
+  @@index([contactId])
+  @@index([rootProformaId])
   @@index([createdBy])
   @@index([status])
   @@index([subsidiaryId])
@@ -2900,9 +3042,16 @@ model ProformaItem {
   productId String @map("product_id")
   product   Item   @relation(fields: [productId], references: [id])
 
-  quantity    Int     @map("quantity")
-  unitPrice   Decimal @map("unit_price") @db.Decimal(15, 2)
-  description String? @map("description") @db.VarChar(500)
+  quantity            Int          @map("quantity")
+  unitPrice           Decimal      @map("unit_price") @db.Decimal(15, 2)
+  discount            Decimal      @default(0) @map("discount") @db.Decimal(15, 2)
+  discountType        DiscountType @default(AMOUNT) @map("discount_type")
+  assemblyPrice       Decimal?     @map("assembly_price") @db.Decimal(15, 2)
+  specValues          Json?        @map("spec_values")
+  specSnapshot        Json?        @map("spec_snapshot")
+  productionStepsJson Json?        @map("production_steps_json")
+  marginPercent       Decimal?     @map("margin_percent") @db.Decimal(5, 2)
+  description         String?      @map("description") @db.VarChar(500)
 
   @@index([proformaId])
   @@index([productId])
@@ -3155,4 +3304,265 @@ model NeedRequestPayment {
   paidBy                 User                 @relation(fields: [paidById], references: [id], onDelete: Restrict)
 
   @@map("need_request_payments")
+}
+
+// ─── Lot 3 : Grilles tarifaires, Facturation DGI, Avoirs, Devis Vitrine ─────
+
+enum ClientType {
+  B2C
+  B2B
+}
+
+enum DiscountType {
+  AMOUNT
+  PERCENT
+}
+
+enum MarginApprovalStatus {
+  OK
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum BatStatus {
+  NONE
+  PENDING_UPLOAD
+  TO_VALIDATE
+  VALIDATED
+  REJECTED
+}
+
+enum FiscalDocType {
+  INVOICE
+  CREDIT_NOTE
+  RECEIPT
+  DELIVERY_NOTE
+}
+
+enum CustomerInvoiceStatus {
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CREDITED
+}
+
+enum CreditNoteType {
+  FULL_CANCELLATION
+  PARTIAL_RETURN
+  COMMERCIAL_DISCOUNT
+}
+
+enum CreditNoteSettlementMode {
+  REDUCE_RECEIVABLE
+  CUSTOMER_CREDIT
+  REFUND
+}
+
+enum CreditNoteStatus {
+  DRAFT
+  APPROVED
+  ISSUED
+}
+
+model ProductPricingTier {
+  id           String      @id @default(uuid()) @map("id")
+  itemId       String      @map("item_id")
+  subsidiaryId String?     @map("subsidiary_id")
+  minQuantity  Int         @map("min_quantity")
+  unitPrice    Decimal     @map("unit_price") @db.Decimal(15, 2)
+  label        String?     @map("label") @db.VarChar(120)
+  isActive     Boolean     @default(true) @map("is_active")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  item         Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  subsidiary   Subsidiary? @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, subsidiaryId, minQuantity])
+  @@map("product_pricing_tiers")
+}
+
+model FiscalDocumentSequence {
+  id           String        @id @default(uuid()) @map("id")
+  subsidiaryId String        @map("subsidiary_id")
+  docType      FiscalDocType @map("doc_type")
+  year         Int           @map("year")
+  lastSequence Int           @default(0) @map("last_sequence")
+  subsidiary   Subsidiary    @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+
+  @@unique([subsidiaryId, docType, year])
+  @@map("fiscal_document_sequences")
+}
+
+model CustomerInvoice {
+  id                 String                @id @map("id")
+  invoiceNumber      String                @unique @map("invoice_number") @db.VarChar(60)
+  orderId            String                @unique @map("order_id")
+  customerId         String                @map("customer_id")
+  subsidiaryId       String                @map("subsidiary_id")
+  issuedById         String                @map("issued_by_id")
+  issuedAt           DateTime              @default(now()) @map("issued_at")
+  dueDate            DateTime?             @map("due_date")
+  // Snapshot légal filiale & client au moment du verrouillage
+  subsidiarySnapshot Json                  @map("subsidiary_snapshot")
+  customerName       String                @map("customer_name") @db.VarChar(255)
+  customerCompany    String?               @map("customer_company") @db.VarChar(255)
+  customerNiu        String?               @map("customer_niu") @db.VarChar(100)
+  customerRccm       String?               @map("customer_rccm") @db.VarChar(100)
+  customerAddress    String?               @map("customer_address")
+  // Montants HT / Remises / TVA / Retenues DGI
+  grossSubtotal      Decimal               @map("gross_subtotal") @db.Decimal(15, 2)
+  discountTotal      Decimal               @default(0) @map("discount_total") @db.Decimal(15, 2)
+  subtotal           Decimal               @map("subtotal") @db.Decimal(15, 2)
+  applyTax           Boolean               @default(true) @map("apply_tax")
+  taxRate            Decimal               @default(0) @map("tax_rate") @db.Decimal(5, 4)
+  taxAmount          Decimal               @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  isTvaExempt        Boolean               @default(false) @map("is_tva_exempt")
+  tvaExemptionReason String?               @map("tva_exemption_reason") @db.VarChar(255)
+  airRate            Decimal               @default(0) @map("air_rate") @db.Decimal(5, 4)
+  airAmount          Decimal               @default(0) @map("air_amount") @db.Decimal(15, 2)
+  tvaRetainedRate    Decimal               @default(0) @map("tva_retained_rate") @db.Decimal(5, 4)
+  tvaRetainedAmount  Decimal               @default(0) @map("tva_retained_amount") @db.Decimal(15, 2)
+  totalTtc           Decimal               @map("total_ttc") @db.Decimal(15, 2)
+  netToPay           Decimal               @map("net_to_pay") @db.Decimal(15, 2)
+  amountPaid         Decimal               @default(0) @map("amount_paid") @db.Decimal(15, 2)
+  status             CustomerInvoiceStatus @default(ISSUED) @map("status")
+  isLocked           Boolean               @default(true) @map("is_locked")
+  notes              String?               @map("notes")
+  order              Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customer           Contact               @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  subsidiary         Subsidiary            @relation(fields: [subsidiaryId], references: [id], onDelete: Restrict)
+  issuedBy           User                  @relation("CustomerInvoiceIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  items              CustomerInvoiceItem[]
+  creditNotes        CustomerCreditNote[]
+
+  @@index([subsidiaryId, issuedAt(sort: Desc)])
+  @@index([customerId])
+  @@index([status])
+  @@map("customer_invoices")
+}
+
+model CustomerInvoiceItem {
+  id              String                   @id @default(uuid()) @map("id")
+  invoiceId       String                   @map("invoice_id")
+  productId       String?                  @map("product_id")
+  description     String                   @map("description") @db.VarChar(255)
+  quantity        Int                      @map("quantity")
+  unitPrice       Decimal                  @map("unit_price") @db.Decimal(15, 2)
+  discount        Decimal                  @default(0) @map("discount") @db.Decimal(15, 2)
+  assemblyPrice   Decimal                  @default(0) @map("assembly_price") @db.Decimal(15, 2)
+  total           Decimal                  @map("total") @db.Decimal(15, 2)
+  specValues      Json?                    @map("spec_values")
+  invoice         CustomerInvoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product         Item?                    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  creditNoteItems CustomerCreditNoteItem[]
+
+  @@index([invoiceId])
+  @@map("customer_invoice_items")
+}
+
+model CustomerCreditNote {
+  id                    String                   @id @map("id")
+  creditNoteNumber      String                   @unique @map("credit_note_number") @db.VarChar(60)
+  invoiceId             String                   @map("invoice_id")
+  orderId               String                   @map("order_id")
+  customerId            String                   @map("customer_id")
+  subsidiaryId          String                   @map("subsidiary_id")
+  type                  CreditNoteType           @map("type")
+  reason                String                   @map("reason") @db.VarChar(500)
+  settlementMode        CreditNoteSettlementMode @default(REDUCE_RECEIVABLE) @map("settlement_mode")
+  status                CreditNoteStatus         @default(DRAFT) @map("status")
+  subtotal              Decimal                  @map("subtotal") @db.Decimal(15, 2)
+  taxAmount             Decimal                  @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  airAmount             Decimal                  @default(0) @map("air_amount") @db.Decimal(15, 2)
+  tvaRetainedAmount     Decimal                  @default(0) @map("tva_retained_amount") @db.Decimal(15, 2)
+  totalCredit           Decimal                  @map("total_credit") @db.Decimal(15, 2)
+  isLocked              Boolean                  @default(false) @map("is_locked")
+  createdById           String                   @map("created_by_id")
+  approvedById          String?                  @map("approved_by_id")
+  approvedAt            DateTime?                @map("approved_at")
+  treasuryTransactionId String?                  @map("treasury_transaction_id")
+  createdAt             DateTime                 @default(now()) @map("created_at")
+  invoice               CustomerInvoice          @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  order                 Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customer              Contact                  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  subsidiary            Subsidiary               @relation(fields: [subsidiaryId], references: [id], onDelete: Restrict)
+  createdBy             User                     @relation("CustomerCreditNoteCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy            User?                    @relation("CustomerCreditNoteApprovedBy", fields: [approvedById], references: [id])
+  treasuryTransaction   FinancialTransaction?    @relation(fields: [treasuryTransactionId], references: [id])
+  items                 CustomerCreditNoteItem[]
+
+  @@index([subsidiaryId, createdAt(sort: Desc)])
+  @@index([invoiceId])
+  @@index([orderId])
+  @@map("customer_credit_notes")
+}
+
+model CustomerCreditNoteItem {
+  id            String               @id @default(uuid()) @map("id")
+  creditNoteId  String               @map("credit_note_id")
+  invoiceItemId String?              @map("invoice_item_id")
+  productId     String?              @map("product_id")
+  description   String               @map("description") @db.VarChar(255)
+  quantity      Int                  @map("quantity")
+  unitPrice     Decimal              @map("unit_price") @db.Decimal(15, 2)
+  total         Decimal              @map("total") @db.Decimal(15, 2)
+  creditNote    CustomerCreditNote   @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  invoiceItem   CustomerInvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
+  product       Item?                @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([creditNoteId])
+  @@map("customer_credit_note_items")
+}
+
+model QuoteRequest {
+  id               String             @id @default(uuid()) @map("id")
+  subsidiaryId     String             @map("subsidiary_id")
+  leadId           String?            @map("lead_id")
+  contactId        String?            @map("contact_id")
+  requesterName    String             @map("requester_name") @db.VarChar(255)
+  requesterCompany String?            @map("requester_company") @db.VarChar(255)
+  requesterEmail   String             @map("requester_email") @db.VarChar(255)
+  requesterPhone   String?            @map("requester_phone") @db.VarChar(100)
+  notes            String?            @map("notes")
+  status           String             @default("NEW") @map("status") @db.VarChar(40)
+  createdAt        DateTime           @default(now()) @map("created_at")
+  subsidiary       Subsidiary         @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  lead             Lead?              @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  contact          Contact?           @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  items            QuoteRequestItem[]
+
+  @@index([subsidiaryId, createdAt(sort: Desc)])
+  @@index([leadId])
+  @@index([contactId])
+  @@map("quote_requests")
+}
+
+model QuoteRequestItem {
+  id             String       @id @default(uuid()) @map("id")
+  quoteRequestId String       @map("quote_request_id")
+  productId      String       @map("product_id")
+  quantity       Int          @map("quantity")
+  specValues     Json?        @map("spec_values")
+  designFileName String?      @map("design_file_name") @db.VarChar(255)
+  designFileUrl  String?      @map("design_file_url")
+  notes          String?      @map("notes")
+  quoteRequest   QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
+  product        Item         @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([quoteRequestId])
+  @@map("quote_request_items")
+}
+
+model NotificationDeliveryLog {
+  id        String   @id @default(uuid()) @map("id")
+  dedupeKey String   @unique @map("dedupe_key") @db.VarChar(255)
+  channel   String   @map("channel") @db.VarChar(30)
+  recipient String   @map("recipient") @db.VarChar(255)
+  status    String   @map("status") @db.VarChar(30)
+  error     String?  @map("error")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("notification_delivery_logs")
 }

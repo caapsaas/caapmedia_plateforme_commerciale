@@ -5,6 +5,7 @@ import { Order, UserRole, Subsidiary } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 import { useToast } from '../../context/ToastContext';
+import { getApiErrorMessage } from '../../utils/apiError';
 import {
     getPendingValidationOrders,
     validateOrderForProduction,
@@ -77,7 +78,7 @@ const ProductionValidationView: React.FC = () => {
             closePanel();
             invalidate();
         },
-        onError: () => toast.error('Erreur', 'Impossible de valider la commande.'),
+        onError: error => toast.error(getApiErrorMessage(error, t('orderControls.error'))),
     });
 
     const { mutate: reject, isPending: isRejecting } = useMutation({

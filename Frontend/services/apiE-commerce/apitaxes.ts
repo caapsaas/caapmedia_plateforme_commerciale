@@ -1,5 +1,5 @@
 import { api } from '../api';
-import { TaxRate } from '../../types';
+import { TaxKind, TaxRate, TaxRegime, TaxSetting } from '../../types';
 
 
 /**
@@ -44,4 +44,31 @@ export const updateTax = async (id: string, taxData: Omit<TaxRate, 'id'>): Promi
  */
 export const deleteTax = async (id: string) => {
     await api.delete(`/ecommerce/taxes/${id}`);
+};
+
+export const getTaxSettings = async (): Promise<TaxSetting[]> => {
+    const { data } = await api.get<TaxSetting[]>('/ecommerce/taxes/settings');
+    return data;
+};
+
+export const updateTaxSetting = async (kind: TaxKind, isEnabled: boolean): Promise<TaxSetting[]> => {
+    const { data } = await api.patch<TaxSetting[]>(`/ecommerce/taxes/settings/${kind}`, { isEnabled });
+    return data;
+};
+
+export const getTaxRegimes = async (): Promise<TaxRegime[]> => {
+    const { data } = await api.get<TaxRegime[]>('/ecommerce/tax-regimes');
+    return data;
+};
+
+export type TaxRegimeInput = Pick<TaxRegime, 'code' | 'name' | 'airTaxRateId' | 'isActive'>;
+
+export const createTaxRegime = async (regime: TaxRegimeInput): Promise<TaxRegime> => {
+    const { data } = await api.post<TaxRegime>('/ecommerce/tax-regimes', regime);
+    return data;
+};
+
+export const updateTaxRegime = async ({ code, ...changes }: TaxRegimeInput): Promise<TaxRegime> => {
+    const { data } = await api.patch<TaxRegime>(`/ecommerce/tax-regimes/${code}`, changes);
+    return data;
 };

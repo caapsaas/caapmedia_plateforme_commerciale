@@ -20,8 +20,30 @@ import {
   PaymentStatus,
   OrderSource,
   SpecFieldType,
+  OpportunityStage,
+  DiscountType,
 } from '@prisma/client';
 import { addDays } from 'date-fns';
+import {
+  DEFAULT_VAT_WHERE,
+  resolveVat,
+} from '../../ecommerce/taxes/tax-settings';
+import {
+  applyWithholdings,
+  copyWithholdings,
+  getNetToPay,
+  resolveWithholdings,
+  type WithholdingRates,
+} from '../../ecommerce/taxes/withholdings';
+import { Decimal } from '@prisma/client/runtime/library';
+import {
+  buildOrderControls,
+  computeLineMargin,
+  computeNetRatio,
+  parseProductionSteps,
+  resolveProductionCost,
+  toStoredMargin,
+} from '../../ecommerce/orders/order-controls';
 
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
@@ -35,6 +57,7 @@ import {
   withSubsidiaryScope,
 } from '../../common/utils/subsidiary-scope';
 
+const PERCENT = 100;
 const pendingDecision: ProformaStatus[] = [
   ProformaStatus.SENT,
   ProformaStatus.VIEWED,
@@ -60,68 +83,158 @@ export class ProformasService {
         'Le super-administrateur ne peut pas créer de proforma.',
       );
     }
-    const scope = resolveScopeContext(user);
-    // Le proforma et ses références locales doivent appartenir à la même filiale.
-    const lead = await this.prisma.lead.findUnique({
-      where: withSubsidiaryScope({ id: createProformaDto.leadId }, scope),
-    });
+    if (
+      !createProformaDto.leadId &&
+      !createProformaDto.opportunityId &&
+      !createProformaDto.contactId
+    ) {
+      throw new BadRequestException(
+        'Sélectionnez un prospect, une opportunité ou un client pour créer la proforma.',
+      );
+    }
 
-    if (!lead) {
+    const scope = resolveScopeContext(user);
+    const lead = createProformaDto.leadId
+      ? await this.prisma.lead.findUnique({
+          where: withSubsidiaryScope({ id: createProformaDto.leadId }, scope),
+        })
+      : null;
+
+    if (createProformaDto.leadId && !lead) {
       throw new NotFoundException(
         `Lead with ID "${createProformaDto.leadId}" not found.`,
       );
     }
 
-    // Pour le super administrateur, la filiale cible est celle du lead autorisé.
-    const targetSubsidiaryId = lead.subsidiaryId;
-    if (!targetSubsidiaryId)
-      throw new BadRequestException('Le lead doit appartenir à une filiale.');
+    const opportunity = createProformaDto.opportunityId
+      ? await this.prisma.opportunity.findUnique({
+          where: withSubsidiaryScope(
+            { id: createProformaDto.opportunityId },
+            scope,
+          ),
+          include: { contact: true },
+        })
+      : null;
+    if (createProformaDto.opportunityId && !opportunity) {
+      throw new NotFoundException(
+        'Opportunité introuvable dans cette filiale.',
+      );
+    }
 
-    if (createProformaDto.opportunityId) {
-      const opportunity = await this.prisma.opportunity.findUnique({
-        where: {
-          id: createProformaDto.opportunityId,
-          subsidiaryId: targetSubsidiaryId,
-        },
-        select: { id: true },
-      });
-      if (!opportunity)
-        throw new NotFoundException(
-          'Opportunité introuvable dans cette filiale.',
-        );
+    const resolvedContactId =
+      createProformaDto.contactId ?? opportunity?.contactId ?? undefined;
+    const contact = resolvedContactId
+      ? await this.prisma.contact.findUnique({
+          where: withSubsidiaryScope({ id: resolvedContactId }, scope),
+        })
+      : null;
+    if (createProformaDto.contactId && !contact) {
+      throw new NotFoundException('Client introuvable dans cette filiale.');
+    }
+
+    const targetSubsidiaryId =
+      lead?.subsidiaryId ??
+      opportunity?.subsidiaryId ??
+      contact?.subsidiaryId ??
+      user.subsidiaryId;
+    if (!targetSubsidiaryId) {
+      throw new BadRequestException('La filiale cible est requise.');
+    }
+    if (
+      (lead && lead.subsidiaryId !== targetSubsidiaryId) ||
+      (opportunity && opportunity.subsidiaryId !== targetSubsidiaryId) ||
+      (contact?.subsidiaryId && contact.subsidiaryId !== targetSubsidiaryId)
+    ) {
+      throw new BadRequestException(
+        'Les entités liées doivent appartenir à la même filiale.',
+      );
+    }
+
+    const clientName =
+      createProformaDto.clientName?.trim() ||
+      contact?.contactName ||
+      lead?.leadName ||
+      '';
+    const clientEmail =
+      createProformaDto.clientEmail?.trim() ||
+      contact?.email ||
+      lead?.email ||
+      '';
+    const clientPhone =
+      createProformaDto.clientPhone?.trim() ||
+      contact?.phone ||
+      lead?.phone ||
+      '';
+    const clientCompany =
+      createProformaDto.clientCompany?.trim() ||
+      contact?.company ||
+      lead?.company ||
+      undefined;
+
+    if (!clientName || !clientEmail || !clientPhone) {
+      throw new BadRequestException(
+        'Le nom, l’e-mail et le téléphone du client sont obligatoires.',
+      );
     }
 
     // Générer le numéro Proforma
     const proformaNumber =
       await this.generateProformaNumber(targetSubsidiaryId);
 
-    // Le taux de TVA vient toujours du taux par défaut configuré dans le
-    // module taxes ; le commercial peut le surcharger explicitement (devis
-    // négocié), mais l'absence de valeur ne doit jamais retomber sur 0.
-    const taxRate =
-      createProformaDto.taxRate ?? (await this.getDefaultTaxRatePercent());
+    const { applyTax, rate } = await resolveVat(
+      this.prisma,
+      targetSubsidiaryId,
+      createProformaDto.applyTax,
+    );
+    const taxRate = rate.mul(PERCENT).toNumber();
+    const globalDiscount = createProformaDto.globalDiscount ?? 0;
+    const globalDiscountType =
+      createProformaDto.globalDiscountType ?? DiscountType.AMOUNT;
 
     // Calculer les montants
     const { subtotal, taxAmount, totalAmount } = this.calculateAmounts(
       createProformaDto.items,
       taxRate,
+      applyTax,
+      globalDiscount,
+      globalDiscountType,
+    );
+    const withholdings = applyWithholdings(
+      await resolveWithholdings(
+        this.prisma,
+        targetSubsidiaryId,
+        createProformaDto,
+        applyTax,
+      ),
+      subtotal,
+      taxAmount,
     );
 
     // Calculer la date d'expiration
-    const validityDays = createProformaDto.validityDays || 30;
-    const validityDate = addDays(new Date(), validityDays);
+    const params = await this.prisma.commercialParams?.findFirst?.();
+    const defaultDays = params?.proformaDefaultValidityDays ?? 30;
+    const validityDate = createProformaDto.validityDate
+      ? new Date(createProformaDto.validityDate)
+      : addDays(new Date(), createProformaDto.validityDays || defaultDays);
 
     // Créer la proforma avec les items
     return this.prisma.proforma.create({
       data: {
         id: generateId(ID_PREFIXES.PROFORMA),
         proformaNumber,
-        leadId: createProformaDto.leadId,
-        opportunityId: createProformaDto.opportunityId,
-        clientName: createProformaDto.clientName,
-        clientEmail: createProformaDto.clientEmail,
-        clientPhone: createProformaDto.clientPhone,
-        clientCompany: createProformaDto.clientCompany,
+        leadId: lead?.id ?? null,
+        opportunityId: opportunity?.id ?? null,
+        contactId: contact?.id ?? null,
+        versionNumber: 1,
+        isLatest: true,
+        clientName,
+        clientEmail,
+        clientPhone,
+        clientCompany,
+        applyTax,
+        ...withholdings,
+        globalDiscount,
+        globalDiscountType,
         subtotal,
         taxRate,
         taxAmount,
@@ -137,6 +250,17 @@ export class ProformasService {
             productId: item.productId,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
+            discount: item.discount ?? 0,
+            discountType: item.discountType ?? DiscountType.AMOUNT,
+            assemblyPrice: item.assemblyPrice ?? null,
+            specValues: item.specValues as Prisma.InputJsonValue | undefined,
+            specSnapshot: item.specSnapshot as
+              | Prisma.InputJsonValue
+              | undefined,
+            productionStepsJson: item.productionStepsJson as
+              | Prisma.InputJsonValue
+              | undefined,
+            marginPercent: item.marginPercent ?? null,
             description: item.description,
           })),
         },
@@ -148,6 +272,8 @@ export class ProformasService {
           },
         },
         lead: true,
+        contact: true,
+        opportunity: true,
         createdByUser: { select: creatorSelect },
       },
     });
@@ -157,6 +283,7 @@ export class ProformasService {
     user: JwtUser,
     paginationQuery: PaginationQueryDto,
     status?: ProformaStatus,
+    contactId?: string,
   ): Promise<PaginatedResult<Proforma>> {
     const where: Prisma.ProformaWhereInput = withSubsidiaryScope(
       {},
@@ -165,6 +292,9 @@ export class ProformasService {
     await this.expirePending(where);
     if (status) {
       where.status = status;
+    }
+    if (contactId) {
+      where.contactId = contactId;
     }
 
     if (paginationQuery.search) {
@@ -207,6 +337,8 @@ export class ProformasService {
           },
           order: { select: { salesRepId: true } },
           lead: true,
+          contact: true,
+          opportunity: true,
           createdByUser: { select: creatorSelect },
         },
         orderBy: { createdAt: 'desc' },
@@ -222,23 +354,43 @@ export class ProformasService {
   async getStatusCounts(user: JwtUser) {
     const scope = withSubsidiaryScope({}, resolveScopeContext(user));
     await this.expirePending(scope);
-    const [all, draft, sent, viewed, accepted, rejected, expired, converted] =
-      await Promise.all([
-        this.prisma.proforma.count({ where: scope }),
-        ...[
-          ProformaStatus.DRAFT,
-          ProformaStatus.SENT,
-          ProformaStatus.VIEWED,
-          ProformaStatus.ACCEPTED,
-          ProformaStatus.REJECTED,
-          ProformaStatus.EXPIRED,
-          ProformaStatus.CONVERTED,
-        ].map((status) =>
-          this.prisma.proforma.count({ where: { ...scope, status } }),
-        ),
-      ]);
+    const [
+      all,
+      draft,
+      sent,
+      viewed,
+      accepted,
+      rejected,
+      expired,
+      converted,
+      superseded,
+    ] = await Promise.all([
+      this.prisma.proforma.count({ where: scope }),
+      ...[
+        ProformaStatus.DRAFT,
+        ProformaStatus.SENT,
+        ProformaStatus.VIEWED,
+        ProformaStatus.ACCEPTED,
+        ProformaStatus.REJECTED,
+        ProformaStatus.EXPIRED,
+        ProformaStatus.CONVERTED,
+        ProformaStatus.SUPERSEDED,
+      ].map((status) =>
+        this.prisma.proforma.count({ where: { ...scope, status } }),
+      ),
+    ]);
 
-    return { all, draft, sent, viewed, accepted, rejected, expired, converted };
+    return {
+      all,
+      draft,
+      sent,
+      viewed,
+      accepted,
+      rejected,
+      expired,
+      converted,
+      superseded,
+    };
   }
 
   private expirePending(scope: Prisma.ProformaWhereInput) {
@@ -262,6 +414,7 @@ export class ProformasService {
           },
         },
         lead: true,
+        contact: true,
         createdByUser: { select: creatorSelect },
         opportunity: true,
       },
@@ -292,21 +445,81 @@ export class ProformasService {
       throw new BadRequestException('Only draft proformas can be updated.');
     }
 
-    const { items, ...changes } = updateProformaDto;
+    const { items, validityDays, validityDate, ...changes } = updateProformaDto;
     const data: Prisma.ProformaUpdateInput = { ...changes };
-    if (items || changes.taxRate !== undefined) {
-      const amountItems =
+    if (validityDate) {
+      data.validityDate = new Date(validityDate);
+    } else if (validityDays) {
+      data.validityDate = addDays(new Date(), validityDays);
+    }
+
+    const nextApplyTax = changes.applyTax ?? proforma.applyTax;
+    let nextTaxRate = proforma.taxRate.toNumber();
+    if (changes.applyTax !== undefined) {
+      const { rate } = await resolveVat(
+        this.prisma,
+        proforma.subsidiaryId,
+        changes.applyTax,
+      );
+      nextTaxRate = rate.mul(PERCENT).toNumber();
+      data.taxRate = nextTaxRate;
+    }
+    // Sans nouveau choix, les taux déjà figés sur le brouillon sont conservés.
+    const hasTaxChanges =
+      changes.applyTax !== undefined ||
+      changes.applyAir !== undefined ||
+      changes.applyVatWithholding !== undefined;
+    const withholdingRates: WithholdingRates = hasTaxChanges
+      ? await resolveWithholdings(
+          this.prisma,
+          proforma.subsidiaryId,
+          {
+            applyAir: changes.applyAir ?? proforma.applyAir,
+            applyVatWithholding:
+              changes.applyVatWithholding ??
+              (nextApplyTax && proforma.applyVatWithholding),
+          },
+          nextApplyTax,
+        )
+      : copyWithholdings(proforma);
+
+    if (
+      items ||
+      hasTaxChanges ||
+      changes.globalDiscount !== undefined ||
+      changes.globalDiscountType !== undefined
+    ) {
+      const amountItems: ProformaItemDto[] =
         items ??
         proforma.items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
           unitPrice: item.unitPrice.toNumber(),
+          discount: item.discount ? Number(item.discount) : 0,
+          discountType: item.discountType ?? DiscountType.AMOUNT,
+          assemblyPrice: item.assemblyPrice ? Number(item.assemblyPrice) : 0,
         }));
+      const nextGlobalDiscount =
+        changes.globalDiscount ?? Number(proforma.globalDiscount ?? 0);
+      const nextGlobalDiscountType =
+        changes.globalDiscountType ??
+        proforma.globalDiscountType ??
+        DiscountType.AMOUNT;
+
+      const amounts = this.calculateAmounts(
+        amountItems,
+        nextTaxRate,
+        nextApplyTax,
+        nextGlobalDiscount,
+        nextGlobalDiscountType,
+      );
       Object.assign(
         data,
-        this.calculateAmounts(
-          amountItems,
-          changes.taxRate ?? proforma.taxRate.toNumber(),
+        amounts,
+        applyWithholdings(
+          withholdingRates,
+          amounts.subtotal,
+          amounts.taxAmount,
         ),
       );
     }
@@ -318,6 +531,15 @@ export class ProformasService {
           productId: item.productId,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
+          discount: item.discount ?? 0,
+          discountType: item.discountType ?? DiscountType.AMOUNT,
+          assemblyPrice: item.assemblyPrice ?? null,
+          specValues: item.specValues as Prisma.InputJsonValue | undefined,
+          specSnapshot: item.specSnapshot as Prisma.InputJsonValue | undefined,
+          productionStepsJson: item.productionStepsJson as
+            | Prisma.InputJsonValue
+            | undefined,
+          marginPercent: item.marginPercent ?? null,
           description: item.description,
         })),
       };
@@ -332,6 +554,7 @@ export class ProformasService {
       include: {
         items: { include: { product: true } },
         lead: true,
+        contact: true,
         createdByUser: { select: creatorSelect },
       },
     });
@@ -406,16 +629,84 @@ export class ProformasService {
       );
     }
 
-    return this.prisma.proforma.update({
-      where: withSubsidiaryScope(
-        {
-          id,
-          status: { in: pendingDecision },
-          validityDate: { gt: new Date() },
+    const scope = resolveScopeContext(user);
+    const shouldSyncLink =
+      Boolean(proforma.opportunityId) ||
+      (Boolean(proforma.leadId) && !proforma.contactId);
+
+    if (!shouldSyncLink) {
+      return this.prisma.proforma.update({
+        where: withSubsidiaryScope(
+          {
+            id,
+            status: { in: pendingDecision },
+            validityDate: { gt: new Date() },
+          },
+          scope,
+        ),
+        data: { status: ProformaStatus.ACCEPTED, acceptedAt: new Date() },
+      });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      let resolvedContactId = proforma.contactId;
+      if (!resolvedContactId && proforma.leadId) {
+        let contact = await tx.contact.findUnique({
+          where: { email: proforma.clientEmail },
+        });
+        if (!contact) {
+          contact = await tx.contact.create({
+            data: {
+              id: generateId(ID_PREFIXES.CONTACT),
+              contactName: proforma.clientName,
+              company: proforma.clientCompany || proforma.clientName,
+              email: proforma.clientEmail,
+              phone: proforma.clientPhone,
+              since: new Date(),
+              address: '',
+              subsidiaryId: proforma.subsidiaryId,
+              status: ContactStatus.ACTIVE,
+            },
+          });
+        }
+        resolvedContactId = contact.id;
+        await tx.lead.updateMany({
+          where: { id: proforma.leadId, convertedContactId: null },
+          data: {
+            convertedContactId: contact.id,
+            convertedAt: new Date(),
+          },
+        });
+      }
+
+      if (proforma.opportunityId) {
+        await tx.opportunity.updateMany({
+          where: {
+            id: proforma.opportunityId,
+            subsidiaryId: proforma.subsidiaryId,
+          },
+          data: {
+            stage: OpportunityStage.WON,
+            opportunityValue: proforma.totalAmount,
+          },
+        });
+      }
+
+      return tx.proforma.update({
+        where: withSubsidiaryScope(
+          {
+            id,
+            status: { in: pendingDecision },
+            validityDate: { gt: new Date() },
+          },
+          scope,
+        ),
+        data: {
+          status: ProformaStatus.ACCEPTED,
+          acceptedAt: new Date(),
+          ...(resolvedContactId ? { contactId: resolvedContactId } : {}),
         },
-        resolveScopeContext(user),
-      ),
-      data: { status: ProformaStatus.ACCEPTED, acceptedAt: new Date() },
+      });
     });
   }
 
@@ -480,7 +771,7 @@ export class ProformasService {
     );
     const orderItems = proforma.items.map((item) => {
       const input = inputs.get(item.id);
-      const definition = definitions.get(item.productId)!;
+      const definition = definitions.get(item.productId);
       this.productSpecs.validateAgainstDefinition(
         definition,
         input?.specValues,
@@ -508,15 +799,46 @@ export class ProformasService {
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        total: item.unitPrice.mul(item.quantity),
-        specValues: input?.specValues as Prisma.InputJsonObject | undefined,
-        specSnapshot: definition as unknown as Prisma.InputJsonObject,
+        discount: this.computeLineDiscountAmount(
+          Number(item.unitPrice) * item.quantity,
+          Number(item.discount ?? 0),
+          item.discountType ?? DiscountType.AMOUNT,
+        ),
+        assemblyPrice: item.assemblyPrice ?? null,
+        total: this.computeLineNet(
+          item.quantity,
+          Number(item.unitPrice),
+          Number(item.discount ?? 0),
+          item.discountType ?? DiscountType.AMOUNT,
+          Number(item.assemblyPrice ?? 0),
+        ),
+        specValues: (input?.specValues ?? item.specValues ?? undefined) as
+          | Prisma.InputJsonObject
+          | undefined,
+        specSnapshot: (item.specSnapshot ??
+          definition) as unknown as Prisma.InputJsonObject,
         designFileName: file?.originalname,
         designFileUrl: file
           ? `/public/order_item_img/${file.filename}`
           : undefined,
       };
     });
+
+    const lineCosts = proforma.items.map((item, index) => {
+      const steps = parseProductionSteps(item.productionStepsJson);
+      return {
+        steps,
+        total: new Decimal(orderItems[index].total),
+        assemblyPrice: item.assemblyPrice,
+        productionCost: resolveProductionCost(steps),
+      };
+    });
+    const netRatio = computeNetRatio(proforma.subtotal, lineCosts);
+    const equipmentIds = [
+      ...new Set(
+        lineCosts.flatMap(({ steps }) => steps.map((s) => s.equipmentId)),
+      ),
+    ];
 
     const scope = resolveScopeContext(user);
     const { result, order } = await this.prisma.$transaction(async (tx) => {
@@ -538,9 +860,16 @@ export class ProformasService {
           'Ce proforma a déjà été modifié. Rechargez-le avant de réessayer.',
         );
       }
-      let contact = await tx.contact.findUnique({
-        where: { email: proforma.clientEmail },
-      });
+      let contact = proforma.contactId
+        ? await tx.contact.findUnique({
+            where: { id: proforma.contactId },
+          })
+        : null;
+      if (!contact) {
+        contact = await tx.contact.findUnique({
+          where: { email: proforma.clientEmail },
+        });
+      }
       if (!contact) {
         contact = await tx.contact.create({
           data: {
@@ -557,8 +886,70 @@ export class ProformasService {
         });
       }
 
+      if (proforma.opportunityId) {
+        await tx.opportunity.updateMany({
+          where: {
+            id: proforma.opportunityId,
+            subsidiaryId: proforma.subsidiaryId,
+          },
+          data: {
+            stage: OpportunityStage.WON,
+            opportunityValue: proforma.totalAmount,
+          },
+        });
+      }
+
       const defaultTaxRate = await tx.taxRate.findFirstOrThrow({
-        where: { isDefault: true },
+        where: DEFAULT_VAT_WHERE,
+      });
+
+      const equipments = equipmentIds.length
+        ? await tx.equipment.findMany({
+            where: {
+              id: { in: equipmentIds },
+              subsidiaryId: proforma.subsidiaryId,
+            },
+            select: { id: true, equipmentName: true },
+          })
+        : [];
+      if (equipments.length !== equipmentIds.length) {
+        throw new BadRequestException(
+          'Une machine prévue dans la proforma n’est plus disponible dans la filiale. Révisez la proforma.',
+        );
+      }
+      const equipmentNames = new Map(
+        equipments.map((e) => [e.id, e.equipmentName]),
+      );
+      const controls = buildOrderControls(
+        await tx.commercialParams.findFirst(),
+        {
+          subtotal: proforma.subtotal,
+          totalAmount: getNetToPay(proforma),
+          lines: lineCosts,
+        },
+      );
+      const orderItemsWithCosts = orderItems.map((item, index) => {
+        const line = lineCosts[index];
+        const margin = computeLineMargin(line, netRatio);
+        if (!line.productionCost || !margin) return item;
+        return {
+          ...item,
+          productionSteps: {
+            create: line.steps.map((step) => ({
+              ...step,
+              id: generateId(ID_PREFIXES.ORDERITEMPRODUCTIONSTEP),
+              equipmentNameSnapshot: equipmentNames.get(step.equipmentId),
+            })),
+          },
+          productionSummary: {
+            create: {
+              id: generateId(ID_PREFIXES.ORDERITEMPRODUCTIONSUMMARY),
+              totalProductionCost: line.productionCost,
+              marginPercent: toStoredMargin(margin),
+              finalPrice: line.total.mul(netRatio).toDecimalPlaces(2),
+            },
+          },
+        };
       });
 
       const order = await tx.order.create({
@@ -575,9 +966,15 @@ export class ProformasService {
           subtotal: proforma.subtotal,
           taxAmount: proforma.taxAmount,
           totalAmount: proforma.totalAmount,
-          taxRateValue: proforma.taxRate,
+          // Proforma en pourcentage (0-100), commande en fraction (0-1).
+          taxRateValue: proforma.taxRate.div(PERCENT),
           taxRateId: defaultTaxRate.id,
-          applyTax: proforma.taxAmount.greaterThan(0),
+          applyTax: proforma.applyTax ?? proforma.taxAmount.greaterThan(0),
+          globalDiscount: proforma.globalDiscount ?? 0,
+          globalDiscountType:
+            proforma.globalDiscountType ?? DiscountType.AMOUNT,
+          ...controls,
+          ...copyWithholdings(proforma),
           paymentDueDate: new Date(dto.paymentDueDate),
           status: OrderStatus.PENDING_VALIDATION,
           productionStatus: ProductionStatus.PREPRESS,
@@ -589,13 +986,13 @@ export class ProformasService {
               status: ProductionStatus.PREPRESS,
             },
           },
-          orderItems: { create: orderItems },
+          orderItems: { create: orderItemsWithCosts },
         },
       });
 
       const updatedProforma = await tx.proforma.update({
         where: withSubsidiaryScope({ id }, scope),
-        data: { orderId: order.id },
+        data: { orderId: order.id, contactId: contact.id },
         include: {
           items: { include: { product: true } },
         },
@@ -611,7 +1008,7 @@ export class ProformasService {
     return result;
   }
 
-  async reject(id: string, user: JwtUser) {
+  async reject(id: string, user: JwtUser, reason?: string) {
     const proforma = await this.findOne(id, user);
 
     if (
@@ -634,6 +1031,136 @@ export class ProformasService {
       ),
       data: {
         status: ProformaStatus.REJECTED,
+        rejectedAt: new Date(),
+        ...(reason?.trim() ? { rejectionReason: reason.trim() } : {}),
+      },
+    });
+  }
+
+  /**
+   * Crée une nouvelle révision (V1 -> V2...) d'une proforma envoyée/refusée/expirée
+   * en conservant l'historique complet et en marquant la version précédente SUPERSEDED.
+   */
+  async revise(id: string, user: JwtUser) {
+    const proforma = await this.findOne(id, user);
+    const revisable: ProformaStatus[] = [
+      ProformaStatus.SENT,
+      ProformaStatus.VIEWED,
+      ProformaStatus.REJECTED,
+      ProformaStatus.EXPIRED,
+    ];
+    if (!revisable.includes(proforma.status)) {
+      throw new BadRequestException(
+        'Seules les proformas envoyées, consultées, refusées ou expirées peuvent être révisées en nouvelle version.',
+      );
+    }
+
+    const scope = resolveScopeContext(user);
+    const rootId = proforma.rootProformaId ?? proforma.id;
+    const nextVersion = (proforma.versionNumber ?? 1) + 1;
+    const baseNumber = proforma.proformaNumber.replace(/-V\d+$/i, '');
+    const nextNumber = `${baseNumber}-V${nextVersion}`;
+    const params = await this.prisma.commercialParams?.findFirst?.();
+    const validityDays = params?.proformaDefaultValidityDays ?? 15;
+
+    return this.prisma.$transaction(async (tx) => {
+      const next = await tx.proforma.create({
+        data: {
+          id: generateId(ID_PREFIXES.PROFORMA),
+          proformaNumber: nextNumber,
+          leadId: proforma.leadId,
+          opportunityId: proforma.opportunityId,
+          contactId: proforma.contactId,
+          versionNumber: nextVersion,
+          rootProformaId: rootId,
+          parentProformaId: proforma.id,
+          isLatest: true,
+          clientName: proforma.clientName,
+          clientEmail: proforma.clientEmail,
+          clientPhone: proforma.clientPhone,
+          clientCompany: proforma.clientCompany,
+          applyTax: proforma.applyTax,
+          ...copyWithholdings(proforma),
+          globalDiscount: proforma.globalDiscount,
+          globalDiscountType: proforma.globalDiscountType,
+          subtotal: proforma.subtotal,
+          taxRate: proforma.taxRate,
+          taxAmount: proforma.taxAmount,
+          totalAmount: proforma.totalAmount,
+          validityDate: addDays(new Date(), validityDays),
+          notes: proforma.notes,
+          status: ProformaStatus.DRAFT,
+          createdBy: user.id,
+          subsidiaryId: proforma.subsidiaryId,
+          items: {
+            create: proforma.items.map((item) => ({
+              id: generateId(ID_PREFIXES.PROFORMAITEM),
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              discount: item.discount,
+              discountType: item.discountType,
+              assemblyPrice: item.assemblyPrice,
+              specValues: item.specValues as Prisma.InputJsonValue | undefined,
+              specSnapshot: item.specSnapshot as
+                | Prisma.InputJsonValue
+                | undefined,
+              productionStepsJson: item.productionStepsJson as
+                | Prisma.InputJsonValue
+                | undefined,
+              marginPercent: item.marginPercent,
+              description: item.description,
+            })),
+          },
+        },
+        include: {
+          items: { include: { product: true } },
+          lead: true,
+          contact: true,
+          opportunity: true,
+          createdByUser: { select: creatorSelect },
+        },
+      });
+
+      await tx.proforma.updateMany({
+        where: withSubsidiaryScope({ id: proforma.id }, scope),
+        data: {
+          status: ProformaStatus.SUPERSEDED,
+          isLatest: false,
+          supersededById: next.id,
+        },
+      });
+
+      return next;
+    });
+  }
+
+  /**
+   * Retourne toute la généalogie des versions (V1, V2...) d'une proforma.
+   */
+  async getVersions(id: string, user: JwtUser) {
+    const proforma = await this.findOne(id, user);
+    const rootId = proforma.rootProformaId ?? proforma.id;
+    const scope = withSubsidiaryScope({}, resolveScopeContext(user));
+    return this.prisma.proforma.findMany({
+      where: {
+        ...scope,
+        OR: [{ id: rootId }, { rootProformaId: rootId }],
+      },
+      orderBy: { versionNumber: 'asc' },
+      select: {
+        id: true,
+        proformaNumber: true,
+        versionNumber: true,
+        status: true,
+        isLatest: true,
+        totalAmount: true,
+        validityDate: true,
+        createdAt: true,
+        sentAt: true,
+        acceptedAt: true,
+        rejectedAt: true,
+        supersededById: true,
       },
     });
   }
@@ -675,26 +1202,74 @@ export class ProformasService {
     return `PRO-${year}-${number}`;
   }
 
-  // Taux de TVA par défaut configuré dans le module taxes, converti en
-  // pourcentage (Proforma.taxRate est stocké en 0-100, TaxRate.rate en 0-1).
-  private async getDefaultTaxRatePercent(): Promise<number> {
-    const taxRate = await this.prisma.taxRate.findFirstOrThrow({
-      where: { isDefault: true },
-    });
-    return Number(taxRate.rate) * 100;
+  private computeLineDiscountAmount(
+    gross: number,
+    discount: number,
+    discountType: DiscountType,
+  ): number {
+    if (!discount || discount <= 0) return 0;
+    const raw =
+      discountType === DiscountType.PERCENT
+        ? (gross * discount) / 100
+        : discount;
+    return Math.min(gross, Math.max(0, Math.round(raw * 100) / 100));
   }
 
-  private calculateAmounts(items: ProformaItemDto[], taxRate: number) {
-    // Les prix des lignes d'une proforma sont TTC : la TVA est comprise dans
-    // le montant saisi, elle ne s'ajoute pas au total demandé au client.
-    const totalAmount = items.reduce(
-      (sum, item) => sum + item.quantity * item.unitPrice,
+  private computeLineNet(
+    quantity: number,
+    unitPrice: number,
+    discount: number,
+    discountType: DiscountType,
+    assemblyPrice: number,
+  ): number {
+    const gross = quantity * unitPrice;
+    const discountAmount = this.computeLineDiscountAmount(
+      gross,
+      discount,
+      discountType,
+    );
+    return Math.max(
+      0,
+      Math.round((gross - discountAmount + assemblyPrice) * 100) / 100,
+    );
+  }
+
+  private calculateAmounts(
+    items: ProformaItemDto[],
+    taxRate: number,
+    applyTax: boolean = true,
+    globalDiscount: number = 0,
+    globalDiscountType: DiscountType = DiscountType.AMOUNT,
+  ) {
+    // Les prix des lignes d'une proforma sont TTC lorsque applyTax est activé :
+    // la TVA est extraite du net après remises ; si applyTax = false, TVA = 0.
+    const linesSum = items.reduce(
+      (sum, item) =>
+        sum +
+        this.computeLineNet(
+          item.quantity,
+          item.unitPrice,
+          item.discount ?? 0,
+          item.discountType ?? DiscountType.AMOUNT,
+          item.assemblyPrice ?? 0,
+        ),
       0,
     );
+    const globalDiscountAmount = this.computeLineDiscountAmount(
+      linesSum,
+      globalDiscount,
+      globalDiscountType,
+    );
+    const totalAmount = Math.max(0, linesSum - globalDiscountAmount);
     const roundedTotal = Math.round(totalAmount * 100) / 100;
+    const effectiveRate = applyTax ? Math.max(0, taxRate) : 0;
     const taxAmount =
-      Math.round(((roundedTotal * taxRate) / (100 + taxRate)) * 100) / 100;
-    const subtotal = roundedTotal - taxAmount;
+      effectiveRate > 0
+        ? Math.round(
+            ((roundedTotal * effectiveRate) / (100 + effectiveRate)) * 100,
+          ) / 100
+        : 0;
+    const subtotal = Math.round((roundedTotal - taxAmount) * 100) / 100;
 
     return {
       subtotal,

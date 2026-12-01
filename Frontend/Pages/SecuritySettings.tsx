@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { setupTwoFactor, verifyTwoFactor, disableTwoFactor, TwoFactorSetupResponse } from '../services/apiCommon/apiTwoFactor';
 import PasswordInput from '../components/ui/PasswordInput';
+import { PageHeader } from '../components/ui';
 
 type EnableStep = 'idle' | 'setup' | 'recoveryCodes';
 
@@ -80,10 +81,16 @@ const SecuritySettings: React.FC = () => {
   const primaryButtonClass = 'px-4 py-2 bg-[#c6e911] text-slate-800 font-semibold rounded-md hover:bg-[#adc40f] disabled:bg-lime-200 transition-colors';
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <h1 className="text-3xl font-bold text-slate-800">{t('security.title')}</h1>
+    <div className="space-y-5">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Gouvernance & Paramètres' },
+          { label: t('security.title') },
+        ]}
+        title={t('security.title')}
+      />
 
-      <div className="bg-white rounded-xl shadow-md p-6 space-y-4">
+      <div className="bg-white rounded-[var(--radius-md)] p-6 space-y-4 border border-[var(--border)]">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-800">{t('security.twoFactor.title')}</h2>

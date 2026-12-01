@@ -14,6 +14,7 @@ interface ConfirmationModalProps {
     isLoading?: boolean;
     embedded?: boolean;
     acknowledgeOnly?: boolean;
+    children?: React.ReactNode;
 }
 
 const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
@@ -27,7 +28,8 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     isDangerous = false,
     isLoading = false,
     embedded = false,
-    acknowledgeOnly = false
+    acknowledgeOnly = false,
+    children,
 }) => {
     const { t } = useI18n();
 
@@ -55,6 +57,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                             <div className="flex-1">
                                 <h3 id={embedded ? undefined : 'confirmation-title'} className="text-xl font-bold text-slate-900">{title}</h3>
                                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">{message}</p>
+                                {children}
                             </div>
                         </div>
                         <button

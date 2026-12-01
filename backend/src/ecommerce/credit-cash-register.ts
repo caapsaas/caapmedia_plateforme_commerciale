@@ -5,6 +5,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@prisma/client';
+import type { AccountingOutboxService } from '../accounting/outbox/accounting-outbox.service';
 
 export async function creditCashRegister(
   tx: Prisma.TransactionClient,
@@ -12,6 +13,7 @@ export async function creditCashRegister(
   cashRegisterId: string,
   orderId: string,
   amount: Prisma.Decimal,
+  accountingOutbox?: Pick<AccountingOutboxService, 'enqueue'>,
 ) {
   if (!user.id || !user.subsidiaryId) {
     throw new ForbiddenException(
@@ -38,9 +40,10 @@ export async function creditCashRegister(
     where: { id: cashRegisterId },
     select: { balance: true },
   });
-  await tx.financialTransaction.create({
+  const description = `Encaissement en espèces - Commande ${orderId}`;
+  const transaction = await tx.financialTransaction.create({
     data: {
-      description: `Encaissement en espèces - Commande ${orderId}`,
+      description,
       relatedDocumentId: orderId,
       amount,
       transactionDate: new Date(),
@@ -52,4 +55,21 @@ export async function creditCashRegister(
       balanceAfterSource: balance,
     },
   });
+
+  if (accountingOutbox) {
+    await accountingOutbox.enqueue(tx, {
+      eventType: 'TREASURY_INCOME',
+      subsidiaryId: user.subsidiaryId,
+      payload: {
+        userId: user.id,
+        operationDate: transaction.transactionDate.toISOString(),
+        amount: Number(amount),
+        description,
+        sourceId: transaction.id,
+        accountType: AccountType.CASH_REGISTER,
+      },
+    });
+  }
+
+  return transaction;
 }

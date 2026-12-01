@@ -186,7 +186,7 @@ const SpecConfigDrawer: React.FC<SpecConfigDrawerProps> = ({ isOpen, onClose, on
             footer={
                 <div className="flex justify-end space-x-3">
                     <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-200 text-slate-800 rounded-md hover:bg-slate-300 transition-colors">{t('specBuilder.drawer.cancel')}</button>
-                    <button type="submit" form="spec-config-form" className="px-4 py-2 bg-[#c6e911] text-slate-800 rounded-md hover:bg-[#adc40f] transition-colors">{t('specBuilder.drawer.save')}</button>
+                    <button type="submit" form="spec-config-form" className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">{t('specBuilder.drawer.save')}</button>
                 </div>
             }
         >

@@ -139,6 +139,7 @@ export class AccountingOutboxProcessor {
       case 'TREASURY_INCOME':
       case 'TREASURY_TRANSFER':
       case 'SALE_PAID':
+      case 'CUSTOMER_CREDIT_NOTE':
       case 'SUPPLIER_DEBT_PAYMENT':
       case 'LONG_TERM_DEBT_RECEIPT':
       case 'FIXED_ASSET_ACQUISITION':

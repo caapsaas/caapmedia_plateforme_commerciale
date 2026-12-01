@@ -1,9 +1,11 @@
+import { getNetToPay } from '../../utils/netToPay';
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Building2,
   Calendar,
+  Eye,
   FileText,
   Mail,
   MapPin,
@@ -14,6 +16,9 @@ import {
 import { Contact, ContactStatus, Contract, Order, PaymentStatus } from '../../types';
 import { getOrders } from '../../services/apiE-commerce/apiOrders';
 import { getContracts } from '../../services/apiCrm/apiCrm';
+import { getProformasPaginated, Proforma } from '../../services/apiCrm/apiProformas';
+import CreateProformaModal from './CreateProformaModal';
+import ProformaTemplateModal from './ProformaTemplateModal';
 import { useI18n } from '../../i18n';
 import {
   DetailSplitLayout,
@@ -24,7 +29,7 @@ import {
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
 
-type DossierTab = 'orders' | 'invoices' | 'contracts';
+type DossierTab = 'orders' | 'invoices' | 'proformas' | 'contracts';
 
 const PAYMENT_BADGE: Record<PaymentStatus, string> = {
   [PaymentStatus.PAID]: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -42,15 +47,17 @@ export interface CustomerDossierPanelProps {
  * Fiche Dossier Client 360° (inspirée du visuel Qatar Furniture) :
  * - Colonne gauche : identité, coordonnées icônées, adresse encadrée,
  * - Colonne droite haut : barre segmentée du chiffre d'affaires / règlements du client,
- * - Colonne droite bas : onglets Commandes / Factures / Contrats avec pagination.
+ * - Colonne droite bas : onglets Commandes / Factures / Proformas / Contrats avec pagination.
  */
 const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
   contact,
   onClose,
   onEdit,
 }) => {
-  const { t, formatCurrency } = useI18n();
+  const { t, formatCurrency, language } = useI18n();
   const [activeTab, setActiveTab] = useState<DossierTab>('orders');
+  const [isCreateProformaOpen, setIsCreateProformaOpen] = useState(false);
+  const [viewingProforma, setViewingProforma] = useState<Proforma | null>(null);
 
   const { data: orders = [], isLoading: isLoadingOrders } = useQuery<Order[]>({
     queryKey: ['customer-dossier-orders', contact.id],
@@ -62,6 +69,14 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
     queryFn: () => getContracts(contact.subsidiaryId),
     enabled: !!contact.subsidiaryId,
   });
+
+  const { data: proformasRes, isLoading: isLoadingProformas } = useQuery({
+    queryKey: ['customer-dossier-proformas', contact.id],
+    queryFn: () => getProformasPaginated({ page: 1, limit: 50, contactId: contact.id }),
+    enabled: !!contact.id,
+  });
+
+  const clientProformas = proformasRes?.data || [];
 
   const clientContracts = useMemo(
     () => allContracts.filter((c) => c.clientId === contact.id),
@@ -82,7 +97,7 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
     let unpaidCount = 0;
 
     for (const o of orders) {
-      const total = Number(o.totalAmount || 0);
+      const total = getNetToPay(o);
       const paid = Number(o.amountPaid || 0);
       if (o.paymentStatus === PaymentStatus.PAID || paid >= total) {
         paidAmount += total;
@@ -103,6 +118,7 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
 
   const { pageItems: pageOrders, meta: ordersMeta, setPage: setOrdersPage } = useClientPagination(orders, 8);
   const { pageItems: pageInvoices, meta: invoicesMeta, setPage: setInvoicesPage } = useClientPagination(invoiceOrders, 8);
+  const { pageItems: pageProformas, meta: proformasMeta, setPage: setProformasPage } = useClientPagination(clientProformas, 8);
 
   const initials = (contact.contactName || 'C')
     .trim()
@@ -130,16 +146,27 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
           <span>Retour à la liste clients</span>
         </button>
 
-        {onEdit && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => onEdit(contact)}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[var(--radius-sm)] bg-[#c6e911] hover:bg-[#b4d60e] text-slate-900 text-xs font-semibold cursor-pointer"
+            onClick={() => setIsCreateProformaOpen(true)}
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[var(--radius-sm)] bg-white border border-[var(--border)] hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer"
           >
-            <Pencil className="h-3.5 w-3.5" />
-            <span>Modifier la fiche</span>
+            <FileText className="h-3.5 w-3.5" />
+            <span>{t('proforma.create')}</span>
           </button>
-        )}
+
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(contact)}
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[var(--radius-sm)] bg-[#c6e911] hover:bg-[#b4d60e] text-slate-900 text-xs font-semibold cursor-pointer"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Modifier la fiche</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <DetailSplitLayout
@@ -169,7 +196,7 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
               </span>
             </div>
 
-            {/* Grille métadonnées icônée (Qatar Furniture) */}
+            {/* Grille métadonnées icônée */}
             <div className="pt-3 border-t border-[var(--border)]">
               <MetadataGrid
                 columns={2}
@@ -208,7 +235,7 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
               />
             </div>
 
-            {/* Carte Adresse encadrée (style Qatar Furniture) */}
+            {/* Carte Adresse encadrée */}
             <div className="pt-3 border-t border-[var(--border)] space-y-2">
               <p className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-slate-400" />
@@ -224,7 +251,7 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
         }
         main={
           <div className="space-y-5">
-            {/* Barre segmentée Règlements & Encours (Qatar Furniture top card) */}
+            {/* Barre segmentée Règlements & Encours */}
             <SegmentedProgressBar
               title="Situation financière des commandes"
               totalLabel={`${orders.length} commande(s)`}
@@ -260,7 +287,7 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
               ]}
             />
 
-            {/* Onglets Commandes / Factures / Contrats */}
+            {/* Onglets Commandes / Factures / Proformas / Contrats */}
             <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
               <div className="px-5 pt-3 border-b border-[var(--border)]">
                 <TabBar<DossierTab>
@@ -270,6 +297,7 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
                   tabs={[
                     { value: 'orders', label: `Commandes (${orders.length})` },
                     { value: 'invoices', label: `Factures (${invoiceOrders.length})` },
+                    { value: 'proformas', label: `Proformas (${clientProformas.length})` },
                     { value: 'contracts', label: `Contrats (${clientContracts.length})` },
                   ]}
                 />
@@ -390,6 +418,69 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
                 </>
               )}
 
+              {activeTab === 'proformas' && (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-slate-50 text-slate-500 uppercase tracking-wide border-b border-[var(--border)]">
+                        <tr>
+                          <th className="px-4 py-2.5 text-left font-semibold">Numéro</th>
+                          <th className="px-4 py-2.5 text-left font-semibold">Date</th>
+                          <th className="px-4 py-2.5 text-right font-semibold">Total</th>
+                          <th className="px-4 py-2.5 text-center font-semibold">Statut</th>
+                          <th className="px-4 py-2.5 text-center font-semibold">{t('common.actions')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border)]">
+                        {isLoadingProformas ? (
+                          <tr>
+                            <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                              {t('common.loading')}
+                            </td>
+                          </tr>
+                        ) : pageProformas.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-12 text-center text-slate-400">
+                              {t('proforma.empty')}
+                            </td>
+                          </tr>
+                        ) : (
+                          pageProformas.map((p) => (
+                            <tr key={p.id} className="hover:bg-slate-50/70">
+                              <td className="px-4 py-3 font-mono font-semibold text-slate-800">
+                                {p.proformaNumber} · V{p.versionNumber ?? 1}
+                              </td>
+                              <td className="px-4 py-3 text-slate-500">
+                                {new Date(p.createdAt).toLocaleDateString(language)}
+                              </td>
+                              <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
+                                {formatCurrency(Number(p.totalAmount || 0))}
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                  {t(`proforma.statuses.${p.status}`)}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingProforma(p)}
+                                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  {t('proforma.actions.view')}
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <Pagination meta={proformasMeta} onPageChange={setProformasPage} />
+                </>
+              )}
+
               {activeTab === 'contracts' && (
                 <div className="p-4 space-y-2.5">
                   {isLoadingContracts ? (
@@ -422,6 +513,20 @@ const CustomerDossierPanel: React.FC<CustomerDossierPanelProps> = ({
             </div>
           </div>
         }
+      />
+
+      {isCreateProformaOpen && (
+        <CreateProformaModal
+          isOpen={isCreateProformaOpen}
+          onClose={() => setIsCreateProformaOpen(false)}
+          initialOriginType="contact"
+          initialContact={contact}
+        />
+      )}
+      <ProformaTemplateModal
+        isOpen={!!viewingProforma}
+        onClose={() => setViewingProforma(null)}
+        proforma={viewingProforma}
       />
     </div>
   );

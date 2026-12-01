@@ -1,6 +1,8 @@
+import { getApiErrorMessage } from '../../utils/apiError';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Subsidiary } from '../../types';
+import { Subsidiary, TaxRegime } from '../../types';
+import { getTaxRegimes } from '../../services/apiE-commerce/apitaxes';
 import { createSubsidiary, deleteSubsidiary, getSubsidiaries, updateSubsidiary, uploadSubsidiaryLogo } from '../../services/apiCommon/apiSubsidiaries';
 import { useToast } from '../../context/ToastContext';
 import IconPlus from '../icons/IconPlus';
@@ -24,6 +26,7 @@ type SubsidiaryForm = {
   niu: string;
   taxCenter: string;
   taxRegime: string;
+  code: string;
   rccm: string;
   bankName: string;
   accountNumber: string;
@@ -37,7 +40,7 @@ type SubsidiaryForm = {
 };
 
 const EMPTY_FORM: SubsidiaryForm = {
-  subsidiaryName: '', address: '', phone: '', email: '', niu: '', taxCenter: '', taxRegime: 'REEL', rccm: '',
+  subsidiaryName: '', address: '', phone: '', email: '', niu: '', taxCenter: '', taxRegime: '', code: '', rccm: '',
   bankName: '', accountNumber: '', swiftCode: '', shareCapital: 0, taxRate: 0.3,
   isHeadquarter: false,
   expenseBoxUnitLimit: 50000,
@@ -62,6 +65,10 @@ const SubsidiaryManagement: React.FC = () => {
     queryKey: ['subsidiaries'],
     queryFn: getSubsidiaries,
   });
+  const { data: taxRegimes = [] } = useQuery<TaxRegime[]>({
+    queryKey: ['tax-regimes'],
+    queryFn: getTaxRegimes,
+  });
   useEffect(() => {
     if (!logo) { setLogoPreview(null); return; }
     const previewUrl = URL.createObjectURL(logo);
@@ -85,7 +92,7 @@ const SubsidiaryManagement: React.FC = () => {
     setForm({
       subsidiaryName: item.subsidiaryName || item.name || '', address: item.address || '',
       phone: item.phone || '', email: item.email || '', niu: item.niu || '',
-      taxCenter: item.taxCenter || '', taxRegime: item.taxRegime || 'REEL', rccm: item.rccm || '',
+      taxCenter: item.taxCenter || '', taxRegime: item.taxRegime || '', code: item.code || '', rccm: item.rccm || '',
       bankName: item.bankName || item.bankDetails?.bankName || '', accountNumber: item.accountNumber || item.bankDetails?.accountNumber || '',
       swiftCode: item.swiftCode || item.bankDetails?.swift || '', shareCapital: Number(item.shareCapital || 0),
       taxRate: Number(item.taxRate ?? 0.3), isHeadquarter: !!item.isHeadquarter,
@@ -98,9 +105,11 @@ const SubsidiaryManagement: React.FC = () => {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      // Code vide : le serveur le déduit du nom à la création.
+      const payload = { ...form, code: form.code || undefined };
       const saved = editing
-        ? await updateSubsidiary(editing.id, form)
-        : await createSubsidiary(form);
+        ? await updateSubsidiary(editing.id, payload)
+        : await createSubsidiary(payload);
       if (!logo) return saved;
       try {
         return await uploadSubsidiaryLogo(saved.id, logo);
@@ -115,6 +124,7 @@ const SubsidiaryManagement: React.FC = () => {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['subsidiaries'] });
+      void queryClient.invalidateQueries({ queryKey: ['tax-settings'] });
       toast.success('Filiale enregistrée', 'Les informations de la filiale ont été enregistrées.');
       closeForm();
     },
@@ -126,7 +136,7 @@ const SubsidiaryManagement: React.FC = () => {
         setFormError('La filiale a été créée, mais le logo n’a pas pu être envoyé. Réessayez l’envoi du logo.');
         return;
       }
-      setFormError('Enregistrement impossible. Vérifiez les champs et réessayez.');
+      setFormError(getApiErrorMessage(error, 'Enregistrement impossible. Vérifiez les champs et réessayez.'));
     },
   });
   const deleteMutation = useMutation({
@@ -145,9 +155,9 @@ const SubsidiaryManagement: React.FC = () => {
   };
 
   return (
-    <section className="rounded-xl bg-white p-6 shadow-md">
+    <section className="rounded-[var(--radius-md)] bg-white p-6 border border-[var(--border)]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div><h3 className="text-xl font-semibold text-slate-800">Gestion des filiales</h3><p className="mt-1 text-sm text-slate-500">Coordonnées, informations administratives et identité visuelle.</p></div>
+        <div><h3 className="text-base font-semibold text-slate-900">Gestion des filiales</h3><p className="mt-1 text-sm text-slate-500">Coordonnées, informations administratives et identité visuelle.</p></div>
         <button onClick={openCreate} className="flex items-center gap-2 rounded-md bg-[#c6e911] px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-[#adc40f]"><IconPlus className="h-4 w-4" />Nouvelle filiale</button>
       </div>
       <ConfigurationSearch value={search} onChange={setSearch} placeholder="Rechercher une filiale..." />
@@ -178,6 +188,19 @@ const SubsidiaryManagement: React.FC = () => {
                 ['niu', t('subsidiaryCameroon.niu'), t('subsidiaryCameroon.niuPlaceholder')], ['rccm', 'RCCM', ''], ['bankName', 'Banque', ''], ['accountNumber', 'Compte bancaire', ''], ['swiftCode', 'Code SWIFT', ''],
               ] as const).map(([key, label, placeholder]) => <label key={key} className="text-sm font-medium text-slate-700">{label}<input required type={key === 'email' ? 'email' : 'text'} placeholder={placeholder || undefined} value={form[key]} onChange={(event) => setField(key, event.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /> <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>)}
               <label className="text-sm font-medium text-slate-700">
+                {t('taxConfig.subsidiaryCode')}
+                <input
+                  type="text"
+                  pattern="[A-Z0-9]{2,5}"
+                  maxLength={5}
+                  title={t('taxConfig.subsidiaryCodeHelp')}
+                  placeholder={t('taxConfig.subsidiaryCodeAuto')}
+                  value={form.code}
+                  onChange={(event) => setField('code', event.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium text-slate-700">
                 {t('subsidiaryCameroon.taxCenter')}
                 <input
                   type="text"
@@ -196,9 +219,10 @@ const SubsidiaryManagement: React.FC = () => {
                   className="mt-1 w-full font-normal"
                   ariaLabel={t('subsidiaryCameroon.taxRegime')}
                   options={[
-                    { value: 'REEL', label: t('subsidiaryCameroon.regimes.REEL') },
-                    { value: 'SIMPLIFIE', label: t('subsidiaryCameroon.regimes.SIMPLIFIE') },
-                    { value: 'LIBERATOIRE', label: t('subsidiaryCameroon.regimes.LIBERATOIRE') },
+                    { value: '', label: t('taxConfig.undefined') },
+                    ...taxRegimes
+                      .filter((regime) => regime.isActive || regime.code === form.taxRegime)
+                      .map((regime) => ({ value: regime.code, label: regime.name })),
                   ]}
                 />
               </div>

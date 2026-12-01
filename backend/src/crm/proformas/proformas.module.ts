@@ -17,6 +17,6 @@ import { ProformaShareController } from './proforma-share.controller';
     ProformaMailerService,
     ProformaDeliveryService,
   ],
-  exports: [ProformasService],
+  exports: [ProformasService, ProformaPdfService],
 })
 export class ProformasModule {}

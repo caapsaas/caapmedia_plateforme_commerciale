@@ -106,10 +106,10 @@ const SupplierManagement: React.FC = () => {
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('configuration.supplierManagement')}</h3>
-                <button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                <h3 className="text-base font-semibold text-slate-900">{t('configuration.supplierManagement')}</h3>
+                <button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                     <IconPlus className="h-4 w-4" />
                     <span>{t('configuration.addSupplier')}</span>
                 </button>
@@ -133,15 +133,15 @@ const SupplierManagement: React.FC = () => {
                 </label>
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('configuration.productId')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.name')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.company')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.email')}</th>
-                            <th scope="col" className="px-6 py-3">{t('configuration.phone')}</th>
-                            <th scope="col" className="px-6 py-3 text-center">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.productId')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.name')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.company')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.email')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('configuration.phone')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -158,16 +158,16 @@ const SupplierManagement: React.FC = () => {
                             return (
                             <tr key={supplier.id} className={`border-b hover:bg-slate-50 ${isArchived ? 'bg-slate-50/70 opacity-75' : 'bg-white'}`}>
                                 <th scope="row" className="px-6 py-4 font-mono text-xs font-medium text-slate-900 whitespace-nowrap">{supplier.id}</th>
-                                <td className="px-6 py-4 font-semibold">
+                                <td className="px-4 py-3 font-semibold">
                                     <div className="flex items-center gap-2">
                                         <span>{supplier.supplierName}</span>
                                         {isArchived && <Badge variant="neutral">{t('supplierGovernance.archivedBadge')}</Badge>}
                                     </div>
                                 </td>
-                                <td className="px-6 py-4">{supplier.company}</td>
-                                <td className="px-6 py-4">{supplier.email}</td>
-                                <td className="px-6 py-4">{supplier.phone}</td>
-                                <td className="px-6 py-4 text-center space-x-2">
+                                <td className="px-4 py-3">{supplier.company}</td>
+                                <td className="px-4 py-3">{supplier.email}</td>
+                                <td className="px-4 py-3">{supplier.phone}</td>
+                                <td className="px-4 py-3 text-center space-x-2">
                                     <button onClick={() => handleOpenEditModal(supplier)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
                                         <IconEdit className="h-5 w-5" />
                                     </button>

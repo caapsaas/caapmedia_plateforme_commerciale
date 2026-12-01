@@ -78,7 +78,7 @@ export default function ProductsGrid({
           Array.from({ length: pageSize }).map((_, i) => (
             <div
               key={i}
-              className="rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm"
+              className="rounded-[var(--radius-md)] overflow-hidden bg-white border border-[var(--border)]"
             >
               <div className="aspect-[4/3] w-full bg-slate-200 animate-pulse" />
               <div className="p-4 space-y-3">

@@ -134,7 +134,7 @@ const CreditPaymentModal: React.FC<CreditPaymentModalProps> = ({ isOpen, onClose
                                         className="mt-1 w-full"
                                         options={unpaidOrders.map((order: Order) => ({
                                             value: order.id,
-                                            label: `Commande ${order.id.substring(0, 8)} du ${new Date(order.date).toLocaleDateString()} - Solde: ${formatCurrency(order.totalAmount - order.amountPaid)}`,
+                                            label: `Commande ${order.id.substring(0, 8)} du ${new Date(order.date).toLocaleDateString()} - Solde: ${formatCurrency(getOrderOutstandingAmount(order))}`,
                                         }))}
                                     />
                                 </div>

@@ -358,11 +358,11 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Section */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+      <div className="rounded-[var(--radius-md)] bg-white p-5 sm:p-6 border border-[var(--border)]">
         <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h2 className="text-base font-semibold text-slate-900">
             {t('hr.absences.title')}
-          </h1>
+          </h2>
           <div className="flex items-center space-x-2 no-print flex-wrap">
             {/* Bouton génération auto */}
             <button
@@ -421,7 +421,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
 
       {/* Vue calendrier par mois et par année */}
       <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.75fr)] gap-5">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div className="flex items-center gap-3"><span className="rounded-xl bg-lime-50 p-2.5 text-lime-700"><CalendarDays className="w-5 h-5" /></span><div><h2 className="font-bold text-slate-900">{t('hr.absences.calendar.title')}</h2><p className="text-sm text-slate-500">{t('hr.absences.calendar.subtitle')}</p></div></div>
             <div className="flex items-center gap-2">
@@ -487,7 +487,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
             </div>
           </div>
         </div>
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 text-slate-800 shadow-sm"><div><p className="text-sm text-slate-500">{t('hr.absences.calendar.globalTitle')}</p><p className="mt-2 text-4xl font-bold text-slate-900">{globalStats.total}</p><p className="text-sm text-slate-500">{t('hr.absences.calendar.globalTotal')}</p></div><div className="mt-6 space-y-4">
+        <div className="flex flex-col justify-between rounded-[var(--radius-md)] bg-white p-5 text-slate-800 border border-[var(--border)]"><div><p className="text-sm text-slate-500">{t('hr.absences.calendar.globalTitle')}</p><p className="mt-2 text-4xl font-bold text-slate-900">{globalStats.total}</p><p className="text-sm text-slate-500">{t('hr.absences.calendar.globalTotal')}</p></div><div className="mt-6 space-y-4">
           <div><div className="mb-1 flex justify-between text-sm"><span className="text-slate-600">{t('hr.absences.calendar.justified')}</span><strong>{globalStats.justified}</strong></div><div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-[#c6e911]" style={{ width: `${globalStats.total ? (globalStats.justified / globalStats.total) * 100 : 0}%` }} /></div></div>
           <div><div className="mb-1 flex justify-between text-sm"><span className="text-slate-600">{t('hr.absences.calendar.unjustified')}</span><strong>{globalStats.unjustified}</strong></div><div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-rose-300" style={{ width: `${globalStats.total ? (globalStats.unjustified / globalStats.total) * 100 : 0}%` }} /></div></div>
           <div className="flex justify-between border-t border-slate-100 pt-3 text-sm"><span className="text-slate-500">{t('hr.absences.calendar.monthLabel', { month: new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric' }).format(new Date(calendarYear, calendarMonth, 1)) })}</span><strong>{absenceStats.total}</strong></div>
@@ -496,7 +496,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 no-print">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <div className="rounded-[var(--radius-md)] bg-white p-4 border border-[var(--border)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-600 font-medium">{t('hr.absences.calendar.justified')} · {t('hr.absences.calendar.thisMonth')}</p>
@@ -509,7 +509,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
             </div>
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <div className="rounded-[var(--radius-md)] bg-white p-4 border border-[var(--border)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-600 font-medium">
@@ -524,7 +524,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
             </div>
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <div className="rounded-[var(--radius-md)] bg-white p-4 border border-[var(--border)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-600 font-medium">{t('common.total')} · {t('hr.absences.calendar.thisMonth')}</p>
@@ -540,7 +540,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
       </div>
 
       {/* Absences Table Section */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+      <div className="rounded-[var(--radius-md)] bg-white p-5 sm:p-6 border border-[var(--border)]">
         <div className="mb-4">
           <h2 className="text-lg font-semibold text-slate-800 mb-1">
             {t('hr.absences.registry.title')}
@@ -624,7 +624,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left text-slate-500">
+          <table className="w-full text-[13px] text-left text-slate-700">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-700">
               <tr>
                 <th scope="col" className="px-6 py-3">
@@ -657,7 +657,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
                 pageAbsences.map((record) => (
                   <tr
                     key={record.id}
-                    className="bg-white border-b hover:bg-slate-50"
+                    className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50"
                   >
                     <td className="px-6 py-4 font-semibold">
                       {record.employeeName}

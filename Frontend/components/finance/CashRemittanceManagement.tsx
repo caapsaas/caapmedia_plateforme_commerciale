@@ -186,8 +186,8 @@ const CashRemittanceManagement: React.FC = () => {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left text-slate-500">
-          <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+        <table className="w-full text-[13px] text-left text-slate-700">
+          <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
             <tr>
               <th className="px-4 py-3">{t('cashRemittance.table.reference')}</th>
               <th className="px-4 py-3">{t('cashRemittance.receiptDate')}</th>
@@ -211,7 +211,7 @@ const CashRemittanceManagement: React.FC = () => {
               </tr>
             ) : (
               pageRemittances.map((r) => (
-                <tr key={r.id} className="bg-white border-b hover:bg-slate-50">
+                <tr key={r.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
                   <td className="px-4 py-3 font-medium text-slate-900">{r.reference}</td>
                   <td className="px-4 py-3">{dateFormatter.format(new Date(r.remittanceDate))}</td>
                   <td className="px-4 py-3">{dateFormatter.format(new Date(r.createdAt))}</td>

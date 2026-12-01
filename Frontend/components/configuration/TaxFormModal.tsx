@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { TaxRate } from '../../types';
+import { TaxKind, TaxRate } from '../../types';
+import ErpSelect from '../ui/ErpSelect';
 import { useI18n } from '../../i18n';
 
 interface TaxFormModalProps {
@@ -9,13 +10,14 @@ interface TaxFormModalProps {
   taxRate: TaxRate | null;
 }
 
-const TAX_PRESET_RATES = [0, 5.5, 11, 19.25, 20];
+const TAX_KINDS: TaxKind[] = ['VAT', 'AIR', 'VAT_WITHHOLDING'];
 
 const TaxFormModal: React.FC<TaxFormModalProps> = ({ isOpen, onClose, onSave, taxRate }) => {
   const { t } = useI18n();
   const initialFormState = {
     taxRatesName: '',
-    rate: 0.1925,
+    kind: 'VAT' as TaxKind,
+    rate: 0,
     isDefault: false,
     description: '',
   };
@@ -25,6 +27,7 @@ const TaxFormModal: React.FC<TaxFormModalProps> = ({ isOpen, onClose, onSave, ta
     if (taxRate) {
       setFormData({
         taxRatesName: taxRate.taxRatesName,
+        kind: taxRate.kind,
         rate: taxRate.rate,
         isDefault: taxRate.isDefault,
         description: taxRate.description || '',
@@ -80,32 +83,27 @@ const TaxFormModal: React.FC<TaxFormModalProps> = ({ isOpen, onClose, onSave, ta
               />
             </div>
 
+            <ErpSelect<TaxKind>
+              label={t('taxConfig.kind')}
+              ariaLabel={t('taxConfig.kind')}
+              value={formData.kind}
+              disabled={!!taxRate}
+              onChange={(kind) =>
+                // Un taux d'AIR se choisit par régime, jamais par défaut.
+                setFormData((prev) => ({ ...prev, kind, isDefault: kind !== 'AIR' && prev.isDefault }))
+              }
+              options={TAX_KINDS.map((kind) => ({ value: kind, label: t(`taxConfig.kinds.${kind}`) }))}
+            />
+
             <div className="space-y-2">
               <label htmlFor="rate" className="block text-xs font-semibold text-slate-600">
                 {t('configuration.form.rate')} (%) <span className="text-red-500">*</span>
               </label>
-              <div className="flex flex-wrap gap-1.5">
-                {TAX_PRESET_RATES.map((preset) => {
-                  const active = Math.abs(formData.rate * 100 - preset) < 0.01;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, rate: preset / 100 }))}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium tabular-nums cursor-pointer ${
-                        active
-                          ? 'bg-[#F4FCE3] text-[#2F3E00] font-semibold ring-1 ring-[#84CC16]'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {preset === 0 ? '0% (Exonéré)' : `${preset}%`}
-                    </button>
-                  );
-                })}
-              </div>
               <input
                 type="number"
                 step="0.01"
+                min="0"
+                max="100"
                 name="rate"
                 id="rate"
                 value={Number((formData.rate * 100).toFixed(2))}
@@ -129,7 +127,7 @@ const TaxFormModal: React.FC<TaxFormModalProps> = ({ isOpen, onClose, onSave, ta
               />
             </div>
 
-            <div className="flex items-center">
+            {formData.kind !== 'AIR' && <div className="flex items-center">
               <input
                 id="isDefault"
                 name="isDefault"
@@ -142,7 +140,7 @@ const TaxFormModal: React.FC<TaxFormModalProps> = ({ isOpen, onClose, onSave, ta
               <label htmlFor="isDefault" className="ml-2 block text-xs font-medium text-slate-700">
                 {t('configuration.form.isDefault')}
               </label>
-            </div>
+            </div>}
           </div>
 
           <div className="px-6 py-4 bg-slate-50/70 border-t border-[var(--border)] flex justify-end gap-2.5 rounded-b-[var(--radius-lg)]">

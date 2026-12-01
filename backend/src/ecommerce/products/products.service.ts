@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,6 +14,8 @@ import { ProductImageStorage } from './product-image-storage';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 import { paginate } from 'src/common/pagination/pagination';
 import type { Prisma } from '@prisma/client';
+import type { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
+import { isSuperAdmin } from '../../common/auth/role/role-identity';
 
 // Catalogue de services (Chantier 1) : donnée globale, sans prix ni stock.
 // Le CRUD des produits de stock (matières premières, scopé filiale) vit dans
@@ -304,5 +307,115 @@ export class ProductsService {
     }
 
     return { success: true, id };
+  }
+
+  // Seul le Super Admin choisit la portée (null = grille globale) ; les
+  // autres rôles restent toujours limités à leur propre filiale.
+  private resolvePricingScope(
+    user: JwtUser,
+    requestedSubsidiaryId?: string | null,
+  ): string | null {
+    if (isSuperAdmin(user)) return requestedSubsidiaryId?.trim() || null;
+    if (!user.subsidiaryId) throw new ForbiddenException('Filiale requise.');
+    return user.subsidiaryId;
+  }
+
+  /**
+   * Retourne les paliers tarifaires indicatifs d'un service (paliers de la
+   * filiale s'il en existe, complétés ou remplacés par les paliers globaux).
+   */
+  async getPricingTiers(
+    productId: string,
+    user: JwtUser,
+    requestedSubsidiaryId?: string,
+  ) {
+    const subsidiaryId = this.resolvePricingScope(user, requestedSubsidiaryId);
+    const product = await this.prisma.item.findUnique({
+      where: { id: productId },
+      select: { id: true, type: true },
+    });
+    if (!product || product.type !== ItemType.SERVICE) {
+      throw new NotFoundException(
+        `Service avec l'ID "${productId}" non trouvé`,
+      );
+    }
+
+    const tiers = await this.prisma.productPricingTier.findMany({
+      where: {
+        itemId: productId,
+        isActive: true,
+        ...(subsidiaryId
+          ? { OR: [{ subsidiaryId }, { subsidiaryId: null }] }
+          : { subsidiaryId: null }),
+      },
+      orderBy: [{ subsidiaryId: 'desc' }, { minQuantity: 'asc' }],
+    });
+
+    if (!subsidiaryId) return tiers;
+    const localTiers = tiers.filter(
+      (tier) => tier.subsidiaryId === subsidiaryId,
+    );
+    return localTiers.length > 0 ? localTiers : tiers;
+  }
+
+  /**
+   * Remplace les paliers tarifaires indicatifs d'un service (global ou par filiale).
+   */
+  async replacePricingTiers(
+    productId: string,
+    tiers: Array<{
+      minQuantity: number;
+      unitPrice: number;
+      label?: string;
+      isActive?: boolean;
+    }>,
+    user: JwtUser,
+    requestedSubsidiaryId?: string | null,
+  ) {
+    const product = await this.prisma.item.findUnique({
+      where: { id: productId },
+      select: { id: true, type: true },
+    });
+    if (!product || product.type !== ItemType.SERVICE) {
+      throw new NotFoundException(
+        `Service avec l'ID "${productId}" non trouvé`,
+      );
+    }
+
+    const quantities = tiers.map((t) => t.minQuantity);
+    if (new Set(quantities).size !== quantities.length) {
+      throw new BadRequestException(
+        'Deux paliers ne peuvent pas partager la même quantité minimale.',
+      );
+    }
+
+    const scopeSubsidiaryId = this.resolvePricingScope(
+      user,
+      requestedSubsidiaryId,
+    );
+    return this.prisma.$transaction(async (tx) => {
+      await tx.productPricingTier.deleteMany({
+        where: {
+          itemId: productId,
+          subsidiaryId: scopeSubsidiaryId,
+        },
+      });
+      if (tiers.length > 0) {
+        await tx.productPricingTier.createMany({
+          data: tiers.map((tier) => ({
+            itemId: productId,
+            subsidiaryId: scopeSubsidiaryId,
+            minQuantity: tier.minQuantity,
+            unitPrice: tier.unitPrice,
+            label: tier.label?.trim() || null,
+            isActive: tier.isActive ?? true,
+          })),
+        });
+      }
+      return tx.productPricingTier.findMany({
+        where: { itemId: productId, subsidiaryId: scopeSubsidiaryId },
+        orderBy: { minQuantity: 'asc' },
+      });
+    });
   }
 }

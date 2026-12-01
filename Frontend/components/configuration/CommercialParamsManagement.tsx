@@ -22,6 +22,11 @@ const CommercialParamsManagement: React.FC = () => {
   const queryClient = useQueryClient();
   const [min, setMin] = useState<number>(15);
   const [max, setMax] = useState<number>(45);
+  const [depositEnabled, setDepositEnabled] = useState<boolean>(false);
+  const [defaultDepositPercent, setDefaultDepositPercent] = useState<number>(50);
+  const [proformaDefaultValidityDays, setProformaDefaultValidityDays] = useState<number>(15);
+  const [productionSlaHours, setProductionSlaHours] = useState<number>(72);
+  const [enforceMarginBlock, setEnforceMarginBlock] = useState<boolean>(true);
   const [simCost, setSimCost] = useState<number>(100000);
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState(false);
@@ -36,6 +41,11 @@ const CommercialParamsManagement: React.FC = () => {
     if (params) {
       setMin(Number(params.minMarginPercent));
       setMax(Number(params.maxMarginPercent));
+      if (params.depositEnabled !== undefined) setDepositEnabled(params.depositEnabled);
+      if (params.defaultDepositPercent !== undefined) setDefaultDepositPercent(Number(params.defaultDepositPercent));
+      if (params.proformaDefaultValidityDays !== undefined) setProformaDefaultValidityDays(Number(params.proformaDefaultValidityDays));
+      if (params.productionSlaHours !== undefined) setProductionSlaHours(Number(params.productionSlaHours));
+      if (params.enforceMarginBlock !== undefined) setEnforceMarginBlock(params.enforceMarginBlock);
     }
   }, [params]);
 
@@ -59,7 +69,15 @@ const CommercialParamsManagement: React.FC = () => {
       setError(t('production.commercialParams.minGtMax'));
       return;
     }
-    save({ minMarginPercent: min, maxMarginPercent: max });
+    save({
+      minMarginPercent: min,
+      maxMarginPercent: max,
+      depositEnabled,
+      defaultDepositPercent,
+      proformaDefaultValidityDays,
+      productionSlaHours,
+      enforceMarginBlock,
+    });
   };
 
   if (isLoading) {
@@ -220,6 +238,75 @@ const CommercialParamsManagement: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Règles Acompte, Marge & Délais Lot 3 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+              <div className="p-3.5 rounded-[var(--radius-md)] bg-slate-50/70 border border-[var(--border)] space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-semibold text-slate-700">
+                    Exiger acompte avant production
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={depositEnabled}
+                    onChange={(e) => setDepositEnabled(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-[#84CC16] focus:ring-[#c6e911]"
+                  />
+                </label>
+                {depositEnabled && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-[11px] text-slate-500">Acompte minimum :</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={defaultDepositPercent}
+                      onChange={(e) => setDefaultDepositPercent(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                      className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                    />
+                    <span className="text-xs font-semibold text-slate-600">%</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3.5 rounded-[var(--radius-md)] bg-slate-50/70 border border-[var(--border)] space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-semibold text-slate-700">
+                    Bloquer si marge &lt; minimum
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={enforceMarginBlock}
+                    onChange={(e) => setEnforceMarginBlock(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-[#84CC16] focus:ring-[#c6e911]"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <span className="block text-[10.5px] text-slate-500">Validité devis (j)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={proformaDefaultValidityDays}
+                      onChange={(e) => setProformaDefaultValidityDays(Math.max(1, Number(e.target.value) || 15))}
+                      className="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-500">SLA atelier (h)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={2000}
+                      value={productionSlaHours}
+                      onChange={(e) => setProductionSlaHours(Math.max(1, Number(e.target.value) || 72))}
+                      className="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {error && (
               <div className="px-3 py-2 bg-red-50 border border-red-200 rounded-[var(--radius-sm)] text-xs text-red-700 font-medium">

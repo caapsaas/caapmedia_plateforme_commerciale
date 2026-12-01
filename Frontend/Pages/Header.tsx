@@ -8,6 +8,7 @@ import { useI18n } from "../i18n";
 import IconGlobe from "../components/icons/IconGlobe";
 import IconMenu from "../components/icons/IconMenu";
 import NotificationDropdown from "../components/common/NotificationDropdown";
+import LogoutConfirmationModal from "../components/common/LogoutConfirmationModal";
 import { ErpSelect } from "../components/ui";
 import { useAppContext } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
@@ -37,6 +38,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
 
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);
   const [isSwitchingSubsidiary, setIsSwitchingSubsidiary] = useState(false);
 
@@ -228,15 +230,8 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
                 </Link>
                 <button
                   onClick={() => {
-                    authLogout();
                     setIsProfileMenuOpen(false);
-                    // authLogout() ne fait que vider l'etat auth - TanStack
-                    // Router ne re-evalue pas automatiquement le beforeLoad
-                    // d'une route deja resolue juste parce que le contexte
-                    // change de facon reactive, il faut naviguer
-                    // explicitement (meme raison que le bug de refresh /
-                    // login corrige plus tot dans router.tsx).
-                    router.navigate({ to: '/login', replace: true });
+                    setIsLogoutConfirmOpen(true);
                   }}
                   className="w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs text-red-600 hover:bg-red-50 flex items-center space-x-2 cursor-pointer"
                   role="menuitem"
@@ -278,6 +273,17 @@ const Header: React.FC<HeaderProps> = ({ onOpenCommandPalette }) => {
           </nav>
         </div>
       )}
+      <LogoutConfirmationModal
+        isOpen={isLogoutConfirmOpen}
+        onClose={() => setIsLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setIsLogoutConfirmOpen(false);
+          authLogout();
+          // authLogout() ne fait que vider l'etat auth - TanStack Router ne
+          // re-evalue pas automatiquement beforeLoad sur une route deja resolue.
+          router.navigate({ to: '/login', replace: true });
+        }}
+      />
     </header>
   );
 };

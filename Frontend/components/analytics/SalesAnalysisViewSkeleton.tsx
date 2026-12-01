@@ -9,7 +9,7 @@ const SalesAnalysisViewSkeleton: React.FC = () => (
     </div>
 
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-      <div className="lg:col-span-3 bg-white p-6 rounded-xl shadow-md">
+      <div className="lg:col-span-3 bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
         <div className="h-5 w-32 bg-slate-200 rounded animate-pulse mb-4" />
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -17,13 +17,13 @@ const SalesAnalysisViewSkeleton: React.FC = () => (
           </table>
         </div>
       </div>
-      <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-md min-w-0">
+      <div className="lg:col-span-2 bg-white p-6 rounded-[var(--radius-md)] min-w-0 border border-[var(--border)]">
         <div className="h-5 w-40 bg-slate-200 rounded animate-pulse mb-4" />
         <div className="w-full bg-slate-100 rounded-lg animate-pulse" style={{ height: 300 }} />
       </div>
     </div>
 
-    <div className="bg-white p-6 rounded-xl shadow-md">
+    <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
       <div className="h-5 w-32 bg-slate-200 rounded animate-pulse mb-4" />
       <div className="overflow-x-auto">
         <table className="w-full">

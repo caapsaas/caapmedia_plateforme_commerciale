@@ -1,5 +1,6 @@
 import { EntriesService } from '../../accounting/entries/entries.service';
-import { creditCashRegister } from '../credit-cash-register';
+import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
+import { recordOrderTreasuryReceipt } from '../record-order-payment-tx';
 import {
   getActiveRole,
   isSuperAdmin,
@@ -17,6 +18,7 @@ import {
   Injectable,
   NotFoundException,
   InternalServerErrorException,
+  Optional,
 } from '@nestjs/common';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
@@ -24,6 +26,7 @@ import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import {
   CreateOrderBySalesRepDto,
   RecordPaymentDto,
+  SettleReceivablesDto,
   UpdateOrderStatusDto,
   updateProductionStatusDto,
 } from './dto/create-order.dto';
@@ -42,8 +45,17 @@ import {
   TransactionType,
   TransactionStatus,
   UserRole,
+  DiscountType,
 } from '@prisma/client';
 import { FindAllOrdersDto, OrderPeriod } from './dto/find-all-orders.dto';
+import { computeDiscountAmount } from '../discount.util';
+import { resolveVat } from '../taxes/tax-settings';
+import {
+  applyWithholdings,
+  copyWithholdings,
+  getNetToPay,
+  resolveWithholdings,
+} from '../taxes/withholdings';
 import { paginate } from 'src/common/pagination/pagination';
 import {
   endOfDateInput,
@@ -61,6 +73,12 @@ import {
 import { Decimal } from '@prisma/client/runtime/library';
 import { ProductSpecsService } from '../products/product-specs/product-specs.service';
 import { OrderNotificationsService } from '../../notifications/order-notifications.service';
+import {
+  assertBatValidated,
+  assertReadyForProduction,
+  buildOrderControls,
+  resolveProductionCost,
+} from './order-controls';
 import {
   assertOrderTransition,
   assertWorkflowRole,
@@ -105,6 +123,7 @@ export class OrdersService {
     private readonly productSpecsService: ProductSpecsService,
     private readonly orderNotifications: OrderNotificationsService,
     private readonly entries: EntriesService,
+    @Optional() private readonly accountingOutbox?: AccountingOutboxService,
   ) {}
 
   // Fonction utilitaire pour mapper une commande à son format de réponse
@@ -129,14 +148,39 @@ export class OrdersService {
       taxRateId: order.taxRateId,
       taxRateValue: order.taxRateValue ? order.taxRateValue.toNumber() : 0,
       applyTax: order.applyTax,
+      ...this.mapWithholdings(order),
       status: order.status,
       ...(audience === 'staff'
         ? {
             cancellationReason:
               (order as Pick<Order, 'cancellationReason'>).cancellationReason ??
               null,
+            requiredDepositAmount: Number(order.requiredDepositAmount ?? 0),
+            depositWaived: order.depositWaived,
+            depositWaiverReason: order.depositWaiverReason,
+            marginStatus: order.marginStatus,
+            marginApprovalReason: order.marginApprovalReason,
+            marginAlertOverMax: order.marginAlertOverMax,
           }
         : {}),
+      globalDiscount: Number(order.globalDiscount ?? 0),
+      globalDiscountType: order.globalDiscountType,
+      batStatus: order.batStatus,
+      batFileName: order.batFileName,
+      batFileUrl: order.batFileUrl,
+      batRejectionReason: order.batRejectionReason,
+      promisedDeliveryDate: order.promisedDeliveryDate,
+      creditedAmount: Array.isArray(order.customerCreditNotes)
+        ? order.customerCreditNotes
+            .filter((cn: { status: string; settlementMode?: string }) =>
+              cn.status === 'ISSUED' && cn.settlementMode === 'REDUCE_RECEIVABLE',
+            )
+            .reduce(
+              (sum: number, cn: { totalCredit: unknown }) =>
+                sum + Number(cn.totalCredit ?? 0),
+              0,
+            )
+        : 0,
       productionStatus: order.productionStatus,
       paymentStatus: order.paymentStatus,
       paymentMethod:
@@ -163,9 +207,26 @@ export class OrdersService {
         productOptions: item.productOptions ?? [],
         specValues: item.specValues,
         specSnapshot: item.specSnapshot,
-        productionSteps: item.productionSteps ?? [],
-        productionSummary: item.productionSummary ?? null,
+        // Coûts machine et marge : jamais exposés au client.
+        ...(audience === 'staff'
+          ? {
+              productionSteps: item.productionSteps ?? [],
+              productionSummary: item.productionSummary ?? null,
+            }
+          : {}),
       })),
+    };
+  }
+
+  private mapWithholdings(order: Order) {
+    const withholdings = copyWithholdings(order);
+    return {
+      applyAir: withholdings.applyAir,
+      airRate: withholdings.airRate.toNumber(),
+      airAmount: withholdings.airAmount.toNumber(),
+      applyVatWithholding: withholdings.applyVatWithholding,
+      vatWithholdingRate: withholdings.vatWithholdingRate.toNumber(),
+      vatWithheldAmount: withholdings.vatWithheldAmount.toNumber(),
     };
   }
 
@@ -196,8 +257,12 @@ export class OrdersService {
       paymentDueDate,
       source,
       opportunityId,
-      applyTax = true,
+      applyTax: requestedApplyTax,
+      applyAir,
+      applyVatWithholding,
       occasionalCustomer,
+      globalDiscount = 0,
+      globalDiscountType = DiscountType.AMOUNT,
     } = createOrderDto;
 
     if (Boolean(customerId?.trim()) === Boolean(occasionalCustomer)) {
@@ -245,11 +310,12 @@ export class OrdersService {
     const productIds = parsedItems.map((item) => item.productId);
     const distinctProductIds = [...new Set<string>(productIds)];
 
-    const [products, taxRate] = await Promise.all([
+    const [products, vat, commercialRules] = await Promise.all([
       this.prisma.item.findMany({
         where: { id: { in: productIds }, type: ItemType.SERVICE },
       }),
-      this.prisma.taxRate.findFirstOrThrow({ where: { isDefault: true } }),
+      resolveVat(this.prisma, salesRepSubsidiaryId, requestedApplyTax),
+      this.prisma.commercialParams.findFirst(),
       customerId
         ? this.prisma.contact.findUniqueOrThrow({ where: { id: customerId } })
         : Promise.resolve(null),
@@ -293,8 +359,6 @@ export class OrdersService {
       }
     }
 
-    // Les marges configurées sont indicatives et ne bloquent pas les commandes.
-
     // Le prix de chaque ligne est celui saisi par le commercial (négocié via WhatsApp),
     // jamais dérivé du catalogue. La remise et le total sont figés ici, historiquement.
     let subtotal = new Decimal(0);
@@ -323,12 +387,39 @@ export class OrdersService {
       };
     });
 
+    // Remise globale panier appliquée après les remises ligne (HT).
+    subtotal = subtotal.sub(
+      computeDiscountAmount(subtotal, globalDiscount, globalDiscountType),
+    );
+
     // La TVA est optionnelle à la création : on garde toujours la référence au
     // taux configuré par défaut (taxRateId/taxRateValue), mais le montant
     // effectivement prélevé est nul si le commercial a décoché son application.
-    const effectiveTaxRate = applyTax ? taxRate.rate : new Decimal(0);
+    const { applyTax, rate: effectiveTaxRate, taxRateId } = vat;
     const taxAmount = subtotal.mul(effectiveTaxRate);
     const totalAmount = subtotal.add(taxAmount);
+    const withholdings = applyWithholdings(
+      await resolveWithholdings(
+        this.prisma,
+        salesRepSubsidiaryId,
+        { applyAir, applyVatWithholding },
+        applyTax,
+      ),
+      subtotal,
+      taxAmount,
+    );
+    const controls = buildOrderControls(commercialRules, {
+      subtotal,
+      totalAmount: getNetToPay({ totalAmount, ...withholdings }),
+      lines: orderItemsData.map((item) => ({
+        total: item.total,
+        assemblyPrice: item.assemblyPrice,
+        productionCost: resolveProductionCost(
+          item.productionSteps,
+          item.productionSummary,
+        ),
+      })),
+    });
 
     const createdOrder = await this.prisma.$transaction(async (tx) => {
       let effectiveCustomerId = customerId;
@@ -371,6 +462,10 @@ export class OrdersService {
           totalAmount,
           taxRateValue: effectiveTaxRate,
           applyTax,
+          globalDiscount,
+          globalDiscountType,
+          ...controls,
+          ...withholdings,
           status: OrderStatus.PENDING_VALIDATION,
           paymentMethod: createOrderDto.paymentMethod,
           productionStatus: ProductionStatus.PREPRESS,
@@ -378,7 +473,7 @@ export class OrdersService {
           amountPaid: 0,
           customerId: effectiveCustomerId!,
           subsidiaryId: salesRepSubsidiaryId, // Filiale du commercial connecté
-          taxRateId: taxRate.id,
+          taxRateId,
           salesRepId,
           opportunityId,
           orderItems: {
@@ -704,6 +799,9 @@ export class OrdersService {
     assertOrderTransition(order, updateDto.status, user);
     if (order.status === updateDto.status)
       return this.mapOrderToResponse(order);
+    if (updateDto.status === OrderStatus.IN_PRODUCTION) {
+      assertReadyForProduction(order);
+    }
 
     let nextStatus = updateDto.status;
     let recordedDelivery: RecordedDelivery | undefined;
@@ -815,6 +913,14 @@ export class OrdersService {
     const updated = await this.prisma
       .$transaction(
         async (tx) => {
+          const isInvoiced = await tx.customerInvoice.count({
+            where: { orderId: id },
+          });
+          if (isInvoiced) {
+            throw new ConflictException(
+              'Cette commande est facturée : elle ne peut être corrigée que par un avoir.',
+            );
+          }
           const cancelled = await tx.order.update({
             where: {
               id,
@@ -1039,6 +1145,9 @@ export class OrdersService {
       updateDto.productionStatus,
       user,
     );
+    if (updateDto.productionStatus === ProductionStatus.PRINTING) {
+      assertBatValidated(order);
+    }
 
     const updated = await this.prisma
       .$transaction(async (tx) => {
@@ -1048,6 +1157,7 @@ export class OrdersService {
             subsidiaryId: user.subsidiaryId,
             status: order.status,
             productionStatus: order.productionStatus,
+            batStatus: order.batStatus,
           },
           data: {
             productionStatus: updateDto.productionStatus,
@@ -1281,6 +1391,81 @@ export class OrdersService {
     recordPaymentDto: RecordPaymentDto,
     user: any,
   ) {
+    const payment = await this.prisma.$transaction((tx) =>
+      this.applyOrderPaymentTx(tx, id, recordPaymentDto, user),
+    );
+    const reference = {
+      id,
+      subsidiaryId: user.subsidiaryId,
+      ...(payment.salesRep?.id ? { salesRepId: payment.salesRep.id } : {}),
+    };
+    await this.orderNotifications.paymentReceived(reference);
+    return payment;
+  }
+
+  /**
+   * Règlement unifié multi-commandes / multi-factures en caisse : encaisse
+   * plusieurs créances d'un client en une seule transaction atomique.
+   */
+  async settleReceivables(dto: SettleReceivablesDto, user: JwtUser) {
+    if (!user.subsidiaryId) {
+      throw new ForbiddenException(
+        'Filiale requise pour encaisser des créances.',
+      );
+    }
+
+    const settled: Awaited<ReturnType<OrdersService['applyOrderPaymentTx']>>[] =
+      [];
+    await this.prisma.$transaction(async (tx) => {
+      for (const allocation of dto.allocations) {
+        const updatedOrder = await this.applyOrderPaymentTx(
+          tx,
+          allocation.orderId,
+          {
+            amount: allocation.amount,
+            paymentMethod: dto.paymentMethod,
+            bankAccountId: dto.bankAccountId,
+            cashRegisterId: dto.cashRegisterId,
+            transactionReference: dto.transactionReference,
+          },
+          user,
+        );
+        settled.push(updatedOrder);
+      }
+    });
+
+    await Promise.all(
+      settled.map((order) =>
+        this.orderNotifications.paymentReceived({
+          id: order.id,
+          subsidiaryId: user.subsidiaryId!,
+          ...(order.salesRep?.id ? { salesRepId: order.salesRep.id } : {}),
+        }),
+      ),
+    );
+
+    const invoices = this.prisma.customerInvoice?.findMany
+      ? await this.prisma.customerInvoice.findMany({
+          where: { orderId: { in: settled.map((o) => o.id) } },
+          select: { id: true, invoiceNumber: true, orderId: true },
+        })
+      : [];
+
+    const totalSettled = dto.allocations.reduce((sum, a) => sum + a.amount, 0);
+    return {
+      settledCount: settled.length,
+      totalSettled: Math.round(totalSettled * 100) / 100,
+      orders: settled,
+      invoices,
+    };
+  }
+
+  private async applyOrderPaymentTx(
+    tx: Prisma.TransactionClient,
+    id: string,
+    recordPaymentDto: RecordPaymentDto,
+    user: any,
+  ) {
     const {
       amount,
       paymentMethod: requestedPaymentMethod,
@@ -1300,215 +1485,188 @@ export class OrdersService {
       );
     }
 
-    const payment = await this.prisma.$transaction(async (tx) => {
-      // Fail closed: a staff identity must carry a subsidiary scope.
-      if (!user.subsidiaryId) {
-        throw new ForbiddenException(
-          'Filiale requise pour enregistrer un paiement.',
-        );
-      }
-      // 1. Récupérer uniquement une commande de la filiale de l'utilisateur.
-      const order = await tx.order.findUnique({
-        where: { id, subsidiaryId: user.subsidiaryId },
-        include: {
-          orderItems: { include: { product: true } },
-          customer: { select: orderCustomerSelect },
-        },
-      });
+    // Fail closed: a staff identity must carry a subsidiary scope.
+    if (!user.subsidiaryId) {
+      throw new ForbiddenException(
+        'Filiale requise pour enregistrer un paiement.',
+      );
+    }
+    // 1. Récupérer uniquement une commande de la filiale de l'utilisateur.
+    const order = await tx.order.findUnique({
+      where: { id, subsidiaryId: user.subsidiaryId },
+      include: {
+        orderItems: { include: { product: true } },
+        customer: { select: orderCustomerSelect },
+      },
+    });
 
-      if (!order) {
-        throw new NotFoundException(`Commande avec l'ID "${id}" non trouvée.`);
-      }
+    if (!order) {
+      throw new NotFoundException(`Commande avec l'ID "${id}" non trouvée.`);
+    }
 
-      // Empêcher le paiement d'une commande annulée
-      if (order.status === 'CANCELLED') {
-        throw new ConflictException(
-          "Le paiement d'une commande annulée n'est pas autorisé.",
-        );
-      }
+    if (order.status === 'CANCELLED') {
+      throw new ConflictException(
+        "Le paiement d'une commande annulée n'est pas autorisé.",
+      );
+    }
 
-      const orderMethod = order.paymentMethod;
-      const isDeferredMethod =
-        orderMethod === CustomerPaymentMethod.PAY_ON_DELIVERY ||
-        orderMethod === CustomerPaymentMethod.CUSTOMER_CREDIT;
-      if (
-        orderMethod &&
-        !isDeferredMethod &&
-        requestedPaymentMethod !== orderMethod
-      ) {
-        throw new BadRequestException(
-          'Le mode de paiement doit correspondre à celui de la commande.',
-        );
-      }
+    const orderMethod = order.paymentMethod;
+    const isDeferredMethod =
+      orderMethod === CustomerPaymentMethod.PAY_ON_DELIVERY ||
+      orderMethod === CustomerPaymentMethod.CUSTOMER_CREDIT;
+    if (
+      orderMethod &&
+      !isDeferredMethod &&
+      requestedPaymentMethod !== orderMethod
+    ) {
+      throw new BadRequestException(
+        'Le mode de paiement doit correspondre à celui de la commande.',
+      );
+    }
 
-      const paymentMethod =
-        orderMethod && !isDeferredMethod ? orderMethod : requestedPaymentMethod;
-      if (
-        paymentMethod === CustomerPaymentMethod.PAY_ON_DELIVERY ||
-        paymentMethod === CustomerPaymentMethod.CUSTOMER_CREDIT
-      ) {
-        throw new BadRequestException(
-          'Veuillez choisir le mode de règlement effectif.',
-        );
-      }
+    const paymentMethod =
+      orderMethod && !isDeferredMethod ? orderMethod : requestedPaymentMethod;
+    if (
+      paymentMethod === CustomerPaymentMethod.PAY_ON_DELIVERY ||
+      paymentMethod === CustomerPaymentMethod.CUSTOMER_CREDIT
+    ) {
+      throw new BadRequestException(
+        'Veuillez choisir le mode de règlement effectif.',
+      );
+    }
 
-      const BANKING_METHODS: CustomerPaymentMethod[] = [
-        CustomerPaymentMethod.BANK_TRANSFER,
-        CustomerPaymentMethod.CARD,
-        CustomerPaymentMethod.CHECK,
-      ];
-      const isBankingPayment = BANKING_METHODS.includes(paymentMethod);
-      if (paymentMethod === CustomerPaymentMethod.CASH && !cashRegisterId) {
-        throw new BadRequestException(
-          'Une caisse doit être sélectionnée pour un paiement en espèces.',
-        );
-      }
+    const BANKING_METHODS: CustomerPaymentMethod[] = [
+      CustomerPaymentMethod.BANK_TRANSFER,
+      CustomerPaymentMethod.CARD,
+      CustomerPaymentMethod.CHECK,
+    ];
+    const isBankingPayment = BANKING_METHODS.includes(paymentMethod);
+    if (paymentMethod === CustomerPaymentMethod.CASH && !cashRegisterId) {
+      throw new BadRequestException(
+        'Une caisse doit être sélectionnée pour un paiement en espèces.',
+      );
+    }
 
-      if (isBankingPayment && !bankAccountId) {
-        throw new BadRequestException(
-          'Un compte bancaire doit être sélectionné pour ce mode de paiement.',
-        );
-      }
-      // 2. Valider le paiement
-      const newAmountPaid = order.amountPaid.add(paymentAmount);
-      if (newAmountPaid.greaterThan(order.totalAmount)) {
-        throw new BadRequestException(
-          'Le montant payé ne peut pas dépasser le total de la commande.',
-        );
-      }
+    if (isBankingPayment && !bankAccountId) {
+      throw new BadRequestException(
+        'Un compte bancaire doit être sélectionné pour ce mode de paiement.',
+      );
+    }
 
-      const remainingBalance = order.totalAmount.sub(newAmountPaid);
-      const newPaymentStatus = remainingBalance.isZero()
-        ? PaymentStatus.PAID
-        : PaymentStatus.PARTIALLY_PAID;
-
-      // Utiliser updateMany avec verrou optimiste pour éviter les race conditions
-      const updateCount = await tx.order.updateMany({
-        where: {
-          id,
-          subsidiaryId: user.subsidiaryId,
-          status: order.status,
-          amountPaid: order.amountPaid, // Vérifier que amountPaid n'a pas changé
-          paymentMethod: orderMethod,
-          paymentStatus: order.paymentStatus, // Vérifier que paymentStatus n'a pas changé
-        },
-        data: {
-          amountPaid: newAmountPaid,
-          paymentStatus: newPaymentStatus,
-          paymentMethod: orderMethod ?? paymentMethod,
-        },
-      });
-
-      // Si l'update a échoué (count === 0), la commande a été modifiée par une autre requête
-      if (updateCount.count === 0) {
-        throw new ConflictException(
-          'Cette commande a été modifiée entre-temps. Veuillez réessayer.',
-        );
-      }
-
-      if (paymentMethod === CustomerPaymentMethod.CASH && cashRegisterId) {
-        await creditCashRegister(
-          tx,
-          user,
-          cashRegisterId,
-          order.id,
-          paymentAmount,
-        );
-      }
-
-      // 3. Pour les paiements bancaires : créer une FinancialTransaction EN_ATTENTE de validation par le SUPER_ADMIN
-      if (isBankingPayment && bankAccountId) {
-        const bankAccount = await tx.treasuryAccount.findFirst({
+    // 2. Valider le paiement (en tenant compte des avoirs imputés en réduction de créance)
+    const creditAgg = tx.customerCreditNote?.aggregate
+      ? await tx.customerCreditNote.aggregate({
           where: {
-            id: bankAccountId,
-            subsidiaryId: order.subsidiaryId,
-            accountType: 'BANQUE',
+            orderId: id,
+            status: 'ISSUED',
+            settlementMode: 'REDUCE_RECEIVABLE',
           },
-        });
-        if (!bankAccount) {
-          throw new NotFoundException(
-            `Compte bancaire ${bankAccountId} introuvable pour cette filiale.`,
+          _sum: { totalCredit: true },
+        })
+      : null;
+    const creditedAmount = new Decimal(creditAgg?._sum?.totalCredit ?? 0);
+    const netToPay = getNetToPay(order);
+    const maxCollectible = Decimal.max(0, netToPay.sub(creditedAmount));
+    const newAmountPaid = order.amountPaid.add(paymentAmount);
+    if (newAmountPaid.greaterThan(maxCollectible)) {
+      throw new BadRequestException(
+        'Le montant payé ne peut pas dépasser le net à payer de la commande.',
+      );
+    }
+
+    const remainingBalance = maxCollectible.sub(newAmountPaid);
+    const newPaymentStatus = remainingBalance.lte(0)
+      ? PaymentStatus.PAID
+      : PaymentStatus.PARTIALLY_PAID;
+
+    // Utiliser updateMany avec verrou optimiste pour éviter les race conditions
+    const updateCount = await tx.order.updateMany({
+      where: {
+        id,
+        subsidiaryId: user.subsidiaryId,
+        status: order.status,
+        amountPaid: order.amountPaid,
+        paymentMethod: orderMethod,
+        paymentStatus: order.paymentStatus,
+      },
+      data: {
+        amountPaid: newAmountPaid,
+        paymentStatus: newPaymentStatus,
+        paymentMethod: orderMethod ?? paymentMethod,
+      },
+    });
+
+    if (updateCount.count === 0) {
+      throw new ConflictException(
+        'Cette commande a été modifiée entre-temps. Veuillez réessayer.',
+      );
+    }
+
+    await recordOrderTreasuryReceipt(tx, {
+      user,
+      orderId: order.id,
+      customerName: order.customer?.contactName || order.customerName || '',
+      paymentMethod,
+      amount: paymentAmount,
+      bankAccountId,
+      cashRegisterId,
+      transactionReference,
+      outbox: this.accountingOutbox,
+    });
+
+    // Re-récupérer la commande mise à jour
+    const updatedOrder = await tx.order.findUniqueOrThrow({
+      where: { id },
+      include: {
+        orderItems: { include: { product: true } },
+        customer: { select: orderCustomerSelect },
+      },
+    });
+
+    // 4. Si la commande est entièrement payée, créer les enregistrements de vente
+    if (newPaymentStatus === PaymentStatus.PAID) {
+      const salesToCreate = updatedOrder.orderItems.map((item) => {
+        if (!item.product) {
+          throw new InternalServerErrorException(
+            `Produit manquant pour l'article de commande ${item.id}`,
           );
         }
-
-        await tx.financialTransaction.create({
-          data: {
-            transactionDate: new Date(),
-            description: `Encaissement ${paymentMethod} — Commande ${order.id} — ${order.customer?.contactName || ''}`,
-            amount: paymentAmount,
-            relatedDocumentId: order.id,
-            subsidiaryId: order.subsidiaryId,
-            financialTransactionType: TransactionType.RECETTE,
-            treasuryAccountId: bankAccountId,
-            status: TransactionStatus.EN_ATTENTE,
-            createdByUserId: user.id,
-            reference: transactionReference || null,
-          },
-        });
-      }
-
-      // Re-récupérer la commande mise à jour
-      const updatedOrder = await tx.order.findUniqueOrThrow({
-        where: { id },
-        include: {
-          orderItems: { include: { product: true } },
-          customer: { select: orderCustomerSelect },
-        },
+        return {
+          id: generateId(ID_PREFIXES.SALE),
+          productName: item.product.name,
+          quantity: item.quantity,
+          totalPrice: new Decimal(item.unitPrice).mul(item.quantity),
+          saleDate: new Date(),
+          customerName: updatedOrder.customer.contactName,
+          taxRate: updatedOrder.taxRateValue,
+          paymentMethod,
+          customerId: updatedOrder.customerId,
+          subsidiaryId: updatedOrder.subsidiaryId,
+          salesRepId: updatedOrder.salesRepId,
+          orderId: updatedOrder.id,
+          status: SaleStatus.PAID,
+        };
       });
 
-      // 4. Si la commande est entièrement payée, créer les enregistrements de vente
-      // (le stock de matières n'est jamais décrémenté automatiquement depuis une commande —
-      // voir le flux manuel "Prélever les matières" du module Stock)
-      if (newPaymentStatus === PaymentStatus.PAID) {
-        const salesToCreate = updatedOrder.orderItems.map((item) => {
-          if (!item.product) {
-            // Ce cas ne devrait pas arriver si la base est cohérente, mais c'est une sécurité.
-            throw new InternalServerErrorException(
-              `Produit manquant pour l'article de commande ${item.id}`,
-            );
-          }
-          return {
-            id: generateId(ID_PREFIXES.SALE),
-            productName: item.product.name,
-            quantity: item.quantity,
-            totalPrice: new Decimal(item.unitPrice).mul(item.quantity),
-            saleDate: new Date(),
-            customerName: updatedOrder.customer.contactName,
-            taxRate: updatedOrder.taxRateValue,
-            // Utilise le mode de paiement de la commande ou celui de l'encaissement
-            paymentMethod,
-            customerId: updatedOrder.customerId,
-            subsidiaryId: updatedOrder.subsidiaryId,
-            salesRepId: updatedOrder.salesRepId,
-            orderId: updatedOrder.id, // Lier la vente à la commande
-            status: SaleStatus.PAID, // Le statut de la vente est directement 'PAID'
-          };
-        });
-
-        await tx.sale.createMany({
-          data: salesToCreate,
-        });
-      }
-
-      // Re-fetch with all necessary relations for mapping
-      const finalOrder = await tx.order.findUniqueOrThrow({
-        where: { id },
-        include: {
-          orderItems: { include: { product: true } },
-          customer: { select: orderCustomerSelect },
-          salesRep: { select: orderSalesRepSelect },
-        },
+      await tx.sale.createMany({
+        data: salesToCreate,
       });
+    }
 
-      return this.mapOrderToResponse(finalOrder);
+    const finalOrder = await tx.order.findUniqueOrThrow({
+      where: { id },
+      include: {
+        orderItems: { include: { product: true } },
+        customer: { select: orderCustomerSelect },
+        salesRep: { select: orderSalesRepSelect },
+        customerCreditNotes: {
+          where: { status: 'ISSUED' as const },
+          select: { totalCredit: true, status: true, settlementMode: true },
+        },
+      },
     });
-    const reference = {
-      id,
-      subsidiaryId: user.subsidiaryId,
-      ...(payment.salesRep?.id ? { salesRepId: payment.salesRep.id } : {}),
-    };
-    await this.orderNotifications.paymentReceived(reference);
-    return payment;
+
+    return this.mapOrderToResponse(finalOrder);
   }
 
   // getAllCustomerCredit / getOneCustomerCredit (endpoints /orders/credit)
@@ -1532,6 +1690,10 @@ export class OrdersService {
         },
       },
       productionHistory: { orderBy: { changeDate: 'asc' } as const },
+      customerCreditNotes: {
+        where: { status: 'ISSUED' as const },
+        select: { totalCredit: true, status: true, settlementMode: true },
+      },
     };
   }
 

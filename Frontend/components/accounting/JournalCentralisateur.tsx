@@ -165,7 +165,7 @@ const JournalCentralisateur: React.FC<JournalCentralisateurProps> = ({ fiscalPer
       ) : isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-lg border border-slate-100 shadow-sm p-4 h-20 animate-pulse" style={{ opacity: 1 - i * 0.15 }} />
+            <div key={i} className="bg-white rounded-[var(--radius-md)] p-4 h-20 animate-pulse border border-[var(--border)]" style={{ opacity: 1 - i * 0.15 }} />
           ))}
         </div>
       ) : journals.length === 0 ? (
@@ -176,7 +176,7 @@ const JournalCentralisateur: React.FC<JournalCentralisateurProps> = ({ fiscalPer
             {journals.map((j) => {
               const code = j.journal?.code ?? 'JOD';
               return (
-                <div key={code} className="bg-white rounded-lg border border-slate-100 shadow-sm p-4">
+                <div key={code} className="bg-white rounded-[var(--radius-md)] p-4 border border-[var(--border)]">
                   <div className="flex items-center gap-2 mb-2">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${JOURNAL_COLORS[code] ?? 'bg-slate-100 text-slate-700'}`}>{code}</span>
                     <span className="text-xs text-slate-500 truncate">{j.journal?.name}</span>
@@ -194,7 +194,7 @@ const JournalCentralisateur: React.FC<JournalCentralisateurProps> = ({ fiscalPer
               const code = group.journal?.code ?? 'JOD';
               const isExpanded = expandedJournal === code;
               return (
-                <div key={code} className="bg-white border border-slate-100 rounded-xl shadow-sm overflow-hidden">
+                <div key={code} className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
                   <button
                     className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition-colors text-left"
                     onClick={() => setExpandedJournal(isExpanded ? null : code)}

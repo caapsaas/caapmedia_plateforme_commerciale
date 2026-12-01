@@ -416,7 +416,7 @@ const PrefinancementManagement: React.FC<{ subsidiary: Subsidiary }> = ({ subsid
                 {showAddForm && canAddPrefinancement && (
                     <div className="bg-white p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-semibold text-slate-800">Nouvelle Transaction de Préfinancement</h3>
+                            <h3 className="text-base font-semibold text-slate-900">Nouvelle Transaction de Préfinancement</h3>
                             <button
                                 onClick={() => setShowAddForm(false)}
                                 className="p-2 bg-slate-200 text-slate-700 rounded-md hover:bg-slate-300 transition-colors"
@@ -532,7 +532,7 @@ const PrefinancementManagement: React.FC<{ subsidiary: Subsidiary }> = ({ subsid
                 {/* Tableau des transactions */}
                 <div className="bg-white p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-                        <h3 className="text-xl font-semibold text-slate-800">Transactions Préfinancement</h3>
+                        <h3 className="text-base font-semibold text-slate-900">Transactions Préfinancement</h3>
                         {isLoadingTransactions && (
                             <div className="text-sm text-blue-600">Chargement...</div>
                         )}
@@ -611,27 +611,27 @@ const PrefinancementManagement: React.FC<{ subsidiary: Subsidiary }> = ({ subsid
 
                 {(isLoading || filteredTransactions.length > 0) && (
                     <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)]">
-                        <table className="w-full text-sm text-left text-slate-500">
-                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                        <table className="w-full text-[13px] text-left text-slate-700">
+                        <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                             <tr>
-                                <th scope="col" className="px-6 py-3">Date</th>
-                                <th scope="col" className="px-6 py-3">Référence</th>
-                                <th scope="col" className="px-6 py-3">Description</th>
-                                <th scope="col" className="px-6 py-3">Catégorie</th>
-                                <th scope="col" className="px-6 py-3">Type</th>
-                                <th scope="col" className="px-6 py-3 text-right">Montant</th>
-                                <th scope="col" className="px-6 py-3 text-center">Statut</th>
-                                <th scope="col" className="px-6 py-3 text-center no-print">Actions</th>
+                                <th scope="col" className="px-4 py-2.5">Date</th>
+                                <th scope="col" className="px-4 py-2.5">Référence</th>
+                                <th scope="col" className="px-4 py-2.5">Description</th>
+                                <th scope="col" className="px-4 py-2.5">Catégorie</th>
+                                <th scope="col" className="px-4 py-2.5">Type</th>
+                                <th scope="col" className="px-4 py-2.5 text-right">Montant</th>
+                                <th scope="col" className="px-4 py-2.5 text-center">Statut</th>
+                                <th scope="col" className="px-4 py-2.5 text-center no-print">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {isLoading ? (
                                 <TableSkeleton rows={6} columns={8} />
                             ) : pageTransactions.map((transaction) => (
-                                <tr key={transaction.id} className="bg-white border-b hover:bg-slate-50">
-                                    <td className="px-6 py-4">{new Date(transaction.date).toLocaleDateString('fr-FR')}</td>
-                                    <td className="px-6 py-4 font-medium text-slate-800">{transaction.referenceNumber || '-'}</td>
-                                    <td className="px-6 py-4">
+                                <tr key={transaction.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                    <td className="px-4 py-3">{new Date(transaction.date).toLocaleDateString('fr-FR')}</td>
+                                    <td className="px-4 py-3 font-medium text-slate-800">{transaction.referenceNumber || '-'}</td>
+                                    <td className="px-4 py-3">
                                         <div>
                                             <div className="font-medium text-slate-800">{transaction.description}</div>
                                             {transaction.relatedOrderId && (
@@ -642,19 +642,19 @@ const PrefinancementManagement: React.FC<{ subsidiary: Subsidiary }> = ({ subsid
                                             )}
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4">{getCategoryLabel(transaction.category)}</td>
+                                    <td className="px-4 py-3">{getCategoryLabel(transaction.category)}</td>
                                     <td className={`px-6 py-4 font-semibold ${transaction.type === 'CREDIT' ? 'text-green-600' : 'text-red-600'}`}>
                                         {transaction.type === 'CREDIT' ? 'Crédit' : 'Débit'}
                                     </td>
                                     <td className={`px-6 py-4 text-right font-bold ${transaction.type === 'CREDIT' ? 'text-green-700' : 'text-red-700'}`}>
                                         {transaction.type === 'CREDIT' ? '+' : '-'}{formatCurrency(Number(transaction.amount || 0))}
                                     </td>
-                                    <td className="px-6 py-4 text-center">
+                                    <td className="px-4 py-3 text-center">
                                         <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getStatusClass(transaction.status)}`}>
                                             {getTranslatedStatus(transaction.status)}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-center no-print">
+                                    <td className="px-4 py-3 text-center no-print">
                                         <div className="flex items-center justify-center gap-2">
                                             {/* Bouton Valider - seulement si statut est EN_ATTENTE et utilisateur est admin */}
                                             {transaction.status === 'EN_ATTENTE' && canManagePrefinancement && (

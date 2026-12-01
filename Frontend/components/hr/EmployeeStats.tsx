@@ -34,7 +34,7 @@ const EmployeeStats: React.FC<EmployeeStatsProps> = ({ employees }) => {
   return (
     <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
-        <div key={card.title} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+        <div key={card.title} className="rounded-[var(--radius-md)] bg-white p-4 sm:p-5 border border-[var(--border)]">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-medium text-slate-500">{card.title}</p>

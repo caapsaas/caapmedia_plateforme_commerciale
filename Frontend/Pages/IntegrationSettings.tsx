@@ -1,9 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import Pagination from '../components/common/Pagination';
-import IconSettings from '../components/icons/IconSettings';
 import ErpSelect from '../components/ui/ErpSelect';
+import { Button, PageHeader } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useClientPagination } from '../hooks/useClientPagination';
 import { useI18n } from '../i18n';
@@ -96,22 +95,20 @@ export default function IntegrationSettings() {
 
   if (!authorized) return null;
 
-  return <section className="mx-auto max-w-6xl space-y-5 pb-8 text-slate-900">
-    <header>
-      <Link to="/dashboard/configuration" className="text-sm font-semibold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">
-        {t('configuration.title')}
-      </Link>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
-          <IconSettings className="h-7 w-7 text-slate-500" aria-hidden="true" />
-          {t('integrationAudit.title')}
-        </h1>
-        <button type="button" className={buttonClass} disabled={isFetching} onClick={() => void refetch()}>
+  return <section className="space-y-5 text-slate-900">
+    <PageHeader
+      breadcrumbs={[
+        { label: t('configuration.title'), to: '/dashboard/configuration' },
+        { label: t('integrationAudit.title') },
+      ]}
+      title={t('integrationAudit.title')}
+      subtitle={t('integrationAudit.intro')}
+      actions={
+        <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
           {t('integrationAudit.refresh')}
-        </button>
-      </div>
-      <p className="mt-2 max-w-3xl text-sm text-slate-600">{t('integrationAudit.intro')}</p>
-    </header>
+        </Button>
+      }
+    />
 
     <div className="flex flex-wrap gap-3 border-y border-slate-200 py-3">
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">

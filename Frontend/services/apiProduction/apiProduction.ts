@@ -20,12 +20,22 @@ export interface CommercialParams {
     id: string;
     minMarginPercent: number;
     maxMarginPercent: number;
+    depositEnabled?: boolean;
+    defaultDepositPercent?: number;
+    proformaDefaultValidityDays?: number;
+    productionSlaHours?: number;
+    enforceMarginBlock?: boolean;
     updatedAt: string;
 }
 
 export interface UpsertCommercialParamsDto {
     minMarginPercent: number;
     maxMarginPercent: number;
+    depositEnabled?: boolean;
+    defaultDepositPercent?: number;
+    proformaDefaultValidityDays?: number;
+    productionSlaHours?: number;
+    enforceMarginBlock?: boolean;
 }
 
 export interface WorkflowStep {

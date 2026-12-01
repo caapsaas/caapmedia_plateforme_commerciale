@@ -126,7 +126,7 @@ const ActivitiesView: React.FC<ActivitiesViewProps> = ({ readOnly = false, conta
 
     return (
         <div className="space-y-6">
-            {!readOnly && <div className="bg-white p-6 rounded-xl shadow-md">
+            {!readOnly && <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                 <form onSubmit={handleNewTaskSubmit} className="space-y-3">
                     <h3 className="text-lg font-semibold text-slate-800">{t('crm.activities.addTask')}</h3>
                     {/* Remplacer Flexbox par Grid pour un meilleur contrôle du responsive */}
@@ -173,9 +173,9 @@ const ActivitiesView: React.FC<ActivitiesViewProps> = ({ readOnly = false, conta
                 </form>
             </div>}
             
-            <div className="bg-white p-6 rounded-xl shadow-md">
+            <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-xl font-semibold text-slate-800">{t('crm.tabs.tasks')}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{t('crm.tabs.tasks')}</h3>
                     <div>
                         <ErpSelect
                             value={priorityFilter}
@@ -195,28 +195,28 @@ const ActivitiesView: React.FC<ActivitiesViewProps> = ({ readOnly = false, conta
                     </div>
                 </div>
                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left text-slate-500">
-                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                    <table className="w-full text-[13px] text-left text-slate-700">
+                        <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                             <tr>
-                                <th className="px-6 py-3 w-12"></th>
-                                <th className="px-6 py-3">{t('crm.tasks.title')}</th>
-                                <th className="px-6 py-3">{t('crm.tasks.relatedTo')}</th>
-                                <th className="px-6 py-3"><SortableHeader label={t('crm.tasks.dueDate')} sortKey="dueDate" /></th>
-                                <th className="px-6 py-3"><SortableHeader label={t('crm.tasks.priority')} sortKey="priority" /></th>
+                                <th className="px-4 py-2.5 w-12"></th>
+                                <th className="px-4 py-2.5">{t('crm.tasks.title')}</th>
+                                <th className="px-4 py-2.5">{t('crm.tasks.relatedTo')}</th>
+                                <th className="px-4 py-2.5"><SortableHeader label={t('crm.tasks.dueDate')} sortKey="dueDate" /></th>
+                                <th className="px-4 py-2.5"><SortableHeader label={t('crm.tasks.priority')} sortKey="priority" /></th>
                             </tr>
                         </thead>
                         <tbody>
                              {pageTasks.map(task => (
                                 <tr key={task.id} className="border-b hover:bg-slate-50">
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-3">
                                         <input type="checkbox" disabled={readOnly} checked={task.status === CrmTaskStatus.DONE} onChange={() => onUpdateTaskStatus(task.id, task.status === CrmTaskStatus.DONE ? CrmTaskStatus.TODO : CrmTaskStatus.DONE)} className="h-5 w-5 rounded text-[#c6e911] focus:ring-[#adc40f]"/>
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-3">
                                         <p className={`font-semibold ${task.status === CrmTaskStatus.DONE ? 'line-through text-slate-500' : ''}`}>{task.title}</p>
                                     </td>
-                                    <td className="px-6 py-4">{getContactName(task.contactId)}</td>
-                                    <td className="px-6 py-4">{fmtDate(task.dueDate, language)}</td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-3">{getContactName(task.contactId)}</td>
+                                    <td className="px-4 py-3">{fmtDate(task.dueDate, language)}</td>
+                                    <td className="px-4 py-3">
                                         <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getPriorityClass(task.priority)}`}>
                                             {t(`crm.tasks.priority_${task.priority}`)}
                                         </span>
@@ -230,7 +230,7 @@ const ActivitiesView: React.FC<ActivitiesViewProps> = ({ readOnly = false, conta
                 </div>
             </div>
 
-             <div className="bg-white p-6 rounded-xl shadow-md">
+             <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
                 <h3 className="font-semibold text-lg mb-4 text-slate-700 flex items-center gap-2">
                     <IconChatBubbleLeftRight className="h-6 w-6 text-slate-500" />
                     {t('crm.dashboard.recentActivity')}

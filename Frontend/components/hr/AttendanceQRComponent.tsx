@@ -297,7 +297,7 @@ export const AttendanceQRComponent: React.FC<AttendanceQRComponentProps> = ({ su
       <div>
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center gap-4">
-            <h2 className="text-2xl font-bold text-slate-800">Cartes de Présence</h2>
+            <h2 className="text-base font-semibold text-slate-900">Cartes de Présence</h2>
             <div className="relative">
               <input
                 type="search"
@@ -332,7 +332,7 @@ export const AttendanceQRComponent: React.FC<AttendanceQRComponentProps> = ({ su
         {employeesLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="bg-white rounded-xl shadow-md overflow-hidden border border-slate-100">
+              <div key={i} className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
                 <div className="bg-slate-200 animate-pulse h-24" />
                 <div className="p-6 flex flex-col items-center">
                   <div className="h-40 w-40 bg-slate-200 rounded-xl animate-pulse mb-4" />
@@ -348,7 +348,7 @@ export const AttendanceQRComponent: React.FC<AttendanceQRComponentProps> = ({ su
             {filteredEmployees.map((item: EmployeeWithQr) => {
               const employee = item.employee;
               return (
-                <div key={employee.id} id={`card-${employee.id}`} className="bg-white rounded-xl shadow-md overflow-hidden border border-slate-100 transition-shadow hover:shadow-lg">
+                <div key={employee.id} id={`card-${employee.id}`} className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
                   {/* Employee Header */}
                   <div className="bg-gradient-to-r from-indigo-500 to-indigo-600 p-6 text-white text-center">
                     <h3 className="text-xl font-bold mb-1">{employee.firstName} {employee.lastName}</h3>
@@ -390,9 +390,9 @@ export const AttendanceQRComponent: React.FC<AttendanceQRComponentProps> = ({ su
       </div>
 
       {/* History Section */}
-      <div className="bg-white rounded-xl shadow-md overflow-hidden">
+      <div className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
         <div className="p-6 border-b-2 border-slate-200">
-          <h2 className="text-2xl font-bold text-slate-800">Historique des Présences</h2>
+          <h2 className="text-base font-semibold text-slate-900">Historique des Présences</h2>
         </div>
 
           <div className="overflow-x-auto">

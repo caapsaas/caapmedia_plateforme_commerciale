@@ -19,6 +19,7 @@ import PrefinancementManagement from '../components/finance/PrefinancementManage
 import ExpenseBoxView from '../components/finance/ExpenseBoxView';
 import CashRemittanceManagement from '../components/finance/CashRemittanceManagement';
 import TreasuryManagement from '../components/finance/TreasuryManagement';
+import CreditManagement from '../components/finance/CreditManagement';
 import PendingTransactionsPanel from '../components/finance/PendingTransactionsPanel';
 import CashflowProfitabilityView from '../components/finance/CashflowProfitabilityView';
 import { ErpSelect, ModuleNavGroup, ModuleSplitShell, PageHeader } from '../components/ui';
@@ -136,6 +137,12 @@ const Finance: React.FC = () => {
             subtitle: 'Emprunts, échéanciers long terme et amortissements.',
           },
           {
+            value: FinanceView.CREDITS,
+            label: t('sidebar.creditHistory'),
+            icon: <CreditCard className="h-4 w-4" />,
+            subtitle: 'Factures impayées, créances clients et encaissements par lot.',
+          },
+          {
             value: FinanceView.PREFINANCEMENT,
             label: t('finance.prefinancement'),
             icon: <Landmark className="h-4 w-4" />,
@@ -243,6 +250,8 @@ const Finance: React.FC = () => {
             isLoading={isLoadingLongTermDebts}
           />
         );
+      case FinanceView.CREDITS:
+        return <CreditManagement subsidiary={effectiveSubsidiary} />;
       case FinanceView.PREFINANCEMENT:
         return <PrefinancementManagement subsidiary={effectiveSubsidiary} />;
       case FinanceView.EXPENSE_BOX:

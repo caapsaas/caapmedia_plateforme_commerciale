@@ -5,6 +5,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { CreateLeadDto } from './dto/create-lead.dto';
@@ -13,6 +14,7 @@ import { UpdateLeadDto } from './dto/update-lead.dto';
 import {
   User,
   LeadStatus,
+  NotificationType,
   OpportunityStage,
   OpportunitySource,
   UserRole,
@@ -25,27 +27,54 @@ import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 import { paginate, PaginatedResult } from 'src/common/pagination/pagination';
 import { withSubsidiaryScope } from 'src/common/utils/subsidiary-scope';
+import { NotificationsService } from 'src/notifications/notifications.service';
 import type { Lead } from '@prisma/client';
+
+// Réponse identique que l'email soit connu ou non (anti-énumération).
+const PUBLIC_QUOTE_RESPONSE = { success: true } as const;
 
 @Injectable()
 export class LeadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly contactsService: ContactsService, // Injecter ContactsService
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   /**
    * Crée un lead depuis le formulaire public de demande de devis (sans authentification).
    * Rattaché à la filiale principale (siège) — le commercial sera assigné manuellement.
    */
-  async createPublicLead(dto: PublicQuoteRequestDto) {
+  async createPublicLead(
+    dto: PublicQuoteRequestDto,
+    files: Express.Multer.File[] = [],
+  ) {
+    const quoteItems = await this.buildQuoteRequestItems(dto, files);
+    const itemsRelation =
+      quoteItems.length > 0 ? { items: { create: quoteItems } } : {};
+
     const existing = await this.prisma.lead.findUnique({
       where: { email: dto.email },
     });
     if (existing) {
-      throw new ConflictException(
-        `Un lead avec l'email "${dto.email}" existe déjà.`,
+      // Route non authentifiée : ne jamais modifier la fiche existante, ni la
+      // renvoyer. La demande est seulement rattachée au prospect.
+      const createdRequest = await this.prisma.quoteRequest.create({
+        data: {
+          subsidiaryId: existing.subsidiaryId,
+          leadId: existing.id,
+          contactId: existing.convertedContactId,
+          ...this.toQuoteRequester(dto),
+          ...itemsRelation,
+        },
+      });
+      await this.notifyQuoteRequestReceived(
+        existing.subsidiaryId,
+        dto,
+        createdRequest?.id,
+        quoteItems.length,
       );
+      return PUBLIC_QUOTE_RESPONSE;
     }
 
     // Utilise le siège (première filiale par nom) comme filiale par défaut pour les leads publics.
@@ -58,17 +87,108 @@ export class LeadsService {
       );
     }
 
-    return this.prisma.lead.create({
+    const createdLead = await this.prisma.lead.create({
       data: {
         leadName: dto.leadName,
         company: dto.company,
         email: dto.email,
         phone: dto.phone,
         description: dto.description,
-        status: 'NEW' as any,
+        status: LeadStatus.NEW,
         subsidiaryId: defaultSubsidiary.id,
+        quoteRequests: {
+          create: {
+            subsidiaryId: defaultSubsidiary.id,
+            ...this.toQuoteRequester(dto),
+            ...itemsRelation,
+          },
+        },
       },
     });
+    await this.notifyQuoteRequestReceived(
+      defaultSubsidiary.id,
+      dto,
+      createdLead?.id,
+      quoteItems.length,
+    );
+    return PUBLIC_QUOTE_RESPONSE;
+  }
+
+  private async buildQuoteRequestItems(
+    dto: PublicQuoteRequestDto,
+    files: Express.Multer.File[],
+  ) {
+    const rawItems = (Array.isArray(dto.items) ? dto.items : []).filter(
+      (i) => typeof i?.productId === 'string' && i.productId.trim().length > 0,
+    );
+    if (rawItems.length === 0 || !this.prisma.item?.findMany) {
+      return [];
+    }
+    const productIds = [...new Set(rawItems.map((i) => i.productId))];
+    const existingItems = await this.prisma.item.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true },
+    });
+    const validIds = new Set(existingItems.map((i) => i.id));
+
+    return rawItems
+      .filter((item) => validIds.has(item.productId) && item.quantity > 0)
+      .map((item) => {
+        const file =
+          typeof item.designFileIndex === 'number'
+            ? files[item.designFileIndex]
+            : undefined;
+        return {
+          productId: item.productId,
+          quantity: item.quantity,
+          specValues: item.specValues as Prisma.InputJsonValue | undefined,
+          designFileName: file?.originalname ?? item.designFileName ?? null,
+          designFileUrl: file ? `/public/order_item_img/${file.filename}` : null,
+          notes: item.notes ?? null,
+        };
+      });
+  }
+
+  private async notifyQuoteRequestReceived(
+    subsidiaryId: string,
+    dto: PublicQuoteRequestDto,
+    referenceId?: string,
+    itemCount = 0,
+  ) {
+    if (!this.notifications) return;
+    try {
+      const roles: UserRole[] = [UserRole.COMMERCIAL, UserRole.ADMIN];
+      const suffix =
+        itemCount > 0
+          ? ` (${itemCount} article${itemCount > 1 ? 's' : ''})`
+          : '';
+      await Promise.all(
+        roles.map((role) =>
+          this.notifications!.notifyUsersByRole(subsidiaryId, role, {
+            title: 'Nouvelle demande de devis en ligne',
+            message: `${dto.leadName} (${dto.company}) a soumis une demande de devis${suffix}.`,
+            type: NotificationType.QUOTE_REQUEST_RECEIVED,
+            data: {
+              event: 'quote_request.received',
+              subsidiaryId,
+              ...(referenceId ? { referenceId } : {}),
+            },
+          }),
+        ),
+      );
+    } catch {
+      // Ne pas faire échouer la soumission client en cas d'erreur de notification.
+    }
+  }
+
+  private toQuoteRequester(dto: PublicQuoteRequestDto) {
+    return {
+      requesterName: dto.leadName,
+      requesterCompany: dto.company,
+      requesterEmail: dto.email,
+      requesterPhone: dto.phone,
+      notes: dto.description,
+    };
   }
 
   async create(createLeadDto: CreateLeadDto, user: User) {
@@ -154,7 +274,7 @@ export class LeadsService {
       hasGlobalScope: isSuperAdmin,
     };
     const where: Prisma.LeadWhereInput = withSubsidiaryScope(
-      {},
+      { convertedAt: null },
       scopeCtx,
       filterSubsidiaryId,
     );
@@ -282,6 +402,9 @@ export class LeadsService {
         );
       }
     }
+    if (lead.convertedAt) {
+      throw new BadRequestException('Cette piste a déjà été convertie.');
+    }
     if (lead.status !== LeadStatus.QUALIFIED)
       throw new BadRequestException('Only qualified leads can be converted.');
     if (!lead.email || !lead.phone) {
@@ -337,8 +460,26 @@ export class LeadsService {
         },
       });
 
-      // 4. Supprimer la lead convertie
-      await tx.lead.delete({ where: { id: lead.id } });
+      // 4. Rattacher proformas/devis existants puis conserver la piste en archivage converti
+      await tx.proforma.updateMany({
+        where: { leadId: lead.id },
+        data: {
+          contactId: contact.id,
+          ...(opportunity?.id ? { opportunityId: opportunity.id } : {}),
+        },
+      });
+      await tx.quoteRequest.updateMany({
+        where: { leadId: lead.id },
+        data: { contactId: contact.id },
+      });
+      await tx.lead.update({
+        where: { id: lead.id },
+        data: {
+          convertedContactId: contact.id,
+          convertedOpportunityId: opportunity.id,
+          convertedAt: new Date(),
+        },
+      });
 
       return {
         message: 'Lead converted successfully.',
@@ -352,5 +493,79 @@ export class LeadsService {
       result.contact.tempPassword,
     );
     return result;
+  }
+
+  async findQuoteRequests(
+    user: User,
+    paginationQuery: PaginationQueryDto,
+    status?: string,
+  ) {
+    const scopeCtx = {
+      subsidiaryId: user.subsidiaryId,
+      hasGlobalScope: user.userRole === UserRole.SUPER_ADMIN,
+    };
+    const where: Prisma.QuoteRequestWhereInput = withSubsidiaryScope(
+      { ...(status ? { status } : {}) },
+      scopeCtx,
+    );
+    return paginate(
+      this.prisma.quoteRequest,
+      {
+        where,
+        include: {
+          lead: {
+            select: {
+              id: true,
+              leadName: true,
+              company: true,
+              email: true,
+              phone: true,
+              status: true,
+              convertedContactId: true,
+            },
+          },
+          contact: {
+            select: {
+              id: true,
+              contactName: true,
+              company: true,
+              email: true,
+              phone: true,
+            },
+          },
+          items: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  category: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      },
+      paginationQuery,
+    );
+  }
+
+  async updateQuoteRequestStatus(id: string, status: string, user: User) {
+    const scopeCtx = {
+      subsidiaryId: user.subsidiaryId,
+      hasGlobalScope: user.userRole === UserRole.SUPER_ADMIN,
+    };
+    const existing = await this.prisma.quoteRequest.findFirst({
+      where: withSubsidiaryScope({ id }, scopeCtx),
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Demande de devis introuvable.');
+    }
+    return this.prisma.quoteRequest.update({
+      where: { id },
+      data: { status },
+    });
   }
 }

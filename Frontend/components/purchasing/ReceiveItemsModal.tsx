@@ -51,7 +51,7 @@ const ReceiveItemsModal: React.FC<ReceiveItemsModalProps> = ({ isOpen, onClose, 
                     <div className="p-6 max-h-[60vh] overflow-y-auto">
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm text-left">
-                                <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                                <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                                     <tr>
                                         <th className="px-4 py-2">{t('purchasing.form.product')}</th>
                                         <th className="px-4 py-2 text-center">{t('purchasing.receiveItemsModal.unit')}</th>
@@ -92,7 +92,7 @@ const ReceiveItemsModal: React.FC<ReceiveItemsModalProps> = ({ isOpen, onClose, 
                     </div>
                     <div className="px-6 py-4 bg-slate-50 flex justify-end space-x-3 rounded-b-lg">
                         <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-200 text-slate-800 rounded-md hover:bg-slate-300 transition-colors">{t('common.cancel')}</button>
-                        <button type="submit" className="px-4 py-2 bg-[#c6e911] text-slate-800 rounded-md hover:bg-[#adc40f] transition-colors">{t('common.confirm')}</button>
+                        <button type="submit" className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">{t('common.confirm')}</button>
                     </div>
                 </form>
             </div>

@@ -67,13 +67,13 @@ const SpecReferenceListsManagement: React.FC = () => {
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
                 <div>
-                    <h3 className="text-xl font-semibold text-slate-800">{t('specBuilder.referenceLists.title')}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{t('specBuilder.referenceLists.title')}</h3>
                     <p className="text-sm text-slate-500">{t('specBuilder.referenceLists.subtitle')}</p>
                 </div>
-                <button onClick={() => setIsAddingList(true)} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                <button onClick={() => setIsAddingList(true)} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                     <IconPlus className="h-4 w-4" />
                     <span>{t('specBuilder.referenceLists.addNew')}</span>
                 </button>

@@ -1,6 +1,7 @@
 import { api } from '../api';
-import { Contact, Order } from '../../types';
-import { PaginatedResponse } from '../../types/pagination.types';
+import { AppNotification, Contact, Order } from '../../types';
+import type { Proforma } from './apiProformas';
+import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 // --- Types pour les Employés (CRM Interne) ---
 
@@ -138,8 +139,13 @@ export const deleteContact = async (id: string): Promise<Contact> => {
  * @param registerData - Les données d'inscription du contact.
  * @returns Le contact créé (sans le mot de passe).
  */
-export const registerContact = async (registerData: ContactRegisterData): Promise<Omit<Contact, 'passwordHash'>> => {
-  const { data } = await api.post<Omit<Contact, 'passwordHash'>>('/crm/contacts/register', registerData);
+export const registerContact = async (
+  registerData: ContactRegisterData,
+): Promise<ContactLoginResponse | Omit<Contact, 'passwordHash'>> => {
+  const { data } = await api.post<ContactLoginResponse | Omit<Contact, 'passwordHash'>>(
+    '/crm/contacts/register',
+    registerData,
+  );
   return data;
 };
 
@@ -172,12 +178,170 @@ export const getContactProfile = async (): Promise<Omit<Contact, 'passwordHash'>
   return data;
 };
 
+export interface ContactPaymentReceipt {
+  id: string;
+  relatedDocumentId?: string | null;
+  amount: number | string;
+  transactionDate: string;
+  description: string;
+  status: string;
+}
+
+export interface ContactOrderCreditNote {
+  id: string;
+  creditNoteNumber: string;
+  type: string;
+  reason: string;
+  settlementMode: string;
+  totalCredit: number | string;
+  createdAt: string;
+}
+
+export interface ContactOrderInvoiceSummary {
+  id: string;
+  invoiceNumber: string;
+  issuedAt: string;
+  status: string;
+  totalTtc: number | string;
+  netToPay: number | string;
+}
+
+export interface ContactPortalOrder extends Order {
+  payments?: ContactPaymentReceipt[];
+  customerInvoice?: ContactOrderInvoiceSummary | null;
+  customerCreditNotes?: ContactOrderCreditNote[];
+}
+
+export interface UpdateContactProfilePayload {
+  contactName?: string;
+  company?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  niu?: string;
+  rccm?: string;
+}
+
+const triggerBlobDownload = (blob: Blob, filename: string) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+/**
+ * Met à jour le profil du contact connecté au portail client.
+ */
+export const updateContactProfile = async (
+  payload: UpdateContactProfilePayload,
+): Promise<Omit<Contact, 'passwordHash'>> => {
+  const { data } = await api.patch<Omit<Contact, 'passwordHash'>>('/crm/contacts/profile', payload);
+  return data;
+};
+
+export const changeContactPassword = async (payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ message: string }> => {
+  const { data } = await api.patch<{ message: string }>('/crm/contacts/change-password', payload);
+  return data;
+};
+
+export const forgotContactPassword = async (email: string): Promise<{ message: string }> => {
+  const { data } = await api.post<{ message: string }>('/crm/contacts/forgot-password', { email });
+  return data;
+};
+
+export const verifyContactResetOtp = async (payload: {
+  email: string;
+  code: string;
+}): Promise<{ valid: boolean; message: string }> => {
+  const { data } = await api.post<{ valid: boolean; message: string }>('/crm/contacts/verify-reset-otp', payload);
+  return data;
+};
+
+export const resetContactPasswordWithToken = async (payload: {
+  email?: string;
+  code?: string;
+  token?: string;
+  newPassword: string;
+}): Promise<{ message: string }> => {
+  const { data } = await api.post<{ message: string }>('/crm/contacts/reset-password', payload);
+  return data;
+};
+
 /**
  * Récupère les commandes du contact actuellement connecté au portail.
- * Nécessite un intercepteur Axios pour utiliser le token du contact.
- * @returns Une liste de commandes.
  */
-export const getContactOrders = async (): Promise<Order[]> => {
-  const { data } = await api.get<PaginatedResponse<Order>>('/crm/contacts/orders', { params: { limit: 500 } });
+export const getContactOrders = async (
+  params: PaginationParams = { limit: 500 },
+): Promise<ContactPortalOrder[]> => {
+  const { data } = await api.get<PaginatedResponse<ContactPortalOrder>>('/crm/contacts/orders', { params });
   return data.data;
+};
+
+export const respondToCustomerBat = async (
+  orderId: string,
+  payload: { approved: boolean; batFileUrl: string; reason?: string },
+) => {
+  const { data } = await api.post(`/ecommerce/orders/${orderId}/bat/customer-response`, payload);
+  return data;
+};
+
+export const getContactProformas = async (
+  params: PaginationParams = { limit: 100 },
+): Promise<PaginatedResponse<Proforma>> => {
+  const { data } = await api.get<PaginatedResponse<Proforma>>('/crm/contacts/proformas', { params });
+  return data;
+};
+
+export const downloadContactProformaPdf = async (id: string, proformaNumber: string): Promise<void> => {
+  const { data } = await api.get<Blob>(`/crm/contacts/proformas/${id}/pdf`, { responseType: 'blob' });
+  triggerBlobDownload(data, `${proformaNumber}.pdf`);
+};
+
+export const acceptContactProforma = async (id: string): Promise<Proforma> => {
+  const { data } = await api.post<Proforma>(`/crm/contacts/proformas/${id}/accept`);
+  return data;
+};
+
+export const rejectContactProforma = async (id: string, reason?: string): Promise<Proforma> => {
+  const { data } = await api.post<Proforma>(`/crm/contacts/proformas/${id}/reject`, {
+    ...(reason?.trim() ? { reason: reason.trim() } : {}),
+  });
+  return data;
+};
+
+export const downloadContactInvoicePdf = async (id: string, invoiceNumber: string): Promise<void> => {
+  const { data } = await api.get<Blob>(`/crm/contacts/invoices/${id}/pdf`, { responseType: 'blob' });
+  triggerBlobDownload(data, `${invoiceNumber}.pdf`);
+};
+
+export const downloadContactCreditNotePdf = async (id: string, creditNoteNumber: string): Promise<void> => {
+  const { data } = await api.get<Blob>(`/crm/contacts/credit-notes/${id}/pdf`, { responseType: 'blob' });
+  triggerBlobDownload(data, `${creditNoteNumber}.pdf`);
+};
+
+export const getContactNotifications = async (
+  params: PaginationParams & { unreadOnly?: boolean } = {},
+): Promise<PaginatedResponse<AppNotification>> => {
+  const { data } = await api.get<PaginatedResponse<AppNotification>>('/crm/contacts/notifications', { params });
+  return data;
+};
+
+export const getContactUnreadNotificationsCount = async (): Promise<{ count: number }> => {
+  const { data } = await api.get<{ count: number }>('/crm/contacts/notifications/unread-count');
+  return data;
+};
+
+export const markContactNotificationAsRead = async (id: string): Promise<AppNotification> => {
+  const { data } = await api.patch<AppNotification>(`/crm/contacts/notifications/${id}/read`);
+  return data;
+};
+
+export const markAllContactNotificationsAsRead = async (): Promise<{ count: number }> => {
+  const { data } = await api.patch<{ count: number }>('/crm/contacts/notifications/read-all');
+  return data;
 };

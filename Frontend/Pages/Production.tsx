@@ -8,6 +8,7 @@ import WithdrawMaterialsModal from '../components/production/WithdrawMaterialsMo
 import ProductionOrderDetailsModal from '../components/production/ProductionOrderDetailsModal';
 import ProductionValidationView from '../components/production/ProductionValidationView';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getApiErrorMessage } from '../utils/apiError';
 import { getOrders, updateProductionStatus } from '../services/apiE-commerce/apiOrders';
 import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
 import { useAuth } from '../context/AuthContext';
@@ -66,7 +67,7 @@ const Production: React.FC = () => {
             queryClient.invalidateQueries({ queryKey: queryKey });
             queryClient.invalidateQueries({ queryKey: ['orders'] });
         },
-        onError: () => toast.error(t('order.workflowError')),
+        onError: error => toast.error(getApiErrorMessage(error, t('order.workflowError'))),
     });
 
     const handleDragStart = (e: React.DragEvent<HTMLDivElement>, orderId: string) => {
@@ -155,42 +156,42 @@ const Production: React.FC = () => {
                         </div>
                     )}
                     {isLoading ? (
-                        <div className="flex space-x-4 overflow-x-auto pb-4">
+                        <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-white divide-y divide-[var(--border)] lg:grid lg:grid-cols-4 lg:divide-x lg:divide-y-0">
                             {productionColumns.map(status => (
-                                <div key={status} className="w-80 bg-slate-100 rounded-lg flex-shrink-0 flex flex-col">
-                                    <div className="p-3 border-b border-slate-300">
+                                <div key={status} className="min-w-0">
+                                    <div className="border-b border-[var(--border)] bg-slate-50 px-3 py-2.5">
                                         <div className="h-4 w-28 bg-slate-200 rounded animate-pulse" />
                                         <div className="h-3 w-16 bg-slate-200 rounded animate-pulse mt-2" />
                                     </div>
-                                    <div className="mt-4 space-y-3 p-2">
+                                    <div className="space-y-3 p-3">
                                         {Array.from({ length: 2 }).map((_, i) => (
-                                            <div key={i} className="h-24 bg-white rounded-lg border border-slate-200 animate-pulse" />
+                                            <div key={i} className="h-12 rounded bg-slate-100 animate-pulse" />
                                         ))}
                                     </div>
                                 </div>
                             ))}
                         </div>
                     ) : (
-                        <div className="flex space-x-4 overflow-x-auto pb-4">
+                        <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-white divide-y divide-[var(--border)] lg:grid lg:grid-cols-4 lg:divide-x lg:divide-y-0">
                             {productionColumns.map(status => (
                                 <div
                                     key={status}
                                     onDrop={!canEditProduction ? undefined : (e) => handleDrop(e, status)}
                                     onDragOver={!canEditProduction ? undefined : (e) => handleDragOver(e, status)}
                                     onDragLeave={!canEditProduction ? undefined : handleDragLeave}
-                                    className={`w-80 bg-slate-100 rounded-lg flex-shrink-0 flex flex-col transition-colors duration-300 ${
-                                        !isSuperAdmin && draggedOverColumn === status ? 'bg-slate-200' : ''
+                                    className={`min-w-0 ${
+                                        !isSuperAdmin && draggedOverColumn === status ? 'bg-[#F4FCE3]' : ''
                                     }`}
                                 >
-                                    <div className="p-3 border-b border-slate-300">
-                                        <h3 className="font-semibold text-slate-800">{t(`production.status_${status}`)}</h3>
+                                    <div className="border-b border-[var(--border)] bg-slate-50 px-3 py-2.5">
+                                        <h3 className="text-[13px] font-semibold text-slate-900">{t(`production.status_${status}`)}</h3>
                                         <p className="text-xs text-slate-400 mt-0.5">
                                             {productionOrders.filter(o => o.productionStatus === status).length} commande{productionOrders.filter(o => o.productionStatus === status).length !== 1 ? 's' : ''}
                                         </p>
                                     </div>
-                                    <div className="mt-4 space-y-3 h-full overflow-y-auto p-2">
+                                    <div className="max-h-[65vh] divide-y divide-[var(--border)] overflow-y-auto">
                                         {productionOrders.filter(order => order.productionStatus === status).length === 0 ? (
-                                            <p className="text-center text-xs text-slate-400 py-6">{t('production.emptyColumn')}</p>
+                                            <p className="px-3 py-6 text-xs text-slate-500">{t('production.emptyColumn')}</p>
                                         ) : productionOrders
                                             .filter(order => order.productionStatus === status)
                                             .map(order => (

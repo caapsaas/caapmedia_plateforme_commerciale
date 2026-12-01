@@ -19,6 +19,7 @@ import { RoleGuard } from '../../auth/role/role.guard';
 import { Roles } from '../../auth/role/role.decorator';
 import { SetMetadata } from '@nestjs/common';
 import {
+  Matches,
   IsString,
   IsEmail,
   IsOptional,
@@ -28,6 +29,7 @@ import {
   Min,
   Max,
 } from 'class-validator';
+import { SUBSIDIARY_CODE_PATTERN } from './subsidiary-code';
 import { UserRole } from '@prisma/client';
 import { PaginationQueryDto } from '../../pagination/dto/pagination-query.dto';
 
@@ -58,6 +60,12 @@ class CreateSubsidiaryDto {
   @IsOptional()
   @IsString()
   taxRegime?: string;
+
+  @IsOptional()
+  @Matches(SUBSIDIARY_CODE_PATTERN, {
+    message: 'Le code doit contenir 2 à 5 majuscules ou chiffres.',
+  })
+  code?: string;
 
   @IsString()
   rccm: string;
@@ -135,6 +143,12 @@ class UpdateSubsidiaryDto {
   @IsOptional()
   @IsString()
   taxRegime?: string;
+
+  @IsOptional()
+  @Matches(SUBSIDIARY_CODE_PATTERN, {
+    message: 'Le code doit contenir 2 à 5 majuscules ou chiffres.',
+  })
+  code?: string;
 
   @IsOptional()
   @IsString()

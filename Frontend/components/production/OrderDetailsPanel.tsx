@@ -1,9 +1,13 @@
+import WithholdingSummary from '../common/WithholdingSummary';
+import { getNetToPay } from '../../utils/netToPay';
 import React, { useEffect, useState } from 'react';
 import {
     Order, OrderItem, PaymentStatus,
     FormDefinition, ProductSpecification, SpecFieldType, ResolvedOption,
 } from '../../types';
 import OrderStatusUpdateModal from '../sales/OrderStatusUpdateModal';
+import OrderControlsSection from './OrderControlsSection';
+import CustomerInvoiceSection from './CustomerInvoiceSection';
 import { useI18n } from '../../i18n';
 import { BACKEND_ORIGIN as BACKEND_BASE } from '../../services/apiConfig';
 
@@ -335,13 +339,20 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
                         <SectionTitle>Résumé financier</SectionTitle>
                         <div className="bg-slate-50 rounded-lg p-4">
                             <Row label="Sous-total HT" value={fmtMoney(order.subtotal)} />
-                            <Row label={`TVA (${(Number(order.taxRateValue) * 100).toFixed(0)} %)`} value={fmtMoney(order.taxAmount)} />
+                            {order.applyTax !== false && <Row label={`TVA (${(Number(order.taxRateValue) * 100).toFixed(2)} %)`} value={fmtMoney(order.taxAmount)} />}
                             <Row label="Total TTC" value={<span className="text-base font-bold text-slate-900">{fmtMoney(order.totalAmount)}</span>} />
+                            <div className="text-sm"><WithholdingSummary document={order} /></div>
                             <Row label="Montant payé" value={fmtMoney(order.amountPaid)} />
-                            <Row label="Reste à payer" value={fmtMoney(Number(order.totalAmount) - Number(order.amountPaid))} />
+                            <Row label="Reste à payer" value={fmtMoney(getNetToPay(order) - Number(order.amountPaid))} />
                             <Row label="Statut paiement" value={paymentBadge(order.paymentStatus)} />
                         </div>
                     </div>
+
+                    <div>
+                        <SectionTitle>{t('orderControls.title')}</SectionTitle>
+                        <OrderControlsSection key={order.id} order={order} />
+                    </div>
+                    <CustomerInvoiceSection key={`invoice-${order.id}`} order={order} />
 
                     {/* Lignes de commande */}
                     <div>

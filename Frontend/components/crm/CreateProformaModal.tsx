@@ -1,8 +1,8 @@
-import { Check, FileText, X } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import { Calculator, Check, FileText, Layers, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../../i18n';
-import { Lead, Product, TaxRate } from '../../types';
+import { Contact, DiscountType, Lead, Opportunity, Product, ProductPricingTier, TaxRate } from '../../types';
 import {
   createProforma,
   updateProforma,
@@ -10,80 +10,218 @@ import {
   ProformaItem,
   Proforma,
 } from '../../services/apiCrm/apiProformas';
-import { getLeadsPaginated } from '../../services/apiCrm/apiCrm';
-import { getProductsPaginated } from '../../services/apiE-commerce/apiProducts';
-import { getTaxes } from '../../services/apiE-commerce/apitaxes';
+import {
+  getContactsPaginated,
+  getLeadsPaginated,
+  getOpportunitiesPaginated,
+  updateQuoteRequestStatus,
+} from '../../services/apiCrm/apiCrm';
+import { getProductPricingTiers, getProductsPaginated } from '../../services/apiE-commerce/apiProducts';
+import { useVat } from '../../hooks/useVat';
+import { useWithholdings } from '../../hooks/useWithholdings';
+import WithholdingFields from '../common/WithholdingFields';
+import {
+  getCommercialParams,
+  getProductionEquipments,
+  resolveWorkflow,
+  CommercialParams,
+  EquipmentWithCost,
+  ResolvedWorkflow,
+} from '../../services/apiProduction/apiProduction';
+import { api } from '../../services/api';
 import IconPlus from '../icons/IconPlus';
 import IconDelete from '../icons/IconDelete';
 import IconCheckCircle from '../icons/IconCheckCircle';
 import { AsyncSelect } from '../ui/AsyncSelect';
+import DiscountControl, { computeDiscountAmount } from '../common/DiscountControl';
+import ProductionCostModal, { ProductionCostResult } from '../ecommerce/ProductionCostModal';
 
 const steps = ['client', 'items', 'terms', 'review'] as const;
+
+export type ProformaOriginType = 'lead' | 'opportunity' | 'contact';
 
 interface CreateProformaModalProps {
   isOpen: boolean;
   onClose: () => void;
   proformaToEdit?: Proforma | null;
+  initialOriginType?: ProformaOriginType;
+  initialLead?: Lead | null;
+  initialOpportunity?: Opportunity | null;
+  initialContact?: Contact | null;
+  initialItems?: ProformaItem[];
+  initialItemLabels?: Record<string, string>;
+  initialQuoteRequestId?: string | null;
 }
 
-const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClose, proformaToEdit = null }) => {
+const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
+  isOpen,
+  onClose,
+  proformaToEdit = null,
+  initialOriginType,
+  initialLead = null,
+  initialOpportunity = null,
+  initialContact = null,
+  initialItems,
+  initialItemLabels,
+  initialQuoteRequestId = null,
+}) => {
   const { t, formatCurrency, language } = useI18n();
   const [step, setStep] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const isEditMode = !!proformaToEdit;
+
+  const [originType, setOriginType] = useState<ProformaOriginType>(
+    initialOriginType ?? (initialOpportunity ? 'opportunity' : initialContact ? 'contact' : 'lead'),
+  );
   const [selectedLeadId, setSelectedLeadId] = useState<string>('');
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [selectedOpportunityId, setSelectedOpportunityId] = useState<string>('');
+  const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null);
+  const [selectedContactId, setSelectedContactId] = useState<string>('');
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [clientCompany, setClientCompany] = useState('');
-  // Le taux de TVA par défaut vient toujours du backend (module taxes) ; 0 ici
-  // n'est qu'un état de chargement neutre le temps que taxRates arrive.
-  const [taxRate, setTaxRate] = useState(0);
-  const [taxRateTouched, setTaxRateTouched] = useState(false);
+
+  const [vatRequested, setVatRequested] = useState(true);
+  const vat = useVat();
+  const applyTax = vat.isAvailable && vatRequested;
+  const taxRate = Number((vat.rate * 100).toFixed(2));
   const [validityDays, setValidityDays] = useState(30);
+  const [validityDateInput, setValidityDateInput] = useState('');
+  const [globalDiscount, setGlobalDiscount] = useState(0);
+  const [globalDiscountType, setGlobalDiscountType] = useState<DiscountType>('AMOUNT');
   const [notes, setNotes] = useState('');
+
   const [items, setItems] = useState<ProformaItem[]>([]);
   const [productLabels, setProductLabels] = useState<Record<string, string>>({});
   const [selectedProductId, setSelectedProductId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [unitPrice, setUnitPrice] = useState(0);
+  const [lineDescription, setLineDescription] = useState('');
+  const [pendingProdSteps, setPendingProdSteps] = useState<unknown>(undefined);
+  const [pendingMarginPercent, setPendingMarginPercent] = useState<number | undefined>(undefined);
+  const [costModalWorkflow, setCostModalWorkflow] = useState<ResolvedWorkflow | null>(null);
+  const [isCostModalOpen, setIsCostModalOpen] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  const { data: taxRates = [] } = useQuery<TaxRate[]>({
-    queryKey: ['taxes'],
-    queryFn: getTaxes,
+  const { data: commercialParams = null } = useQuery<CommercialParams | null>({
+    queryKey: ['commercial-params'],
+    queryFn: getCommercialParams,
+    retry: false,
   });
 
-  // Pré-remplit le taux de TVA avec le taux par défaut configuré côté backend
-  // dès qu'il est chargé — tant que le commercial n'a pas modifié le champ.
-  useEffect(() => {
-    if (taxRateTouched || isEditMode) return;
-    const defaultRate = taxRates.find((t) => t.isDefault);
-    if (defaultRate) setTaxRate(defaultRate.rate * 100);
-  }, [taxRates, taxRateTouched, isEditMode]);
+  const { data: configuredEquipments = [] } = useQuery<EquipmentWithCost[]>({
+    queryKey: ['equipment-configured'],
+    queryFn: () => getProductionEquipments(),
+    enabled: isOpen,
+  });
 
-  // Pré-remplissage en mode édition — le lead n'est volontairement pas
-  // modifiable (le backend n'accepte pas leadId sur update-proforma.dto.ts).
-  useEffect(() => {
-    if (!isOpen) return;
-    if (!proformaToEdit) return;
+  const { data: pricingTiers = [] } = useQuery<ProductPricingTier[]>({
+    queryKey: ['product-pricing-tiers', selectedProductId],
+    queryFn: () => getProductPricingTiers(selectedProductId),
+    enabled: isOpen && !!selectedProductId,
+  });
 
-    setSelectedLeadId(proformaToEdit.leadId);
+  // Applique la durée de validité par défaut issue des paramètres commerciaux
+  useEffect(() => {
+    if (isEditMode || !commercialParams?.proformaDefaultValidityDays) return;
+    setValidityDays(commercialParams.proformaDefaultValidityDays);
+  }, [commercialParams?.proformaDefaultValidityDays, isEditMode]);
+
+  // Pré-remplissage depuis un raccourci CRM (Prospect / Opportunité / Client)
+  useEffect(() => {
+    if (!isOpen || isEditMode) return;
+    setStep(0);
+    setStepError(null);
+    setIsSuccess(false);
+
+    if (initialOpportunity) {
+      setOriginType('opportunity');
+      setSelectedOpportunityId(initialOpportunity.id);
+      setSelectedOpportunity(initialOpportunity);
+      const linkedContact = (initialOpportunity as Opportunity & { contact?: Contact }).contact;
+      if (linkedContact) {
+        setClientName(linkedContact.contactName || initialOpportunity.opportunityName);
+        setClientEmail(linkedContact.email ?? '');
+        setClientPhone(linkedContact.phone ?? '');
+        setClientCompany(linkedContact.company ?? '');
+      } else if (initialOpportunity.contactId) {
+        void api
+          .get<Contact>(`/crm/contacts/${initialOpportunity.contactId}`)
+          .then(({ data }) => {
+            setClientName(data.contactName || '');
+            setClientEmail(data.email ?? '');
+            setClientPhone(data.phone ?? '');
+            setClientCompany(data.company ?? '');
+          })
+          .catch(() => {});
+      }
+    } else if (initialContact) {
+      setOriginType('contact');
+      setSelectedContactId(initialContact.id);
+      setSelectedContact(initialContact);
+      setClientName(initialContact.contactName);
+      setClientEmail(initialContact.email ?? '');
+      setClientPhone(initialContact.phone ?? '');
+      setClientCompany(initialContact.company ?? '');
+    } else if (initialLead) {
+      setOriginType('lead');
+      setSelectedLeadId(initialLead.id);
+      setSelectedLead(initialLead);
+      setClientName(initialLead.leadName);
+      setClientEmail(initialLead.email ?? '');
+      setClientPhone(initialLead.phone ?? '');
+      setClientCompany(initialLead.company ?? '');
+    }
+    if (initialItems && initialItems.length > 0) {
+      setItems(initialItems);
+      if (initialItemLabels) {
+        setProductLabels((prev) => ({ ...prev, ...initialItemLabels }));
+      }
+    }
+  }, [isOpen, isEditMode, initialLead, initialOpportunity, initialContact, initialItems, initialItemLabels]);
+
+  // Pré-remplissage en mode édition
+  useEffect(() => {
+    if (!isOpen || !proformaToEdit) return;
+
+    setStep(0);
+    setStepError(null);
+    setIsSuccess(false);
+    setOriginType(
+      proformaToEdit.opportunityId
+        ? 'opportunity'
+        : proformaToEdit.contactId
+          ? 'contact'
+          : 'lead',
+    );
+    setSelectedLeadId(proformaToEdit.leadId || '');
+    setSelectedOpportunityId(proformaToEdit.opportunityId || '');
+    setSelectedContactId(proformaToEdit.contactId || '');
     setClientName(proformaToEdit.clientName);
     setClientEmail(proformaToEdit.clientEmail);
     setClientPhone(proformaToEdit.clientPhone);
     setClientCompany(proformaToEdit.clientCompany || '');
-    setTaxRate(Number(proformaToEdit.taxRate));
-    setTaxRateTouched(true);
+    setVatRequested(proformaToEdit.applyTax ?? Number(proformaToEdit.taxRate) > 0);
+    setGlobalDiscount(Number(proformaToEdit.globalDiscount ?? 0));
+    setGlobalDiscountType(proformaToEdit.globalDiscountType ?? 'AMOUNT');
+    setValidityDateInput(proformaToEdit.validityDate ? proformaToEdit.validityDate.slice(0, 10) : '');
     setNotes(proformaToEdit.notes || '');
     setItems(
       (proformaToEdit.items || []).map((item: any) => ({
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
+        discount: Number(item.discount ?? 0),
+        discountType: item.discountType ?? 'AMOUNT',
+        assemblyPrice: item.assemblyPrice != null ? Number(item.assemblyPrice) : undefined,
+        productionStepsJson: item.productionStepsJson ?? undefined,
+        marginPercent: item.marginPercent != null ? Number(item.marginPercent) : undefined,
         description: item.description || '',
       })),
     );
@@ -96,14 +234,44 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
     });
   }, [isOpen, proformaToEdit]);
 
+  // Suggestion automatique de palier dégressif quand la quantité change
+  const matchingTier = useMemo(() => {
+    if (!pricingTiers.length || quantity <= 0) return null;
+    const eligible = pricingTiers
+      .filter((tier) => tier.isActive !== false && quantity >= tier.minQuantity)
+      .sort((a, b) => b.minQuantity - a.minQuantity);
+    return eligible[0] ?? null;
+  }, [pricingTiers, quantity]);
+
   const mutation = useMutation({
     mutationFn: (data: CreateProformaData) =>
       isEditMode ? updateProforma(proformaToEdit!.id, data) : createProforma(data),
-    onSuccess: () => {
+    onSuccess: async () => {
+      if (!isEditMode && initialQuoteRequestId) {
+        await updateQuoteRequestStatus(initialQuoteRequestId, 'QUOTED').catch(() => {});
+        queryClient.invalidateQueries({ queryKey: ['quote-requests'] });
+      }
       queryClient.invalidateQueries({ queryKey: ['proformas'] });
       setIsSuccess(true);
     },
   });
+
+  const handleOriginChange = (next: ProformaOriginType) => {
+    setOriginType(next);
+    setStepError(null);
+    if (next !== 'lead') {
+      setSelectedLeadId('');
+      setSelectedLead(null);
+    }
+    if (next !== 'opportunity') {
+      setSelectedOpportunityId('');
+      setSelectedOpportunity(null);
+    }
+    if (next !== 'contact') {
+      setSelectedContactId('');
+      setSelectedContact(null);
+    }
+  };
 
   const handleSelectLead = (leadId: string | undefined, lead?: Lead) => {
     setSelectedLeadId(leadId ?? '');
@@ -116,12 +284,72 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
     }
   };
 
+  const handleSelectOpportunity = async (oppId: string | undefined, opp?: Opportunity) => {
+    setSelectedOpportunityId(oppId ?? '');
+    setSelectedOpportunity(opp ?? null);
+    if (!opp) return;
+    const linked = (opp as Opportunity & { contact?: Contact }).contact;
+    if (linked) {
+      setClientName(linked.contactName);
+      setClientEmail(linked.email ?? '');
+      setClientPhone(linked.phone ?? '');
+      setClientCompany(linked.company ?? '');
+      return;
+    }
+    if (opp.contactId) {
+      try {
+        const { data } = await api.get<Contact>(`/crm/contacts/${opp.contactId}`);
+        setClientName(data.contactName);
+        setClientEmail(data.email ?? '');
+        setClientPhone(data.phone ?? '');
+        setClientCompany(data.company ?? '');
+      } catch {
+        setClientName(opp.opportunityName);
+      }
+    }
+  };
+
+  const handleSelectContact = (contactId: string | undefined, contact?: Contact) => {
+    setSelectedContactId(contactId ?? '');
+    setSelectedContact(contact ?? null);
+    if (contact) {
+      setClientName(contact.contactName);
+      setClientEmail(contact.email ?? '');
+      setClientPhone(contact.phone ?? '');
+      setClientCompany(contact.company ?? '');
+    }
+  };
+
   const handleSelectProduct = (productId: string | undefined, product?: Product) => {
     setSelectedProductId(productId ?? '');
     setSelectedProduct(product ?? null);
+    setPendingProdSteps(undefined);
+    setPendingMarginPercent(undefined);
     if (product) {
       setProductLabels((prev) => ({ ...prev, [product.id]: `${product.name} (${product.category})` }));
     }
+  };
+
+  const handleOpenCostEstimator = async () => {
+    if (!selectedProductId) return;
+    try {
+      const resolved = await resolveWorkflow(selectedProductId);
+      setCostModalWorkflow(resolved);
+    } catch {
+      setCostModalWorkflow(null);
+    }
+    setIsCostModalOpen(true);
+  };
+
+  const handleCostConfirm = (result: ProductionCostResult) => {
+    const computedUnit =
+      quantity > 0
+        ? Math.round((result.summary.finalPrice / quantity) * 100) / 100
+        : result.summary.finalPrice;
+    setUnitPrice(computedUnit);
+    setPendingProdSteps(result.steps);
+    setPendingMarginPercent(result.summary.marginPercent);
+    setIsCostModalOpen(false);
   };
 
   const handleAddProduct = () => {
@@ -131,7 +359,12 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
       productId: selectedProductId,
       quantity,
       unitPrice,
-      description: '',
+      discount: 0,
+      discountType: 'AMOUNT',
+      assemblyPrice: 0,
+      productionStepsJson: pendingProdSteps,
+      marginPercent: pendingMarginPercent,
+      description: lineDescription.trim(),
     };
 
     setItems([...items, newItem]);
@@ -139,27 +372,61 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
     setSelectedProduct(null);
     setQuantity(1);
     setUnitPrice(0);
+    setLineDescription('');
+    setPendingProdSteps(undefined);
+    setPendingMarginPercent(undefined);
+  };
+
+  const handleUpdateLine = (index: number, patch: Partial<ProformaItem>) => {
+    setItems((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
   };
 
   const handleRemoveItem = (index: number) => {
     setItems(items.filter((_, i) => i !== index));
   };
 
-  const calculateTotal = () => {
-    const total = Math.round(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0) * 100) / 100;
-    const taxAmount = taxRate > 0 ? Math.round(((total * taxRate) / (100 + taxRate)) * 100) / 100 : 0;
-    const subtotal = total - taxAmount;
-    return {
-      subtotal,
-      taxAmount,
-      total,
-    };
+  const getLineNet = (item: ProformaItem) => {
+    const gross = item.quantity * item.unitPrice;
+    const disc = computeDiscountAmount(gross, item.discount ?? 0, item.discountType ?? 'AMOUNT');
+    return Math.max(0, Math.round((gross - disc + (item.assemblyPrice ?? 0)) * 100) / 100);
   };
+
+  const { linesSum, globalDiscountAmount, subtotal, taxAmount, total } = useMemo(() => {
+    const sumLines =
+      Math.round(items.reduce((sum, item) => sum + getLineNet(item), 0) * 100) / 100;
+    const gDisc = computeDiscountAmount(sumLines, globalDiscount, globalDiscountType);
+    const totalAmt = Math.max(0, Math.round((sumLines - gDisc) * 100) / 100);
+    const effectiveRate = applyTax ? Math.max(0, taxRate) : 0;
+    const tAmt =
+      effectiveRate > 0
+        ? Math.round(((totalAmt * effectiveRate) / (100 + effectiveRate)) * 100) / 100
+        : 0;
+    const subAmt = Math.round((totalAmt - tAmt) * 100) / 100;
+    return {
+      linesSum: sumLines,
+      globalDiscountAmount: gDisc,
+      subtotal: subAmt,
+      taxAmount: tAmt,
+      total: totalAmt,
+    };
+  }, [items, globalDiscount, globalDiscountType, applyTax, taxRate]);
+  const withholdings = useWithholdings(subtotal, taxAmount, applyTax);
+
+  useEffect(() => {
+    withholdings.load(proformaToEdit ?? undefined);
+    // Uniquement au changement de document : les choix saisis sont conservés.
+  }, [proformaToEdit?.id, isOpen]);
+
+  const hasSelectedOrigin =
+    (originType === 'lead' && !!selectedLeadId) ||
+    (originType === 'opportunity' && !!selectedOpportunityId) ||
+    (originType === 'contact' && !!selectedContactId) ||
+    isEditMode;
 
   const handleNext = () => {
     if (
       step === 0 &&
-      (!selectedLeadId ||
+      (!hasSelectedOrigin ||
         !clientName.trim() ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail.trim()) ||
         !clientPhone.trim())
@@ -171,7 +438,10 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
       setStepError(t('proforma.form.itemsRequired'));
       return;
     }
-    if (step === 2 && (taxRate < 0 || taxRate > 100 || (!isEditMode && validityDays < 1))) {
+    if (
+      step === 2 &&
+      (!isEditMode && validityDays < 1)
+    ) {
       setStepError(t('proforma.form.termsInvalid'));
       return;
     }
@@ -181,19 +451,28 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
 
   const handleSubmit = () => {
     mutation.mutate({
-      leadId: selectedLeadId,
+      ...(originType === 'lead' && selectedLeadId ? { leadId: selectedLeadId } : {}),
+      ...(originType === 'opportunity' && selectedOpportunityId
+        ? { opportunityId: selectedOpportunityId }
+        : {}),
+      ...(originType === 'contact' && selectedContactId ? { contactId: selectedContactId } : {}),
       clientName: clientName.trim(),
       clientEmail: clientEmail.trim(),
       clientPhone: clientPhone.trim(),
       clientCompany,
       items,
-      taxRate,
-      ...(!isEditMode && { validityDays }),
+      applyTax,
+      ...withholdings.choices,
+      globalDiscount,
+      globalDiscountType,
+      ...(isEditMode && validityDateInput
+        ? { validityDate: new Date(`${validityDateInput}T23:59:59`).toISOString() }
+        : !isEditMode
+          ? { validityDays }
+          : {}),
       notes,
     });
   };
-
-  const { subtotal, taxAmount, total } = calculateTotal();
 
   if (!isOpen) return null;
 
@@ -207,7 +486,7 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
         role="dialog"
         aria-modal="true"
         aria-labelledby="proforma-form-title"
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
@@ -272,29 +551,98 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
           <div key={step} className="min-h-0 overflow-y-auto p-4 space-y-5 sm:p-6">
             {step === 0 && (
               <>
-                {/* Sélection du Lead — verrouillée en édition (non modifiable côté backend) */}
+                {!isEditMode && (
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium text-slate-700">
+                      Origine du devis *
+                    </label>
+                    <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                      {(
+                        [
+                          { id: 'lead', label: 'Prospect (Lead)' },
+                          { id: 'opportunity', label: 'Opportunité' },
+                          { id: 'contact', label: 'Client existant' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleOriginChange(opt.id)}
+                          className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                            originType === opt.id
+                              ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">{t('proforma.form.lead')} *</label>
                   {isEditMode ? (
-                    <p className="px-4 py-2 bg-slate-100 rounded-md text-slate-700">
-                      {clientName} ({clientCompany || '—'})
-                    </p>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        {t('proforma.form.clientName')}
+                      </label>
+                      <p className="px-4 py-2 bg-slate-100 rounded-md text-slate-700 text-sm">
+                        {clientName} ({clientCompany || '—'})
+                      </p>
+                    </div>
+                  ) : originType === 'lead' ? (
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        {t('proforma.form.lead')} *
+                      </label>
+                      <AsyncSelect<Lead>
+                        queryKey="proforma-leads"
+                        placeholder={t('proforma.form.leadPlaceholder')}
+                        value={selectedLeadId || undefined}
+                        defaultOptions={selectedLead ? [selectedLead] : []}
+                        onChange={handleSelectLead}
+                        getOptionLabel={(l) => `${l.leadName} (${l.company})`}
+                        getOptionValue={(l) => l.id}
+                        fetcher={({ page, limit, search }) => getLeadsPaginated({ page, limit, search })}
+                      />
+                    </div>
+                  ) : originType === 'opportunity' ? (
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        Opportunité CRM *
+                      </label>
+                      <AsyncSelect<Opportunity>
+                        queryKey="proforma-opportunities"
+                        placeholder="Sélectionner une opportunité"
+                        value={selectedOpportunityId || undefined}
+                        defaultOptions={selectedOpportunity ? [selectedOpportunity] : []}
+                        onChange={handleSelectOpportunity}
+                        getOptionLabel={(o) => `${o.opportunityName} (${formatCurrency(o.opportunityValue)})`}
+                        getOptionValue={(o) => o.id}
+                        fetcher={({ page, limit, search }) => getOpportunitiesPaginated({ page, limit, search })}
+                      />
+                    </div>
                   ) : (
-                    <AsyncSelect<Lead>
-                      queryKey="proforma-leads"
-                      placeholder={t('proforma.form.leadPlaceholder')}
-                      value={selectedLeadId || undefined}
-                      defaultOptions={selectedLead ? [selectedLead] : []}
-                      onChange={handleSelectLead}
-                      getOptionLabel={(l) => `${l.leadName} (${l.company})`}
-                      getOptionValue={(l) => l.id}
-                      fetcher={({ page, limit, search }) => getLeadsPaginated({ page, limit, search })}
-                    />
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        Client enregistré *
+                      </label>
+                      <AsyncSelect<Contact>
+                        queryKey="proforma-contacts"
+                        placeholder="Sélectionner un client"
+                        value={selectedContactId || undefined}
+                        defaultOptions={selectedContact ? [selectedContact] : []}
+                        onChange={handleSelectContact}
+                        getOptionLabel={(c) => `${c.contactName}${c.company ? ` (${c.company})` : ''}`}
+                        getOptionValue={(c) => c.id}
+                        fetcher={({ page, limit, search }) => getContactsPaginated({ page, limit, search })}
+                      />
+                    </div>
                   )}
                 </div>
 
-                {/* Informations Client */}
-                {selectedLeadId && (
+                {hasSelectedOrigin && (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="proforma-clientName" className="block text-sm font-medium text-slate-700 mb-2">
@@ -350,10 +698,10 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
             )}
 
             {step === 1 && (
-              <div>
-                <div className="space-y-3 mb-4">
+              <div className="space-y-4">
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/40 p-3.5">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
                       {t('proforma.form.product')}
                     </label>
                     <AsyncSelect<Product>
@@ -368,9 +716,40 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
                     />
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div>
-                      <label htmlFor="proforma-quantity" className="block text-sm font-medium text-slate-700 mb-2">
+                  {/* Paliers tarifaires dégressifs configurés sur le service */}
+                  {selectedProductId && pricingTiers.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 mr-1">
+                        <Layers className="h-3.5 w-3.5 text-slate-400" />
+                        Paliers :
+                      </span>
+                      {pricingTiers.map((tier) => {
+                        const isBest = matchingTier?.id === tier.id;
+                        return (
+                          <button
+                            key={tier.id}
+                            type="button"
+                            onClick={() => {
+                              if (quantity < tier.minQuantity) setQuantity(tier.minQuantity);
+                              setUnitPrice(Number(tier.unitPrice));
+                            }}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              isBest
+                                ? 'bg-[#c6e911]/30 border-[#adc40f] text-slate-900'
+                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                            }`}
+                          >
+                            {tier.minQuantity}+ → {formatCurrency(Number(tier.unitPrice))}
+                            {tier.label ? ` (${tier.label})` : ''}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="grid gap-3 sm:grid-cols-12">
+                    <div className="sm:col-span-3">
+                      <label htmlFor="proforma-quantity" className="block text-xs font-medium text-slate-700 mb-1">
                         {t('proforma.form.quantity')}
                       </label>
                       <input
@@ -378,28 +757,54 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
                         type="number"
                         min="1"
                         value={quantity}
-                        onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 transition focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
+                        onChange={(e) => setQuantity(parseInt(e.target.value, 10) || 1)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
                       />
                     </div>
-                    <div>
-                      <label htmlFor="proforma-unitPrice" className="block text-sm font-medium text-slate-700 mb-2">
-                        {t('proforma.form.unitPrice')} (FCFA)
-                      </label>
+                    <div className="sm:col-span-4">
+                      <div className="flex items-center justify-between mb-1">
+                        <label htmlFor="proforma-unitPrice" className="block text-xs font-medium text-slate-700">
+                          {t('proforma.form.unitPrice')} (FCFA)
+                        </label>
+                        {selectedProductId && (
+                          <button
+                            type="button"
+                            onClick={handleOpenCostEstimator}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 underline decoration-[#c6e911] underline-offset-2 cursor-pointer"
+                          >
+                            <Calculator className="h-3 w-3" />
+                            Calculer coût
+                          </button>
+                        )}
+                      </div>
                       <input
                         id="proforma-unitPrice"
                         type="number"
                         min="0"
                         value={unitPrice}
                         onChange={(e) => setUnitPrice(parseFloat(e.target.value) || 0)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 transition focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
                       />
                     </div>
-                    <div className="flex items-end">
+                    <div className="sm:col-span-3">
+                      <label htmlFor="proforma-lineDesc" className="block text-xs font-medium text-slate-700 mb-1">
+                        Précision (optionnel)
+                      </label>
+                      <input
+                        id="proforma-lineDesc"
+                        type="text"
+                        value={lineDescription}
+                        onChange={(e) => setLineDescription(e.target.value)}
+                        placeholder="Format, finition..."
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 flex items-end">
                       <button
+                        type="button"
                         onClick={handleAddProduct}
                         disabled={!selectedProductId || quantity <= 0 || unitPrice <= 0}
-                        className="w-full px-4 py-2 bg-[#c6e911] text-slate-800 font-semibold rounded-md hover:bg-[#adc40f] disabled:opacity-50 flex items-center justify-center gap-2"
+                        className="w-full px-3 py-2 bg-[#c6e911] text-slate-900 text-sm font-semibold rounded-lg hover:bg-[#adc40f] disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <IconPlus className="h-4 w-4" />
                         {t('proforma.form.addItem')}
@@ -408,43 +813,93 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
                   </div>
                 </div>
 
-                {/* Liste des articles */}
+                {/* Liste des articles + remises par ligne */}
                 {items.length > 0 && (
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 px-3 py-1 sm:px-4">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-200">
-                          <th className="text-left py-2">{t('proforma.form.product')}</th>
-                          <th className="text-right py-2">{t('proforma.form.quantity')}</th>
-                          <th className="text-right py-2">{t('proforma.form.unitPrice')}</th>
-                          <th className="text-right py-2">{t('proforma.form.lineTotal')}</th>
-                          <th className="text-center py-2">{t('proforma.form.action')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((item, idx) => {
-                          return (
-                            <tr key={idx} className="border-b border-slate-200">
-                              <td className="py-2">{productLabels[item.productId]}</td>
-                              <td className="text-right">{item.quantity}</td>
-                              <td className="text-right">{formatCurrency(item.unitPrice, 2)}</td>
-                              <td className="text-right font-semibold">
-                                {formatCurrency(item.quantity * item.unitPrice, 2)}
-                              </td>
-                              <td className="text-center">
+                  <div className="space-y-3">
+                    <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+                      {items.map((item, idx) => {
+                        const gross = item.quantity * item.unitPrice;
+                        const net = getLineNet(item);
+                        return (
+                          <div key={idx} className="p-3 space-y-2">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="font-semibold text-sm text-slate-900">
+                                  {productLabels[item.productId] || item.productId}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {item.quantity} × {formatCurrency(item.unitPrice, 2)}
+                                  {item.marginPercent != null && (
+                                    <span className="ml-2 text-emerald-700 font-medium">
+                                      · Marge {item.marginPercent}%
+                                    </span>
+                                  )}
+                                  {item.description && ` · ${item.description}`}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-sm font-bold text-slate-900 tabular-nums">
+                                  {formatCurrency(net, 2)}
+                                </span>
                                 <button
+                                  type="button"
                                   onClick={() => handleRemoveItem(idx)}
                                   aria-label={t('proforma.form.removeItem')}
-                                  className="text-red-600 hover:text-red-800"
+                                  className="rounded p-1 text-red-600 hover:bg-red-50 hover:text-red-800 cursor-pointer"
                                 >
                                   <IconDelete className="h-4 w-4" />
                                 </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                              </div>
+                            </div>
+
+                            <div className="grid gap-2 sm:grid-cols-12 items-start">
+                              <div className="sm:col-span-9">
+                                <DiscountControl
+                                  compact
+                                  label="Remise ligne"
+                                  grossAmount={gross}
+                                  discount={item.discount ?? 0}
+                                  discountType={item.discountType ?? 'AMOUNT'}
+                                  onChange={(discount, discountType) =>
+                                    handleUpdateLine(idx, { discount, discountType })
+                                  }
+                                />
+                              </div>
+                              <div className="sm:col-span-3">
+                                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                                  Finition / Assemblage
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={item.assemblyPrice || ''}
+                                  onChange={(e) =>
+                                    handleUpdateLine(idx, {
+                                      assemblyPrice: Math.max(0, parseFloat(e.target.value) || 0),
+                                    })
+                                  }
+                                  placeholder="0 FCFA"
+                                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#c6e911] focus:outline-none focus:ring-1 focus:ring-[#c6e911]"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <DiscountControl
+                      allowTargetPrice
+                      label="Remise globale sur le devis"
+                      grossAmount={linesSum}
+                      discount={globalDiscount}
+                      discountType={globalDiscountType}
+                      onChange={(disc, discType) => {
+                        setGlobalDiscount(disc);
+                        setGlobalDiscountType(discType);
+                      }}
+                    />
                   </div>
                 )}
               </div>
@@ -452,25 +907,27 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
 
             {step === 2 && (
               <div className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+                {vat.isAvailable && (
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 cursor-pointer">
                   <div>
-                    <label htmlFor="proforma-taxRate" className="block text-sm font-medium text-slate-700 mb-2">
-                      {t('proforma.form.taxRate')}
-                    </label>
-                    <input
-                      id="proforma-taxRate"
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={taxRate}
-                      onChange={(e) => {
-                        setTaxRateTouched(true);
-                        setTaxRate(parseFloat(e.target.value) || 0);
-                      }}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 transition focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
-                    />
+                    <span className="block text-sm font-semibold text-slate-900">
+                      Appliquer la TVA sur ce devis
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      Décochez pour établir une proforma nette sans TVA (exonérée / hors taxe client).
+                    </span>
                   </div>
-                  {!isEditMode && (
+                  <input
+                    type="checkbox"
+                    checked={applyTax}
+                    onChange={(e) => setVatRequested(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-[#c6e911] focus:ring-[#c6e911]"
+                  />
+                </label>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {!isEditMode ? (
                     <div>
                       <label htmlFor="proforma-validity" className="block text-sm font-medium text-slate-700 mb-2">
                         {t('proforma.form.validity')}
@@ -480,7 +937,20 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
                         type="number"
                         min="1"
                         value={validityDays}
-                        onChange={(e) => setValidityDays(parseInt(e.target.value) || 30)}
+                        onChange={(e) => setValidityDays(parseInt(e.target.value, 10) || 30)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 transition focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label htmlFor="proforma-validityDate" className="block text-sm font-medium text-slate-700 mb-2">
+                        Date limite de validité
+                      </label>
+                      <input
+                        id="proforma-validityDate"
+                        type="date"
+                        value={validityDateInput}
+                        onChange={(e) => setValidityDateInput(e.target.value)}
                         className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 transition focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50"
                       />
                     </div>
@@ -515,33 +985,55 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
                 <ul className="divide-y divide-slate-200 text-sm">
                   {items.map((item, index) => (
                     <li key={index} className="flex justify-between gap-4 py-2">
-                      <span>
-                        {item.quantity} × {productLabels[item.productId] || item.productId}
-                      </span>
-                      <span className="shrink-0">{formatCurrency(item.quantity * item.unitPrice, 2)}</span>
+                      <div>
+                        <span>
+                          {item.quantity} × {productLabels[item.productId] || item.productId}
+                        </span>
+                        {(Number(item.discount || 0) > 0 || Number(item.assemblyPrice || 0) > 0) && (
+                          <p className="text-xs text-slate-500">
+                            {Number(item.discount || 0) > 0 &&
+                              `Remise : -${item.discount}${item.discountType === 'PERCENT' ? '%' : ' FCFA'}`}
+                            {Number(item.discount || 0) > 0 && Number(item.assemblyPrice || 0) > 0 && ' · '}
+                            {Number(item.assemblyPrice || 0) > 0 &&
+                              `Assemblage : +${formatCurrency(Number(item.assemblyPrice))}`}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-semibold">{formatCurrency(getLineNet(item), 2)}</span>
                     </li>
                   ))}
                 </ul>
                 <p className="text-sm text-slate-600">
                   {isEditMode
                     ? t('proforma.form.validUntil', {
-                        date: new Date(proformaToEdit.validityDate).toLocaleDateString(language),
+                        date: new Date(
+                          validityDateInput ? `${validityDateInput}T12:00:00` : proformaToEdit!.validityDate,
+                        ).toLocaleDateString(language),
                       })
                     : t('proforma.form.validitySummary', { days: validityDays })}
                 </p>
                 <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                  {globalDiscountAmount > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Remise globale</span>
+                      <span className="font-semibold">-{formatCurrency(globalDiscountAmount, 2)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <span>{t('proforma.form.subtotal')}</span>
                     <span className="font-semibold">{formatCurrency(subtotal, 2)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>{t('proforma.form.taxAmount', { rate: taxRate })}</span>
-                    <span className="font-semibold">{formatCurrency(taxAmount, 2)}</span>
-                  </div>
+                  {applyTax && (
+                    <div className="flex justify-between">
+                      <span>{t('proforma.form.taxAmount', { rate: taxRate })}</span>
+                      <span className="font-semibold">{formatCurrency(taxAmount, 2)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between gap-4 border-t border-slate-200 pt-3 text-base text-slate-900">
                     <span className="font-bold">{t('proforma.form.lineTotal')}</span>
                     <span className="font-bold text-slate-900">{formatCurrency(total, 2)}</span>
                   </div>
+                  <WithholdingFields withholdings={withholdings} totalAmount={total} />
                 </div>
               </>
             )}
@@ -590,6 +1082,17 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({ isOpen, onClo
           </div>
         )}
       </div>
+
+      {isCostModalOpen && selectedProduct && (
+        <ProductionCostModal
+          productName={selectedProduct.name}
+          configuredEquipments={configuredEquipments}
+          commercialParams={commercialParams}
+          resolvedWorkflow={costModalWorkflow}
+          onConfirm={handleCostConfirm}
+          onClose={() => setIsCostModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

@@ -399,7 +399,7 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+      <section className="rounded-[var(--radius-md)] bg-white p-5 sm:p-6 border border-[var(--border)]">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{t('hr.title')}</p>
@@ -572,7 +572,7 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
       </div>
 
       {/* Tableau */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-[var(--radius-md)] bg-white border border-[var(--border)]">
        <div className="overflow-x-auto">
         <table className="w-full min-w-[980px] text-left text-sm text-slate-600">
           <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">

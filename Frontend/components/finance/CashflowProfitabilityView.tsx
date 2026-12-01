@@ -32,7 +32,7 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">
             {t('finance.pilotage.title')}
@@ -72,7 +72,7 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
               <p className="text-xs font-medium text-slate-500">
                 {t('finance.pilotage.cashPosition')}
               </p>
@@ -80,7 +80,7 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
                 {formatCurrency(cashflow?.totalCashPosition ?? 0)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
               <p className="text-xs font-medium text-slate-500">
                 {t('finance.pilotage.netCashflow')}
               </p>
@@ -92,7 +92,7 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
                 {formatCurrency(cashflow?.period.netCashflow ?? 0)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
               <p className="text-xs font-medium text-slate-500">
                 {t('finance.pilotage.operatingResult')}
               </p>
@@ -107,7 +107,7 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
                 {t('finance.pilotage.marginRate')}: {profitability?.marginRate ?? 0}%
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
               <p className="text-xs font-medium text-slate-500">
                 {t('finance.pilotage.collectionRate')}
               </p>
@@ -122,7 +122,7 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
               <h4 className="text-sm font-semibold text-slate-900 mb-3">
                 {t('finance.pilotage.cashBreakdown')}
               </h4>
@@ -154,7 +154,7 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
               </dl>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
               <h4 className="text-sm font-semibold text-slate-900 mb-3">
                 {t('finance.pilotage.profitabilitySummary')}
               </h4>

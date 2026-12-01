@@ -6,6 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../utils/prisma/prisma.service';
+import { deriveSubsidiaryCode } from './subsidiary-code';
 import { LoggerService } from '../../utils/logger/logger.service';
 import { FileUploadService } from '../../utils/file-upload.service';
 import { Prisma, UserRole } from '@prisma/client';
@@ -51,6 +52,40 @@ export class SubsidiaryService {
     return callerRoles.includes(UserRole.SUPER_ADMIN);
   }
 
+  private async resolveNewCode(name: string, requested?: string) {
+    if (requested) {
+      await this.assertCodeAvailable(requested);
+      return requested;
+    }
+    const existing = await this.prisma.subsidiary.findMany({
+      where: { code: { not: null } },
+      select: { code: true },
+    });
+    return deriveSubsidiaryCode(
+      name,
+      existing.flatMap(({ code }) => code ?? []),
+    );
+  }
+
+  private async assertCodeAvailable(code: string) {
+    const owner = await this.prisma.subsidiary.findUnique({ where: { code } });
+    if (owner) {
+      throw new ConflictException('Ce code est déjà utilisé par une filiale.');
+    }
+  }
+
+  // Le code figure dans les numéros fiscaux, qui doivent rester continus.
+  private async assertCodeEditable(subsidiaryId: string) {
+    const numbered = await this.prisma.fiscalDocumentSequence.count({
+      where: { subsidiaryId },
+    });
+    if (numbered) {
+      throw new ConflictException(
+        'Le code ne peut plus changer : des documents numérotés l’utilisent déjà.',
+      );
+    }
+  }
+
   async createSubsidiary(
     data: {
       subsidiaryName: string;
@@ -62,6 +97,7 @@ export class SubsidiaryService {
       rccm: string;
       taxCenter?: string;
       taxRegime?: string;
+      code?: string;
       bankName: string;
       accountNumber: string;
       swiftCode: string;
@@ -114,7 +150,8 @@ export class SubsidiaryService {
         niu: data.niu,
         rccm: data.rccm,
         taxCenter: data.taxCenter ?? null,
-        taxRegime: data.taxRegime ?? null,
+        taxRegime: data.taxRegime || null,
+        code: await this.resolveNewCode(data.subsidiaryName, data.code),
         bankName: data.bankName,
         accountNumber: data.accountNumber,
         swiftCode: data.swiftCode,
@@ -143,6 +180,7 @@ export class SubsidiaryService {
       rccm: subsidiary.rccm,
       taxCenter: subsidiary.taxCenter,
       taxRegime: subsidiary.taxRegime,
+      code: subsidiary.code,
       bankName: subsidiary.bankName,
       accountNumber: subsidiary.accountNumber,
       swiftCode: subsidiary.swiftCode,
@@ -176,6 +214,7 @@ export class SubsidiaryService {
       rccm?: string;
       taxCenter?: string;
       taxRegime?: string;
+      code?: string;
       bankName?: string;
       accountNumber?: string;
       swiftCode?: string;
@@ -230,11 +269,20 @@ export class SubsidiaryService {
       }
     }
 
+    if (data.code && data.code !== subsidiary.code) {
+      await this.assertCodeEditable(id);
+      await this.assertCodeAvailable(data.code);
+    }
+
     // Mettre à jour la filiale
     const updatedSubsidiary = await this.prisma.subsidiary.update({
       where: { id },
       data: {
         ...data,
+        // Chaîne vide = régime non défini (clé étrangère).
+        ...(data.taxRegime !== undefined && {
+          taxRegime: data.taxRegime || null,
+        }),
         shareCapital:
           data.shareCapital !== undefined
             ? Number(data.shareCapital)
@@ -258,6 +306,7 @@ export class SubsidiaryService {
       rccm: updatedSubsidiary.rccm,
       taxCenter: updatedSubsidiary.taxCenter,
       taxRegime: updatedSubsidiary.taxRegime,
+      code: updatedSubsidiary.code,
       bankName: updatedSubsidiary.bankName,
       accountNumber: updatedSubsidiary.accountNumber,
       swiftCode: updatedSubsidiary.swiftCode,
@@ -463,6 +512,7 @@ export class SubsidiaryService {
           rccm: subsidiary.rccm,
           taxCenter: subsidiary.taxCenter,
           taxRegime: subsidiary.taxRegime,
+          code: subsidiary.code,
           bankName: subsidiary.bankName,
           accountNumber: subsidiary.accountNumber,
           swiftCode: subsidiary.swiftCode,
@@ -537,6 +587,7 @@ export class SubsidiaryService {
         rccm: subsidiary.rccm,
         taxCenter: subsidiary.taxCenter,
         taxRegime: subsidiary.taxRegime,
+        code: subsidiary.code,
         bankName: subsidiary.bankName,
         accountNumber: subsidiary.accountNumber,
         swiftCode: subsidiary.swiftCode,

@@ -1,5 +1,6 @@
+import { getNetToPay } from '../../utils/netToPay';
 import { api } from '.././api';
-import { CustomerPaymentMethod, OrderStatus, PaymentStatus, ProductionStatus, Order, OrderDeliveryInput } from '../../types';
+import { CustomerPaymentMethod, OrderStatus, PaymentStatus, ProductionStatus, Order, OrderControls, OrderDeliveryInput } from '../../types';
 import { PaginatedResponse } from '../../types/pagination.types';
 
 export interface OccasionalOrderCustomer {
@@ -14,7 +15,20 @@ export const getFixedOrderPaymentMethod = (method?: CustomerPaymentMethod | null
         : null;
 
 export const getOrderOutstandingAmount = (order: Order) =>
-    Math.round((order.totalAmount - order.amountPaid) * 100) / 100;
+    Math.max(0, Math.round((getNetToPay(order) - order.amountPaid - (order.creditedAmount ?? 0)) * 100) / 100);
+
+export interface SettleReceivablesPayload {
+    allocations: Array<{ orderId: string; amount: number }>;
+    paymentMethod: CustomerPaymentMethod;
+    bankAccountId?: string;
+    cashRegisterId?: string;
+    transactionReference?: string;
+}
+
+export const settleReceivables = async (payload: SettleReceivablesPayload) => {
+    const { data } = await api.post('/ecommerce/orders/settle-receivables', payload);
+    return data;
+};
 
 export interface PaymentAccount { id: string; accountName: string; accountType: string }
 
@@ -197,6 +211,34 @@ export const rejectOrderByDirector = async (orderId: string, cancellationReason:
     return data;
 };
     
+
+export const waiveOrderDeposit = async (id: string, reason: string): Promise<OrderControls> => {
+    const { data } = await api.patch<OrderControls>(`/ecommerce/orders/${id}/waive-deposit`, { reason });
+    return data;
+};
+
+export const decideOrderMargin = async (id: string, approved: boolean, reason: string): Promise<OrderControls> => {
+    const { data } = await api.patch<OrderControls>(`/ecommerce/orders/${id}/approve-margin`, { approved, reason });
+    return data;
+};
+
+export const submitOrderBat = async (id: string, file: File): Promise<OrderControls> => {
+    const body = new FormData();
+    body.append('designFiles', file);
+    const { data } = await api.post<OrderControls>(`/ecommerce/orders/${id}/bat/submit`, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+};
+
+/** Réponse saisie par le personnel au nom du client. */
+export const respondToOrderBat = async (
+    id: string,
+    payload: { approved: boolean; reason: string; batFileUrl: string },
+): Promise<OrderControls> => {
+    const { data } = await api.post<OrderControls>(`/ecommerce/orders/${id}/bat/staff-response`, payload);
+    return data;
+};
 
 /** Staff-only detail route: tenant and commercial ownership are checked server-side. */
 export const getStaffOrderById = async (id: string): Promise<Order> => {

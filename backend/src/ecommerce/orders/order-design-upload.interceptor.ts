@@ -164,6 +164,10 @@ const Multipart = FileFieldsInterceptor(
 export class OrderDesignUploadInterceptor implements NestInterceptor {
   private readonly multipart = new Multipart();
 
+  protected resolveScopeFolder(request: Request): string {
+    return request.user.subsidiaryId;
+  }
+
   async intercept(context: ExecutionContext, next: CallHandler) {
     const request = context.switchToHttp().getRequest<Request>();
     if (!request.is('multipart/form-data')) return next.handle();
@@ -182,12 +186,13 @@ export class OrderDesignUploadInterceptor implements NestInterceptor {
           'Espace disque insuffisant pour recevoir des fichiers.',
         );
       }
+      const folder = this.resolveScopeFolder(request);
       const result = await this.multipart.intercept(context, {
         handle: () => {
           const files =
             (request.files as Record<string, Express.Multer.File[]> | undefined)
               ?.designFiles ?? [];
-          return defer(() => publish(files, request.user.subsidiaryId)).pipe(
+          return defer(() => publish(files, folder)).pipe(
             switchMap(() => next.handle()),
             catchError((error: unknown) =>
               defer(async () => {

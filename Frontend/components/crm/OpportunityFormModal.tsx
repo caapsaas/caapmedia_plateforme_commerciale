@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X } from 'lucide-react';
+import { FileText, X } from 'lucide-react';
+import CreateProformaModal from './CreateProformaModal';
 import { usePopup } from '../../context/PopupContext';
 import { Opportunity, Contact, Product, OpportunityStage } from '../../types';
 import { useI18n } from '../../i18n';
@@ -48,6 +49,7 @@ const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({
     };
 
     const [formData, setFormData] = useState(initialFormState);
+    const [isProformaModalOpen, setIsProformaModalOpen] = useState(false);
 
     useEffect(() => {
         if (opportunity) {
@@ -290,23 +292,45 @@ const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({
                         </fieldset>
                     </div>
 
-                    <div className="px-6 py-4 bg-slate-50 flex justify-end space-x-3 rounded-b-lg">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="px-4 py-2 bg-slate-200 text-slate-800 rounded-md hover:bg-slate-300 transition-colors"
-                        >
-                            {t('common.cancel')}
-                        </button>
-                        {!readOnly && <button
-                            type="submit"
-                            className="px-4 py-2 bg-[#c6e911] text-slate-800 rounded-md hover:bg-[#adc40f] transition-colors"
-                        >
-                            {t('common.save')}
-                        </button>}
+                    <div className="px-6 py-4 bg-slate-50 flex flex-wrap items-center justify-between gap-3 rounded-b-lg">
+                        <div>
+                            {!readOnly && opportunity && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsProformaModalOpen(true)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 text-slate-800 text-sm font-semibold rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
+                                >
+                                    <FileText className="h-4 w-4 text-slate-600" />
+                                    <span>{t('proforma.create')}</span>
+                                </button>
+                            )}
+                        </div>
+                        <div className="flex justify-end space-x-3">
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="px-4 py-2 bg-slate-200 text-slate-800 rounded-md hover:bg-slate-300 transition-colors"
+                            >
+                                {t('common.cancel')}
+                            </button>
+                            {!readOnly && <button
+                                type="submit"
+                                className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors"
+                            >
+                                {t('common.save')}
+                            </button>}
+                        </div>
                     </div>
                 </form>
             </div>
+            {isProformaModalOpen && opportunity && (
+                <CreateProformaModal
+                    isOpen={isProformaModalOpen}
+                    onClose={() => setIsProformaModalOpen(false)}
+                    initialOriginType="opportunity"
+                    initialOpportunity={opportunity}
+                />
+            )}
         </div>
     );
 };

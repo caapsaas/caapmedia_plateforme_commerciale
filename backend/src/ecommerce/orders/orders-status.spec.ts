@@ -39,6 +39,7 @@ describe('Order cancellation after production', () => {
     accountingOutboxEntry: { deleteMany: jest.fn() },
     journalEntry: { findMany: jest.fn() },
     notification: { deleteMany: jest.fn() },
+    customerInvoice: { count: jest.fn() },
   };
   const reversePostedEntry = jest.fn();
   const prisma = {
@@ -69,6 +70,7 @@ describe('Order cancellation after production', () => {
     prisma.$transaction.mockImplementation((callback) => callback(tx));
     tx.financialTransaction.findMany.mockResolvedValue([]);
     tx.sale.findMany.mockResolvedValue([]);
+    tx.customerInvoice.count.mockResolvedValue(0);
     tx.treasuryAccount.update.mockResolvedValue({ balance: new Decimal(60) });
     tx.journalEntry.findMany.mockResolvedValue([]);
   });
@@ -117,6 +119,23 @@ describe('Order cancellation after production', () => {
         },
       }),
     );
+  });
+
+  it('refuses to cancel an invoiced order before any change', async () => {
+    findUnique.mockResolvedValue({
+      id: 'order',
+      status: OrderStatus.DELIVERED,
+      ...details,
+    });
+    tx.customerInvoice.count.mockResolvedValue(1);
+    await expect(
+      service.updateOrderStatus(
+        'order',
+        { status: OrderStatus.CANCELLED, cancellationReason: 'Erreur' },
+        user,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('requires a non-blank cancellation reason', async () => {

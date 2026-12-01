@@ -1,5 +1,5 @@
 import { api } from '../api';
-import { Product } from '../../types/models';
+import { Product, ProductPricingTier } from '../../types/models';
 import { ProductFormData } from '../../types/forms';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
@@ -129,4 +129,26 @@ export const updateProduct = async (id: string, productData: Partial<ProductForm
 export const deleteProduct = async (id: string) => {
     const { data } = await api.delete(`/products/${id}`);
     return data;
+};
+
+export const getProductPricingTiers = async (
+    productId: string,
+    subsidiaryId?: string,
+): Promise<ProductPricingTier[]> => {
+    const { data } = await api.get<ProductPricingTier[]>(`/products/${productId}/pricing-tiers`, {
+        params: subsidiaryId ? { subsidiaryId } : undefined,
+    });
+    return data.map((tier) => ({ ...tier, unitPrice: Number(tier.unitPrice) }));
+};
+
+export const replaceProductPricingTiers = async (
+    productId: string,
+    tiers: Array<{ minQuantity: number; unitPrice: number; label?: string; isActive?: boolean }>,
+    subsidiaryId?: string | null,
+): Promise<ProductPricingTier[]> => {
+    const { data } = await api.put<ProductPricingTier[]>(`/products/${productId}/pricing-tiers`, {
+        tiers,
+        subsidiaryId: subsidiaryId ?? null,
+    });
+    return data.map((tier) => ({ ...tier, unitPrice: Number(tier.unitPrice) }));
 };

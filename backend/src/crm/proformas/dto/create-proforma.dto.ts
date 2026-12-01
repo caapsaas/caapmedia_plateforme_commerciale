@@ -6,8 +6,14 @@ import {
   IsArray,
   ValidateNested,
   IsEmail,
+  IsBoolean,
+  IsEnum,
+  IsDateString,
+  IsObject,
+  Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { DiscountType } from '@prisma/client';
 
 export class ProformaItemDto {
   @IsString()
@@ -15,12 +21,41 @@ export class ProformaItemDto {
   productId: string;
 
   @IsNumber()
-  @IsNotEmpty()
+  @Min(1)
   quantity: number;
 
   @IsNumber()
-  @IsNotEmpty()
+  @Min(0)
   unitPrice: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  discount?: number;
+
+  @IsOptional()
+  @IsEnum(DiscountType)
+  discountType?: DiscountType;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  assemblyPrice?: number;
+
+  @IsOptional()
+  @IsObject()
+  specValues?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsObject()
+  specSnapshot?: Record<string, unknown>;
+
+  @IsOptional()
+  productionStepsJson?: unknown;
+
+  @IsOptional()
+  @IsNumber()
+  marginPercent?: number;
 
   @IsString()
   @IsOptional()
@@ -29,24 +64,28 @@ export class ProformaItemDto {
 
 export class CreateProformaDto {
   @IsString()
-  @IsNotEmpty()
-  leadId: string;
+  @IsOptional()
+  leadId?: string;
 
   @IsString()
   @IsOptional()
   opportunityId?: string;
 
   @IsString()
-  @IsNotEmpty()
-  clientName: string;
-
-  @IsEmail()
-  @IsNotEmpty()
-  clientEmail: string;
+  @IsOptional()
+  contactId?: string;
 
   @IsString()
-  @IsNotEmpty()
-  clientPhone: string;
+  @IsOptional()
+  clientName?: string;
+
+  @IsEmail()
+  @IsOptional()
+  clientEmail?: string;
+
+  @IsString()
+  @IsOptional()
+  clientPhone?: string;
 
   @IsString()
   @IsOptional()
@@ -58,16 +97,37 @@ export class CreateProformaDto {
   @IsNotEmpty()
   items: ProformaItemDto[];
 
-  @IsNumber()
+  @IsBoolean()
   @IsOptional()
-  @IsNotEmpty()
-  taxRate: number;
+  applyTax?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyAir?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyVatWithholding?: boolean;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  globalDiscount?: number;
+
+  @IsEnum(DiscountType)
+  @IsOptional()
+  globalDiscountType?: DiscountType;
 
   @IsString()
   @IsOptional()
   notes?: string;
 
   @IsNumber()
+  @Min(1)
   @IsOptional()
   validityDays?: number;
+
+  @IsDateString()
+  @IsOptional()
+  validityDate?: string;
 }

@@ -1,8 +1,24 @@
-import { creditCashRegister } from '../credit-cash-register';
+import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
+import { recordOrderTreasuryReceipt } from '../record-order-payment-tx';
+import {
+  buildOrderControls,
+  resolveProductionCost,
+} from '../orders/order-controls';
+import { resolveVat } from '../taxes/tax-settings';
+import {
+  applyWithholdings,
+  getNetToPay,
+  resolveWithholdings,
+} from '../taxes/withholdings';
+import {
+  allocateProportionally,
+  computeDiscountAmount,
+} from '../discount.util';
 import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { CreateDirectSaleDto } from './dto/create-sale.dto';
@@ -14,6 +30,7 @@ import {
 } from 'src/common/utils/date-period.util';
 import {
   CustomerPaymentMethod,
+  DiscountType,
   ItemType,
   OrderSource,
   OrderStatus,
@@ -45,6 +62,7 @@ export class SalesService {
     private readonly prisma: PrismaService,
     private readonly productSpecsService: ProductSpecsService,
     private readonly orderNotifications: OrderNotificationsService,
+    @Optional() private readonly accountingOutbox?: AccountingOutboxService,
   ) {}
 
   /**
@@ -59,10 +77,14 @@ export class SalesService {
       items,
       paymentMethod,
       customerId,
-      applyTax = true,
+      applyTax: requestedApplyTax,
+      applyAir,
+      applyVatWithholding,
       bankAccountId,
       cashRegisterId,
       transactionReference,
+      globalDiscount = 0,
+      globalDiscountType = DiscountType.AMOUNT,
     } = createDirectSaleDto;
 
     // Moyens de paiement nécessitant un compte bancaire et une validation par SUPER_ADMIN
@@ -95,12 +117,13 @@ export class SalesService {
       .$transaction(async (tx) => {
         // 1. Récupérer les données de référence (services du catalogue, Taxe, Client)
         const productIds = items.map((item) => item.productId);
-        const [products, taxRate, customer] = await Promise.all([
+        const [products, vat, customer, commercialRules] = await Promise.all([
           tx.item.findMany({
             where: { id: { in: productIds }, type: ItemType.SERVICE },
           }),
-          tx.taxRate.findFirstOrThrow({ where: { isDefault: true } }),
+          resolveVat(tx, subsidiaryId, requestedApplyTax),
           tx.contact.findUnique({ where: { id: customerId } }),
+          tx.commercialParams.findFirst(),
         ]);
 
         if (!customer) {
@@ -178,7 +201,11 @@ export class SalesService {
         });
 
         const equipmentIds = [
-          ...new Set(orderItemsData.flatMap((item) => item.productionSteps.map((step) => step.equipmentId))),
+          ...new Set(
+            orderItemsData.flatMap((item) =>
+              item.productionSteps.map((step) => step.equipmentId),
+            ),
+          ),
         ];
         if (equipmentIds.length) {
           const equipments = await tx.equipment.findMany({
@@ -190,7 +217,12 @@ export class SalesService {
               'Une ou plusieurs machines sélectionnées ne sont pas disponibles dans votre filiale.',
             );
           }
-          const equipmentNameById = new Map(equipments.map((equipment) => [equipment.id, equipment.equipmentName]));
+          const equipmentNameById = new Map(
+            equipments.map((equipment) => [
+              equipment.id,
+              equipment.equipmentName,
+            ]),
+          );
           for (const item of orderItemsData) {
             item.productionSteps = item.productionSteps.map((step) => ({
               ...step,
@@ -199,9 +231,37 @@ export class SalesService {
           }
         }
 
-        const effectiveTaxRate = applyTax ? taxRate.rate : new Decimal(0);
+        subtotal = subtotal.sub(
+          computeDiscountAmount(subtotal, globalDiscount, globalDiscountType),
+        );
+
+        const { applyTax, rate: effectiveTaxRate, taxRateId } = vat;
         const taxAmount = subtotal.mul(effectiveTaxRate);
         const totalAmount = subtotal.add(taxAmount);
+        const withholdings = applyWithholdings(
+          await resolveWithholdings(
+            tx,
+            subsidiaryId,
+            { applyAir, applyVatWithholding },
+            applyTax,
+          ),
+          subtotal,
+          taxAmount,
+        );
+        const netToPay = getNetToPay({ totalAmount, ...withholdings });
+        const controls = buildOrderControls(commercialRules, {
+          subtotal,
+          totalAmount,
+          isFullyPaid: true,
+          lines: orderItemsData.map((item) => ({
+            total: item.total,
+            assemblyPrice: item.assemblyPrice,
+            productionCost: resolveProductionCost(
+              item.productionSteps,
+              item.productionSummary,
+            ),
+          })),
+        });
 
         // 3. Créer la commande réelle (Order) pour respecter le principe de vente de l'application
         const newOrder = await tx.order.create({
@@ -215,14 +275,18 @@ export class SalesService {
             totalAmount,
             taxRateValue: effectiveTaxRate,
             applyTax,
+            globalDiscount,
+            globalDiscountType,
+            ...controls,
+            ...withholdings,
             status: OrderStatus.PENDING_VALIDATION,
             paymentMethod: paymentMethod,
             productionStatus: ProductionStatus.PREPRESS,
             paymentStatus: PaymentStatus.PAID,
-            amountPaid: totalAmount,
+            amountPaid: netToPay,
             customerId,
             subsidiaryId,
-            taxRateId: taxRate.id,
+            taxRateId,
             salesRepId,
             productionHistory: {
               create: {
@@ -273,8 +337,12 @@ export class SalesService {
               data: {
                 id: generateId(ID_PREFIXES.ORDERITEMPRODUCTIONSUMMARY),
                 orderItemId,
-                totalProductionCost: new Decimal(item.productionSummary.totalProductionCost),
-                marginPercent: new Decimal(item.productionSummary.marginPercent),
+                totalProductionCost: new Decimal(
+                  item.productionSummary.totalProductionCost,
+                ),
+                marginPercent: new Decimal(
+                  item.productionSummary.marginPercent,
+                ),
                 finalPrice: new Decimal(item.productionSummary.finalPrice),
               },
             });
@@ -282,16 +350,17 @@ export class SalesService {
         }
 
         // 4. Créer les enregistrements de vente (Sale) liés à la commande
+        const saleTotals = allocateProportionally(
+          totalAmount,
+          orderItemsData.map((item) => item.total),
+        );
         const salesToCreate: Prisma.SaleCreateManyInput[] = orderItemsData.map(
-          (item) => {
-            const itemTax = item.total.mul(effectiveTaxRate);
-            const itemTotalPrice = item.total.add(itemTax);
-
+          (item, index) => {
             return {
               id: generateId(ID_PREFIXES.SALE),
               productName: item.productName,
               quantity: item.quantity,
-              totalPrice: itemTotalPrice,
+              totalPrice: saleTotals[index],
               saleDate: new Date(),
               customerName: customer.contactName,
               taxRate: effectiveTaxRate,
@@ -311,41 +380,17 @@ export class SalesService {
           data: salesToCreate,
         });
 
-        if (paymentMethod === CustomerPaymentMethod.CASH && cashRegisterId) {
-          await creditCashRegister(
-            tx,
-            user,
-            cashRegisterId,
-            newOrder.id,
-            totalAmount,
-          );
-        }
-
-        // 5. Pour les paiements bancaires : créer une FinancialTransaction EN_ATTENTE de validation
-        if (isBankingPayment && bankAccountId) {
-          const bankAccount = await tx.treasuryAccount.findFirst({
-            where: { id: bankAccountId, subsidiaryId, accountType: 'BANQUE' },
-          });
-          if (!bankAccount) {
-            throw new NotFoundException(
-              `Compte bancaire ${bankAccountId} introuvable pour cette filiale.`,
-            );
-          }
-
-          await tx.financialTransaction.create({
-            data: {
-              transactionDate: new Date(),
-              description: `Encaissement ${paymentMethod} — Commande ${newOrder.id} — ${customer.contactName}`,
-              amount: totalAmount,
-              relatedDocumentId: newOrder.id,
-              subsidiaryId,
-              financialTransactionType: TransactionType.RECETTE,
-              treasuryAccountId: bankAccountId,
-              status: TransactionStatus.EN_ATTENTE,
-              reference: transactionReference || null,
-            },
-          });
-        }
+        await recordOrderTreasuryReceipt(tx, {
+          user,
+          orderId: newOrder.id,
+          customerName: customer.contactName,
+          paymentMethod,
+          amount: netToPay,
+          bankAccountId,
+          cashRegisterId,
+          transactionReference,
+          outbox: this.accountingOutbox,
+        });
 
         return {
           message: `${result.count} vente(s) enregistrée(s) avec succès (Commande ${newOrder.id}).`,

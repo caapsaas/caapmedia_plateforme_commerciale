@@ -56,6 +56,36 @@ export class NotificationsService {
     });
   }
 
+  createClientNotification(
+    contactId: string,
+    payload: Omit<NotifyPayload, 'targetRole'>,
+    client: Prisma.TransactionClient = this.prisma,
+  ) {
+    return client.notification.create({
+      data: {
+        id: generateId(ID_PREFIXES.NOTIFICATION),
+        title: payload.title,
+        message: payload.message,
+        type: payload.type,
+        recipientId: contactId,
+        recipientType: RecipientType.CLIENT,
+        userId: null,
+        orderId: payload.orderId,
+        data: payload.data as Prisma.InputJsonValue | undefined,
+        targetRole: null,
+      },
+    });
+  }
+
+  async notifyClient(
+    contactId: string,
+    payload: Omit<NotifyPayload, 'targetRole'>,
+  ) {
+    const notification = await this.createClientNotification(contactId, payload);
+    this.publish(notification);
+    return notification;
+  }
+
   publish(notification: Notification): void {
     this.sse.push(notification.recipientId, notification);
   }
@@ -169,6 +199,68 @@ export class NotificationsService {
         recipientType: RecipientType.USER,
         read: false,
         OR: [{ targetRole: null }, { targetRole: activeRole }],
+      },
+      data: { read: true },
+    });
+    return { count: result.count };
+  }
+
+  async getClientNotifications(
+    contactId: string,
+    unreadOnly: boolean,
+    paginationQuery: PaginationQueryDto = {},
+  ) {
+    const where: Prisma.NotificationWhereInput = {
+      recipientId: contactId,
+      recipientType: RecipientType.CLIENT,
+      ...(unreadOnly ? { read: false } : {}),
+    };
+
+    return paginate(
+      this.prisma.notification,
+      { where, orderBy: { createdAt: 'desc' } },
+      paginationQuery,
+    );
+  }
+
+  async getClientUnreadCount(contactId: string): Promise<{ count: number }> {
+    const count = await this.prisma.notification.count({
+      where: {
+        recipientId: contactId,
+        recipientType: RecipientType.CLIENT,
+        read: false,
+      },
+    });
+    return { count };
+  }
+
+  async markClientAsRead(id: string, contactId: string) {
+    const notification = await this.prisma.notification.findUnique({
+      where: { id },
+    });
+    if (!notification) {
+      throw new NotFoundException(`Notification with ID "${id}" not found.`);
+    }
+    if (
+      notification.recipientId !== contactId ||
+      notification.recipientType !== RecipientType.CLIENT
+    ) {
+      throw new ForbiddenException(
+        'Cette notification ne vous appartient pas.',
+      );
+    }
+    return this.prisma.notification.update({
+      where: { id },
+      data: { read: true },
+    });
+  }
+
+  async markClientAllAsRead(contactId: string): Promise<{ count: number }> {
+    const result = await this.prisma.notification.updateMany({
+      where: {
+        recipientId: contactId,
+        recipientType: RecipientType.CLIENT,
+        read: false,
       },
       data: { read: true },
     });

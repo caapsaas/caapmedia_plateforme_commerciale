@@ -20,7 +20,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { OrderSource } from '@prisma/client';
+import { OrderSource, DiscountType } from '@prisma/client';
 import { OrderStatus, CustomerPaymentMethod } from '@prisma/client';
 import { ProductionStatus } from '@prisma/client';
 
@@ -224,12 +224,66 @@ export class CreateOrderBySalesRepDto {
   @IsBoolean()
   @Type(() => Boolean)
   applyTax?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyAir?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  applyVatWithholding?: boolean;
+
+  // Remise globale panier (montant FCFA ou pourcentage), appliquée après les remises ligne.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  globalDiscount?: number;
+
+  @IsOptional()
+  @IsEnum(DiscountType)
+  globalDiscountType?: DiscountType;
 }
 
 export class RecordPaymentDto {
   @IsNumber()
   @Min(0.01)
   amount: number;
+
+  @IsNotEmpty()
+  @IsEnum(CustomerPaymentMethod)
+  paymentMethod: CustomerPaymentMethod;
+
+  @IsOptional()
+  @IsString()
+  bankAccountId?: string;
+
+  @IsOptional()
+  @IsString()
+  cashRegisterId?: string;
+
+  @IsOptional()
+  @IsString()
+  transactionReference?: string;
+}
+
+class ReceivableAllocationDto {
+  @IsString()
+  @IsNotEmpty()
+  orderId: string;
+
+  @IsNumber()
+  @Min(0.01)
+  amount: number;
+}
+
+export class SettleReceivablesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: ReceivableAllocationDto | null) => item?.orderId)
+  @ValidateNested({ each: true })
+  @Type(() => ReceivableAllocationDto)
+  allocations: ReceivableAllocationDto[];
 
   @IsNotEmpty()
   @IsEnum(CustomerPaymentMethod)

@@ -244,9 +244,9 @@ const ExpenseManagement: React.FC<ExpenseManagementProps> = ({ subsidiary, expen
         <div className="space-y-5">
              <div className="bg-white p-6 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-                    <h3 className="text-xl font-semibold text-slate-800">{t('expenses.title')}</h3>
+                    <h3 className="text-base font-semibold text-slate-900">{t('expenses.title')}</h3>
                     <div className="flex items-center flex-wrap gap-2 no-print self-start md:self-center">
-                        {canManage && (<button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                        {canManage && (<button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                             <IconPlus className="h-4 w-4" />
                             <span>{t('expenses.addExpense')}</span>
                         </button>)}
@@ -279,17 +279,17 @@ const ExpenseManagement: React.FC<ExpenseManagementProps> = ({ subsidiary, expen
                 </div>
 
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left text-slate-500">
-                        <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                    <table className="w-full text-[13px] text-left text-slate-700">
+                        <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                             <tr>
-                                <th scope="col" className="px-6 py-3">{t('expenses.table.date')}</th>
-                                <th scope="col" className="px-6 py-3">{t('expenses.table.description')}</th>
-                                <th scope="col" className="px-6 py-3">{t('expenses.table.category')}</th>
-                                <th scope="col" className="px-6 py-3">{t('expenses.table.type')}</th>
-                                <th scope="col" className="px-6 py-3 text-right">{t('expenses.table.amount')}</th>
-                                <th scope="col" className="px-6 py-3">{t('expenses.table.workflowStatus')}</th>
-                                <th scope="col" className="px-6 py-3">{t('needs.paymentStatus')}</th>
-                                <th scope="col" className="px-6 py-3 text-center no-print">{t('common.actions')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('expenses.table.date')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('expenses.table.description')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('expenses.table.category')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('expenses.table.type')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-right">{t('expenses.table.amount')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('expenses.table.workflowStatus')}</th>
+                                <th scope="col" className="px-4 py-2.5">{t('needs.paymentStatus')}</th>
+                                <th scope="col" className="px-4 py-2.5 text-center no-print">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -310,18 +310,18 @@ const ExpenseManagement: React.FC<ExpenseManagementProps> = ({ subsidiary, expen
                                     workflowStatus === ExpenseStatus.REJECTED ? 'bg-rose-100 text-rose-800' :
                                     'bg-green-100 text-green-800';
                                 return (
-                                <tr key={exp.id} className="bg-white border-b hover:bg-slate-50">
-                                    <td className="px-6 py-4">{exp.date ? new Date(exp.date).toLocaleDateString('fr-FR') : ''}</td>
-                                    <td className="px-6 py-4 font-medium">{exp.description}</td>
-                                    <td className="px-6 py-4">{t(`expenses.categories.${exp.category || 'OTHER'}`)}</td>
-                                    <td className="px-6 py-4">{t(`expenses.types.${exp.type || 'VARIABLE'}`)}</td>
-                                    <td className="px-6 py-4 text-right font-semibold tabular-nums">{formatCurrency(Number(exp.amount))}</td>
-                                    <td className="px-6 py-4">
+                                <tr key={exp.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                    <td className="px-4 py-3">{exp.date ? new Date(exp.date).toLocaleDateString('fr-FR') : ''}</td>
+                                    <td className="px-4 py-3 font-medium">{exp.description}</td>
+                                    <td className="px-4 py-3">{t(`expenses.categories.${exp.category || 'OTHER'}`)}</td>
+                                    <td className="px-4 py-3">{t(`expenses.types.${exp.type || 'VARIABLE'}`)}</td>
+                                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatCurrency(Number(exp.amount))}</td>
+                                    <td className="px-4 py-3">
                                         <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge}`}>
                                             {t(`expenses.status.${workflowStatus}`)}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-3">
                                         {exp.paymentTransaction ? (
                                             <>
                                                 <span className="font-semibold text-green-700">{t('needs.paid')}</span>
@@ -329,7 +329,7 @@ const ExpenseManagement: React.FC<ExpenseManagementProps> = ({ subsidiary, expen
                                             </>
                                         ) : t('needs.unpaid')}
                                     </td>
-                                    <td className="px-6 py-4 text-center space-x-1 no-print">
+                                    <td className="px-4 py-3 text-center space-x-1 no-print">
                                         {canManage && workflowStatus === ExpenseStatus.PENDING_INVOICE && (
                                             <button
                                                 onClick={() => { setInvoiceConfirmTarget(exp); setConfirmedInvoiceAmount(''); }}

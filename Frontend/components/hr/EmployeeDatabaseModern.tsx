@@ -307,8 +307,7 @@ const EmployeeDatabaseModern: React.FC<EmployeeDatabaseModernProps> = ({
         {/* Header */}
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{t('hr.title')}</p>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{t('hr.employees.title')}</h1>
+            <h2 className="text-base font-semibold text-slate-900">{t('hr.employees.title')}</h2>
             <p className="mt-1.5 text-sm text-slate-500">{t('hr.employees.directorySubtitle')}</p>
           </div>
           <Button variant="primary" size="md" className="rounded-xl px-5 py-2.5 shadow-sm" leftIcon={<Plus size={18} />} onClick={handleOpenAddModal}>

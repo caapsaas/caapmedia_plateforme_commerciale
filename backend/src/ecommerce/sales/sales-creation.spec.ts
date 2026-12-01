@@ -1,5 +1,6 @@
 import {
   CustomerPaymentMethod,
+  DiscountType,
   OrderStatus,
   PaymentStatus,
   ProductionStatus,
@@ -10,11 +11,18 @@ import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { ProductSpecsService } from '../products/product-specs/product-specs.service';
 import { OrderNotificationsService } from '../../notifications/order-notifications.service';
 
-describe('Direct sales assembly fees', () => {
-  it.each([undefined, 0, 125.5])(
-    'preserves assembly fee %s in the order and sale amounts',
-    async (assemblyPrice) => {
+describe('Direct sales amounts', () => {
+  it.each([
+    [undefined, 0],
+    [0, 0],
+    [125.5, 0],
+    [0, 10],
+  ])(
+    'assembly fee %s with a %s%% global discount reaches every amount',
+    async (assemblyPrice, globalDiscount) => {
       const tx = {
+        subsidiaryTaxSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+        commercialParams: { findFirst: jest.fn().mockResolvedValue(null) },
         treasuryAccount: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findUniqueOrThrow: jest
@@ -67,6 +75,8 @@ describe('Direct sales assembly fees', () => {
           customerId: 'customer',
           paymentMethod: CustomerPaymentMethod.CASH,
           cashRegisterId: 'register',
+          globalDiscount,
+          globalDiscountType: DiscountType.PERCENT,
           items: [
             {
               productId: 'service',
@@ -80,7 +90,8 @@ describe('Direct sales assembly fees', () => {
         },
         { id: 'staff', subsidiaryId: 'branch' },
       );
-      const subtotal = new Decimal(290).add(assemblyPrice ?? 0);
+      const lineTotal = new Decimal(290).add(assemblyPrice ?? 0);
+      const subtotal = lineTotal.mul(100 - globalDiscount).div(100);
       const total = subtotal.mul('1.1925');
       expect(tx.order.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -96,7 +107,7 @@ describe('Direct sales assembly fees', () => {
                 expect.objectContaining({
                   assemblyPrice:
                     assemblyPrice == null ? null : new Decimal(assemblyPrice),
-                  total: subtotal,
+                  total: lineTotal,
                 }) as unknown,
               ],
             },
@@ -105,6 +116,9 @@ describe('Direct sales assembly fees', () => {
       );
       expect(tx.sale.createMany).toHaveBeenCalledWith({
         data: [expect.objectContaining({ totalPrice: total }) as unknown],
+      });
+      expect(tx.financialTransaction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ amount: total }) as unknown,
       });
     },
   );

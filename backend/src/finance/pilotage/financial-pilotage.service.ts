@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { getNetToPay } from '../../ecommerce/taxes/withholdings';
 import {
   AccountType,
   DebtStatus,
@@ -283,10 +284,15 @@ export class FinancialPilotageService {
         paymentStatus: { not: PaymentStatus.PAID },
         status: { not: OrderStatus.CANCELLED },
       },
-      select: { totalAmount: true, amountPaid: true },
+      select: {
+        totalAmount: true,
+        airAmount: true,
+        vatWithheldAmount: true,
+        amountPaid: true,
+      },
     });
     return orders.reduce(
-      (sum, o) => sum + (Number(o.totalAmount) - Number(o.amountPaid)),
+      (sum, o) => sum + Number(getNetToPay(o).sub(o.amountPaid)),
       0,
     );
   }

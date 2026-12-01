@@ -166,11 +166,11 @@ const formatTime = (isoString?: string | Date) => {
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+        <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-slate-800">{t('secretariat.meetings.title')}</h3>
+                <h3 className="text-base font-semibold text-slate-900">{t('secretariat.meetings.title')}</h3>
                 <div className="flex items-center space-x-2 no-print">
-                    {canEdit && (<button onClick={handleOpenAddModal} className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 text-sm font-semibold rounded-md hover:bg-[#adc40f] transition-colors">
+                    {canEdit && (<button onClick={handleOpenAddModal} className="inline-flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)] transition-colors">
                         <IconPlus className="h-4 w-4" />
                         <span>{t('secretariat.meetings.add')}</span>
                     </button>)}
@@ -198,14 +198,14 @@ const formatTime = (isoString?: string | Date) => {
                 />
             </div>
             <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left text-slate-500">
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                <table className="w-full text-[13px] text-left text-slate-700">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.meetings.table.title')}</th>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.meetings.table.date')}</th>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.meetings.table.location')}</th>
-                            <th scope="col" className="px-6 py-3">{t('secretariat.meetings.table.participants')}</th>
-                            <th scope="col" className="px-6 py-3 text-center no-print">{t('common.actions')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.meetings.table.title')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.meetings.table.date')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.meetings.table.location')}</th>
+                            <th scope="col" className="px-4 py-2.5">{t('secretariat.meetings.table.participants')}</th>
+                            <th scope="col" className="px-4 py-2.5 text-center no-print">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -218,13 +218,13 @@ const formatTime = (isoString?: string | Date) => {
                                 </td>
                             </tr>
                         ) : meetings.map((meeting) => (
-                            <tr key={meeting.id} className="bg-white border-b hover:bg-slate-50">
-                                <td className="px-6 py-4 font-semibold">{meeting.title}</td>
-                                <td className="px-6 py-4">{`${formatDate(meeting.meetingDateTime)} - ${formatTime(meeting.meetingDateTime)}`}</td>
+                            <tr key={meeting.id} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
+                                <td className="px-4 py-3 font-semibold">{meeting.title}</td>
+                                <td className="px-4 py-3">{`${formatDate(meeting.meetingDateTime)} - ${formatTime(meeting.meetingDateTime)}`}</td>
 
-                                <td className="px-6 py-4">{meeting.meetingLocation || '-'}</td>
-                                <td className="px-6 py-4 max-w-sm truncate">{getParticipantNames(meeting.participants)}</td>
-                                <td className="px-6 py-4 text-center space-x-1 no-print">
+                                <td className="px-4 py-3">{meeting.meetingLocation || '-'}</td>
+                                <td className="px-4 py-3 max-w-sm truncate">{getParticipantNames(meeting.participants)}</td>
+                                <td className="px-4 py-3 text-center space-x-1 no-print">
                                     <button onClick={() => handleOpenViewModal(meeting)} className="p-2 text-slate-500 hover:text-green-600 hover:bg-green-100 rounded-full transition-colors" aria-label={t('common.view')}>
                                         <IconEye className="h-5 w-5" />
                                     </button>

@@ -392,9 +392,9 @@ function TaxTable<T>({ columns, rows, isLoading, compact = false }: TaxTableProp
 
     return (
         <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left text-slate-500">
+            <table className="w-full text-[13px] text-left text-slate-700">
                 {!compact && (
-                    <thead className="text-xs text-slate-700 uppercase bg-slate-50">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                         <tr>
                             {columns.map(col => (
                                 <th key={col.key} className={`px-4 py-3 ${alignClass(col.align)}`}>{col.label}</th>
@@ -408,7 +408,7 @@ function TaxTable<T>({ columns, rows, isLoading, compact = false }: TaxTableProp
                     ) : rows.length === 0 ? (
                         <tr><td colSpan={columns.length} className="px-4 py-6 text-center text-slate-400">{t('common.notAvailable')}</td></tr>
                     ) : rows.map((row, idx) => (
-                        <tr key={idx} className="bg-white border-b hover:bg-slate-50">
+                        <tr key={idx} className="border-b border-[var(--border)] last:border-b-0 hover:bg-slate-50">
                             {columns.map(col => (
                                 <td key={col.key} className={`px-4 py-3 ${alignClass(col.align)}`}>{col.render(row)}</td>
                             ))}

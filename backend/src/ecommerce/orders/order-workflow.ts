@@ -6,6 +6,7 @@ import {
   ProductionStatus,
   UserRole,
 } from '@prisma/client';
+import { getNetToPay } from '../taxes/withholdings';
 import {
   getActiveRole,
   isSuperAdmin,
@@ -31,7 +32,8 @@ export const DELIVERY_ROLES = [
 type WorkflowOrder = Pick<
   Order,
   'status' | 'productionStatus' | 'paymentStatus' | 'amountPaid' | 'totalAmount'
->;
+> &
+  Partial<Pick<Order, 'airAmount' | 'vatWithheldAmount'>>;
 
 export function assertWorkflowRole(user: RoleIdentity, roles: UserRole[]) {
   const role = getActiveRole(user);
@@ -82,7 +84,7 @@ export function assertOrderTransition(
     assertWorkflowRole(user, DELIVERY_ROLES);
     if (
       order.paymentStatus !== PaymentStatus.PAID ||
-      order.amountPaid.lessThan(order.totalAmount)
+      order.amountPaid.lessThan(getNetToPay(order))
     ) {
       throw new ConflictException(
         'La commande doit être intégralement payée avant sa clôture.',
