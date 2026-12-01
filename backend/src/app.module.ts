@@ -32,6 +32,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { validate } from './config/env.validation';
 import { ConfigurationModule } from './configuration/configuration.module';
 import { IntegrationsModule } from './common/integrations/integrations.module';
+import { RaciModule } from './raci/raci.module';
 
 @Module({
   imports: [
@@ -76,6 +77,7 @@ import { IntegrationsModule } from './common/integrations/integrations.module';
     NotificationsModule,
     ConfigurationModule,
     IntegrationsModule,
+    RaciModule,
   ],
   controllers: [AppController],
   providers: [
