@@ -147,9 +147,7 @@ export class PrivateDocumentsService implements OnModuleInit {
       throw new NotFoundException();
     }
     const realRoot = await fs.realpath(root).catch(() => root);
-    const realFile: string | null = await fs
-      .realpath(filePath)
-      .catch(() => null);
+    const realFile = await fs.realpath(filePath).catch((): null => null);
     if (realFile) {
       const realRel = relative(realRoot, realFile);
       if (!realRel || realRel.startsWith('..') || isAbsolute(realRel)) {
