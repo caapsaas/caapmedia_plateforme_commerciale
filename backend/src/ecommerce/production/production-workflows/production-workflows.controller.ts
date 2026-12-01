@@ -19,6 +19,7 @@ import { RoleGuard } from 'src/common/auth/role/role.guard';
 import { Roles } from 'src/common/auth/role/role.decorator';
 import { UserRole } from '@prisma/client';
 import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
+import { isSuperAdmin } from 'src/common/auth/role/role-identity';
 
 @Controller('production/workflows')
 @UseGuards(JwtAuthGuard, RoleGuard)
@@ -55,13 +56,18 @@ export class ProductionWorkflowsController {
     @Query('subsidiaryId') subsidiaryId: string | undefined,
     @Req() req: { user: JwtUser },
   ) {
-    return this.service.resolve(itemId, subsidiaryId ?? req.user?.subsidiaryId);
+    return this.service.resolve(
+      itemId,
+      isSuperAdmin(req.user) && subsidiaryId
+        ? subsidiaryId
+        : req.user.subsidiaryId,
+    );
   }
 
   @Get(':id')
   @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR)
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    return this.service.findOne(id, req.user);
   }
 
   @Patch(':id')

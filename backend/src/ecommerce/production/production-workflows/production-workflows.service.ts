@@ -16,6 +16,9 @@ export class ProductionWorkflowsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateWorkflowDto, user?: JwtUser) {
+    if (user && !isSuperAdmin(user) && !user.subsidiaryId) {
+      throw new ForbiddenException('Aucune filiale associée à ce compte.');
+    }
     const targetSubsidiaryId =
       user && !isSuperAdmin(user)
         ? user.subsidiaryId
@@ -37,6 +40,11 @@ export class ProductionWorkflowsService {
       }
     }
 
+    await this.assertStepMachines(
+      dto.steps.map((s) => s.equipmentId),
+      targetSubsidiaryId,
+    );
+
     return this.prisma.productionWorkflow.create({
       data: {
         id: generateId(ID_PREFIXES.PRODUCTIONWORKFLOW),
@@ -57,30 +65,36 @@ export class ProductionWorkflowsService {
     });
   }
 
-  async findAll(subsidiaryId?: string, user?: JwtUser) {
-    const workflows = await this.prisma.productionWorkflow.findMany({
+  findAll(subsidiaryId: string | undefined, user: JwtUser) {
+    const scope = isSuperAdmin(user) ? subsidiaryId : user.subsidiaryId;
+    return this.prisma.productionWorkflow.findMany({
+      where:
+        isSuperAdmin(user) && !scope
+          ? {}
+          : {
+              OR: [
+                { subsidiaryId: null },
+                ...(scope ? [{ subsidiaryId: scope }] : []),
+              ],
+            },
       include: this.fullInclude(),
       orderBy: [{ subsidiaryId: 'asc' }, { name: 'asc' }],
     });
-
-    const effectiveSubsidiaryId =
-      subsidiaryId || (user && !isSuperAdmin(user) ? user.subsidiaryId : undefined);
-    if (!effectiveSubsidiaryId) return workflows;
-
-    return workflows.filter(
-      (wf) =>
-        wf.subsidiaryId === effectiveSubsidiaryId ||
-        wf.subsidiaryId === null ||
-        wf.steps.some((s) => s.equipment.subsidiaryId === effectiveSubsidiaryId),
-    );
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: JwtUser) {
     const wf = await this.prisma.productionWorkflow.findUnique({
       where: { id },
       include: this.fullInclude(),
     });
-    if (!wf) throw new NotFoundException(`Workflow ${id} introuvable.`);
+    const isHidden =
+      user &&
+      !isSuperAdmin(user) &&
+      wf?.subsidiaryId &&
+      wf.subsidiaryId !== user.subsidiaryId;
+    if (!wf || isHidden) {
+      throw new NotFoundException(`Workflow ${id} introuvable.`);
+    }
     return wf;
   }
 
@@ -146,6 +160,13 @@ export class ProductionWorkflowsService {
       }
     }
 
+    if (dto.steps !== undefined || nextSubsidiaryId !== existing.subsidiaryId) {
+      await this.assertStepMachines(
+        (dto.steps ?? existing.steps).map((s) => s.equipmentId),
+        nextSubsidiaryId,
+      );
+    }
+
     return this.prisma.$transaction(async (tx) => {
       if (dto.steps !== undefined) {
         await tx.productionWorkflowStep.deleteMany({
@@ -184,6 +205,23 @@ export class ProductionWorkflowsService {
     const existing = await this.findOne(id);
     this.assertCanManageWorkflow(existing, user);
     return this.prisma.productionWorkflow.delete({ where: { id } });
+  }
+
+  // Les commandes d'une filiale n'acceptent que ses propres machines.
+  private async assertStepMachines(
+    equipmentIds: string[],
+    subsidiaryId: string | null | undefined,
+  ) {
+    if (!subsidiaryId) return;
+    const ids = [...new Set(equipmentIds)];
+    const count = await this.prisma.equipment.count({
+      where: { id: { in: ids }, subsidiaryId, isActive: true },
+    });
+    if (count !== ids.length) {
+      throw new ConflictException(
+        'Toutes les machines doivent être actives et appartenir à la filiale.',
+      );
+    }
   }
 
   private assertCanManageWorkflow(
