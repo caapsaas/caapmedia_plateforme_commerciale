@@ -117,6 +117,13 @@ export const ID_PREFIXES = {
   COMPANYDOCUMENT: 'DOC',
   SECRETARIATASK: 'SEC',
 
+  // Lot 4 — SAV, Projets & Moteur RACI
+  SAVTICKET: 'SAV',
+  RACIPROJECT: 'PRJ',
+  RACITEMPLATE: 'RTM',
+  RACIMATRIX: 'RMX',
+  RACISTEP: 'RST',
+
   // Analytics & Reports
   REPORT: 'RPT',
 
