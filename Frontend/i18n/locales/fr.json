@@ -2188,6 +2188,8 @@
     "noTransactions": "Aucune transaction trouvée pour les filtres sélectionnés."
   },
   "order": {
+    "status_NEEDS_REVISION": "À corriger",
+    "status_SAV": "En SAV",
     "confirmDelivery": "Confirmer la livraison",
     "closeOrder": "Clôturer",
     "validationSuccess": "Commande validée pour la production.",
@@ -4397,6 +4399,58 @@
       "DRAFT": "Brouillon",
       "APPROVED": "Approuvé",
       "ISSUED": "Émis & Verrouillé"
+    }
+  },
+  "workshop": {
+    "saved": "Action enregistrée",
+    "error": "Action impossible. Réessayez.",
+    "paused": "En pause",
+    "toCorrect": "À corriger",
+    "step": "Étape à déplacer",
+    "reason": "Motif (obligatoire)",
+    "note": "Note (facultative)",
+    "actions": {
+      "revision": "Renvoyer au commercial",
+      "resubmit": "Resoumettre à l'atelier",
+      "pause": "Mettre en pause",
+      "resume": "Reprendre",
+      "demote": "Revenir à une étape",
+      "reassign": "Changer de machine",
+      "sav": "Ouvrir un dossier SAV"
+    },
+    "choices": {
+      "pause": "Cause de la pause",
+      "demote": "Étape de retour",
+      "reassign": "Machine de secours"
+    },
+    "pauseReasons": {
+      "BAT_WAITING": "Attente du BAT",
+      "MACHINE_BREAKDOWN": "Panne machine",
+      "MATERIAL_SHORTAGE": "Rupture de matière",
+      "OTHER": "Autre"
+    }
+  },
+  "sav": {
+    "title": "SAV & Réimpressions",
+    "number": "Dossier",
+    "order": "Commande",
+    "reason": "Motif",
+    "status": "Statut",
+    "empty": "Aucun dossier SAV",
+    "loadError": "Impossible de charger les dossiers SAV.",
+    "reject": "Rejeter",
+    "rejectReason": "Motif du rejet du dossier",
+    "statuses": {
+      "OPEN": "Ouvert",
+      "IN_REPRINT": "En réimpression",
+      "READY_FOR_DELIVERY": "Prêt à livrer",
+      "CLOSED": "Clôturé",
+      "REJECTED": "Rejeté"
+    },
+    "next": {
+      "IN_REPRINT": "Lancer la réimpression",
+      "READY_FOR_DELIVERY": "Marquer prêt",
+      "CLOSED": "Clôturer"
     }
   }
 }

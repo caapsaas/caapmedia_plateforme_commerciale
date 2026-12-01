@@ -2188,6 +2188,8 @@
     "noTransactions": "No transactions found for the selected filters."
   },
   "order": {
+    "status_NEEDS_REVISION": "To correct",
+    "status_SAV": "After-sales",
     "confirmDelivery": "Confirm delivery",
     "closeOrder": "Close order",
     "validationSuccess": "Order approved for production.",
@@ -4397,6 +4399,58 @@
       "DRAFT": "Draft",
       "APPROVED": "Approved",
       "ISSUED": "Issued & Locked"
+    }
+  },
+  "workshop": {
+    "saved": "Action saved",
+    "error": "Action failed. Please try again.",
+    "paused": "Paused",
+    "toCorrect": "To correct",
+    "step": "Step to move",
+    "reason": "Reason (required)",
+    "note": "Note (optional)",
+    "actions": {
+      "revision": "Send back to sales",
+      "resubmit": "Resubmit to workshop",
+      "pause": "Pause",
+      "resume": "Resume",
+      "demote": "Go back a stage",
+      "reassign": "Change machine",
+      "sav": "Open after-sales case"
+    },
+    "choices": {
+      "pause": "Cause of the pause",
+      "demote": "Return stage",
+      "reassign": "Backup machine"
+    },
+    "pauseReasons": {
+      "BAT_WAITING": "Awaiting proof",
+      "MACHINE_BREAKDOWN": "Machine breakdown",
+      "MATERIAL_SHORTAGE": "Material shortage",
+      "OTHER": "Other"
+    }
+  },
+  "sav": {
+    "title": "After-sales & reprints",
+    "number": "Case",
+    "order": "Order",
+    "reason": "Reason",
+    "status": "Status",
+    "empty": "No after-sales cases",
+    "loadError": "Unable to load after-sales cases.",
+    "reject": "Reject",
+    "rejectReason": "Reason for rejecting case",
+    "statuses": {
+      "OPEN": "Open",
+      "IN_REPRINT": "Reprinting",
+      "READY_FOR_DELIVERY": "Ready for delivery",
+      "CLOSED": "Closed",
+      "REJECTED": "Rejected"
+    },
+    "next": {
+      "IN_REPRINT": "Start reprint",
+      "READY_FOR_DELIVERY": "Mark as ready",
+      "CLOSED": "Close"
     }
   }
 }

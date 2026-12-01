@@ -2,6 +2,7 @@ import React from 'react';
 import { Order, UserRole } from '../../types';
 import { useHasRole } from '../../hooks/useHasRole';
 import { useI18n } from '../../i18n';
+import { Badge } from '../ui';
 import IconStock from '../icons/IconStock';
 
 interface ProductionOrderCardProps {
@@ -37,6 +38,11 @@ const ProductionOrderCard: React.FC<ProductionOrderCardProps> = ({ order, onDrag
                 {order.customerName}
             </button>
             <p className="break-all text-xs text-slate-500">{order.id}</p>
+            {order.isPaused && (
+                <Badge size="sm" variant="warning" className="mt-1">
+                    {t('workshop.paused')} : {t(`workshop.pauseReasons.${order.pauseReasonType ?? 'OTHER'}`)}
+                </Badge>
+            )}
             <p className="text-xs text-slate-500 mt-2 truncate" title={itemSummary}>
                 {itemSummary}
             </p>

@@ -404,12 +404,21 @@ export enum PaymentStatus {
 
 export enum OrderStatus {
   PENDING_VALIDATION = 'PENDING_VALIDATION',
+  NEEDS_REVISION = 'NEEDS_REVISION',
   NEW = 'NEW',
   IN_PRODUCTION = 'IN_PRODUCTION',
   PENDING_DELIVERY = 'PENDING_DELIVERY',
   DELIVERED = 'DELIVERED',
+  SAV = 'SAV',
   COMPLETED = 'COMPLETED',
   CANCELLED = 'CANCELLED',
+}
+
+export enum ProductionPauseReason {
+  BAT_WAITING = 'BAT_WAITING',
+  MACHINE_BREAKDOWN = 'MACHINE_BREAKDOWN',
+  MATERIAL_SHORTAGE = 'MATERIAL_SHORTAGE',
+  OTHER = 'OTHER',
 }
 
 export enum ProductionStatus {
@@ -576,7 +585,25 @@ export interface Order extends OrderControls, DocumentWithholdings {
   globalDiscountType?: DiscountType;
   status: OrderStatus;
   productionStatus: ProductionStatus;
-  productionHistory: { status: ProductionStatus; changeDate?: string; date?: string }[];
+  revisionReason?: string | null;
+  revisedAt?: string | null;
+  isPaused?: boolean;
+  pauseReasonType?: ProductionPauseReason | null;
+  pauseReason?: string | null;
+  pausedAt?: string | null;
+  resumedAt?: string | null;
+  productionHistory: {
+    id?: string;
+    status: ProductionStatus;
+    fromStatus?: ProductionStatus | null;
+    eventType?: string;
+    reason?: string | null;
+    actorName?: string | null;
+    changeDate?: string;
+    date?: string;
+  }[];
+  savTickets?: AfterSalesTicket[];
+  raciMatrix?: { id: string; title: string } | null;
   paymentStatus: PaymentStatus;
   amountPaid: number;
   creditedAmount?: number;
@@ -1472,23 +1499,98 @@ export enum EquipmentStatus {
     OUT_OF_SERVICE = 'OUT_OF_SERVICE',
 }
 
+export type MaintenanceType =
+  | 'PREVENTIVE'
+  | 'CORRECTIVE'
+  | 'CALIBRATION'
+  | 'PART_REPLACEMENT';
+
+export type MaintenanceTicketStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
+
 export interface MaintenanceRecord {
     id: string;
+    title?: string | null;
+    type?: MaintenanceType;
+    status?: MaintenanceTicketStatus;
     maintenanceDate: string;
     technician: string;
     description: string;
     maintenanceCost: number;
+    equipmentId?: string;
+    subsidiaryId?: string | null;
+    expenseRecordId?: string | null;
+    needRequestId?: string | null;
+    expenseRecord?: { id: string; status: string; amount: number; description: string } | null;
+    needRequest?: { id: string; status: string; title: string; estimatedBudget?: number | null } | null;
 }
 export interface Equipment {
     id: string;
     equipmentName: string;
     status: EquipmentStatus;
+    isActive?: boolean;
     lastMaintenanceDate: string;
     nextMaintenanceDate: string;
     maintenanceRecords: MaintenanceRecord[];
     subsidiaryId: string;
     acquisitionDate: string;
     acquisitionValue: number;
+    pausedOrdersCount?: number;
+    pausedOrderIds?: string[];
+}
+
+export type SavIssueType =
+  | 'PRINT_DEFECT'
+  | 'COLOR_MISMATCH'
+  | 'DAMAGE'
+  | 'MISSING_QTY'
+  | 'OTHER';
+
+export type SavResolutionType =
+  | 'FREE_REPRINT'
+  | 'PARTIAL_REDO'
+  | 'CREDIT_NOTE_RECOMMENDED'
+  | 'REJECTED';
+
+export type SavTicketStatus =
+  | 'OPEN'
+  | 'IN_REPRINT'
+  | 'READY_FOR_DELIVERY'
+  | 'CLOSED'
+  | 'REJECTED';
+
+export interface AfterSalesTicket {
+  id: string;
+  ticketNumber: string;
+  orderId: string;
+  orderItemId?: string | null;
+  subsidiaryId: string;
+  issueType: SavIssueType;
+  resolutionType: SavResolutionType;
+  status: SavTicketStatus;
+  reprintProductionStatus?: ProductionStatus | null;
+  isFreeReprint: boolean;
+  estimatedCost?: number | null;
+  reason: string;
+  notes?: string | null;
+  createdAt: string;
+  resolvedAt?: string | null;
+  closedAt?: string | null;
+  order?: {
+    id: string;
+    customerName: string;
+    status: OrderStatus;
+    paymentStatus: PaymentStatus;
+    totalAmount: number;
+    orderDate?: string;
+  };
+  orderItem?: {
+    id: string;
+    quantity: number;
+    product?: { id: string; name: string } | null;
+  } | null;
+  subsidiary?: { id: string; subsidiaryName: string; code?: string | null };
+  createdBy?: { id: string; userName: string; email?: string };
+  handledBy?: { id: string; userName: string; email?: string } | null;
 }
 
 export type TaxKind = 'VAT' | 'AIR' | 'VAT_WITHHOLDING';
@@ -1637,4 +1739,102 @@ export interface PaginationResponse<T> {
   page: number;
   limit: number;
   totalPages?: number;
+}
+
+export type RaciRole = 'R' | 'A' | 'C' | 'I';
+export type RaciAdviceChoice = 'FAVORABLE' | 'WITH_RESERVATION' | 'UNFAVORABLE';
+export type RaciProjectStatus = 'DRAFT' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'ARCHIVED';
+export type RaciStepStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'CONSULTATION_OPEN'
+  | 'SUBMITTED_FOR_APPROVAL'
+  | 'REWORK_REQUIRED'
+  | 'APPROVED';
+
+export interface RaciUserSummary {
+  id: string;
+  userName: string;
+  email?: string;
+  userRole?: UserRole;
+  subsidiaryId?: string;
+}
+
+export interface RaciAssignment {
+  id: string;
+  userId: string;
+  role: RaciRole;
+  user: RaciUserSummary;
+  delegatedToUserId?: string | null;
+  delegatedToUser?: RaciUserSummary | null;
+  delegationReason?: string | null;
+  delegatedFrom?: string | null;
+  delegatedUntil?: string | null;
+  delegationActive?: boolean;
+  leaveInfo?: { onLeave: boolean; leaveType: string; endDate: string } | null;
+}
+
+export interface RaciConsultation {
+  id: string;
+  consultantId: string;
+  advice?: RaciAdviceChoice | null;
+  comment?: string | null;
+  respondedAt?: string | null;
+  consultant?: RaciUserSummary;
+}
+
+export interface RaciStep {
+  id: string;
+  matrixId: string;
+  stepOrder: number;
+  title: string;
+  description?: string | null;
+  isFinancialControl: boolean;
+  blockingConsultation: boolean;
+  dueDate?: string | null;
+  status: RaciStepStatus;
+  deliverableNotes?: string | null;
+  submittedById?: string | null;
+  reworkReason?: string | null;
+  assignments: RaciAssignment[];
+  consultations: RaciConsultation[];
+}
+
+export interface RaciTemplate {
+  id: string;
+  name: string;
+  category: string;
+  description?: string | null;
+  subsidiaryId?: string | null;
+  steps: Array<
+    Pick<RaciStep, 'id' | 'stepOrder' | 'title' | 'description' | 'isFinancialControl' | 'blockingConsultation'> & {
+      defaultDurationDays: number;
+      suggestedRolesJson?: Partial<Record<RaciRole, string[]>> | null;
+    }
+  >;
+}
+
+export interface RaciMatrix {
+  id: string;
+  title: string;
+  subsidiaryId: string;
+  project?: { id: string; code: string; title: string } | null;
+  order?: { id: string; customerName: string } | null;
+  meeting?: { id: string; title: string } | null;
+  steps: RaciStep[];
+}
+
+export interface RaciProject {
+  id: string;
+  code: string;
+  title: string;
+  description?: string | null;
+  category?: string | null;
+  status: RaciProjectStatus;
+  startDate?: string | null;
+  dueDate?: string | null;
+  subsidiaryId: string;
+  ownerId: string;
+  owner?: RaciUserSummary;
+  raciMatrix?: RaciMatrix | null;
 }

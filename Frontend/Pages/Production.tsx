@@ -6,6 +6,7 @@ import { OrderStatus, ProductionStatus, Order, UserRole, Subsidiary } from '../t
 import ProductionOrderCard from '../components/production/ProductionOrderCard';
 import WithdrawMaterialsModal from '../components/production/WithdrawMaterialsModal';
 import ProductionOrderDetailsModal from '../components/production/ProductionOrderDetailsModal';
+import SavView from '../components/production/SavView';
 import ProductionValidationView from '../components/production/ProductionValidationView';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -16,7 +17,7 @@ import { useToast } from '../context/ToastContext';
 import { canManageProduction, canAdvanceProduction, isKanbanOrder } from '../utils/orderWorkflow';
 import { ErpSelect, PageHeader, TabBar } from '../components/ui';
 
-type Tab = 'validation' | 'kanban';
+type Tab = 'validation' | 'kanban' | 'sav';
 
 const Production: React.FC = () => {
     const { t } = useI18n();
@@ -124,6 +125,7 @@ const Production: React.FC = () => {
                         tabs={[
                             { value: 'validation', label: 'Validation' },
                             { value: 'kanban', label: 'Kanban production' },
+                            { value: 'sav', label: t('sav.title') },
                         ]}
                     />
                 )}
@@ -132,6 +134,10 @@ const Production: React.FC = () => {
             {/* Vue Validation */}
             {(activeTab === 'validation' && isProductionDirector) && (
                 <ProductionValidationView />
+            )}
+
+            {activeTab === 'sav' && isProductionDirector && (
+                <SavView subsidiaryId={kanbanSubsidiaryFilter || undefined} />
             )}
 
             {/* Vue Kanban */}

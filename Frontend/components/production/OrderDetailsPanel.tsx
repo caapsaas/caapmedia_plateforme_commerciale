@@ -7,6 +7,7 @@ import {
 } from '../../types';
 import OrderStatusUpdateModal from '../sales/OrderStatusUpdateModal';
 import OrderControlsSection from './OrderControlsSection';
+import WorkshopActionsSection from './WorkshopActionsSection';
 import CustomerInvoiceSection from './CustomerInvoiceSection';
 import { useI18n } from '../../i18n';
 import { BACKEND_ORIGIN as BACKEND_BASE } from '../../services/apiConfig';
@@ -352,6 +353,7 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
                         <SectionTitle>{t('orderControls.title')}</SectionTitle>
                         <OrderControlsSection key={order.id} order={order} />
                     </div>
+                    <WorkshopActionsSection key={`workshop-${order.id}`} order={order} onDone={onClose} />
                     <CustomerInvoiceSection key={`invoice-${order.id}`} order={order} />
 
                     {/* Lignes de commande */}
