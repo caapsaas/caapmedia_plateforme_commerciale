@@ -38,6 +38,14 @@ const NEXT_STATUSES: Record<SavTicketStatus, SavTicketStatus[]> = {
   REJECTED: [],
 };
 
+const salesRepOrderScope = (user: JwtUser): Prisma.OrderWhereInput =>
+  getActiveRole(user) === UserRole.COMMERCIAL ? { salesRepId: user.id } : {};
+
+const ticketScope = (user: JwtUser): Prisma.AfterSalesTicketWhereInput =>
+  getActiveRole(user) === UserRole.COMMERCIAL
+    ? { order: salesRepOrderScope(user) }
+    : {};
+
 @Injectable()
 export class SavService {
   constructor(
@@ -71,7 +79,7 @@ export class SavService {
 
   findAll(user: JwtUser, subsidiaryId?: string, status?: SavTicketStatus) {
     const where: Prisma.AfterSalesTicketWhereInput = withSubsidiaryScope(
-      status ? { status } : {},
+      { ...(status ? { status } : {}), ...ticketScope(user) },
       resolveScopeContext(user),
       subsidiaryId,
     );
@@ -85,7 +93,10 @@ export class SavService {
 
   async findOne(id: string, user: JwtUser) {
     const ticket = await this.prisma.afterSalesTicket.findFirst({
-      where: withSubsidiaryScope({ id }, resolveScopeContext(user)),
+      where: withSubsidiaryScope(
+        { id, ...ticketScope(user) },
+        resolveScopeContext(user),
+      ),
       include: this.ticketInclude,
     });
     if (!ticket) {
@@ -97,7 +108,7 @@ export class SavService {
   async create(dto: CreateSavTicketDto, user: JwtUser) {
     const order = await this.prisma.order.findFirst({
       where: withSubsidiaryScope(
-        { id: dto.orderId },
+        { id: dto.orderId, ...salesRepOrderScope(user) },
         resolveScopeContext(user),
       ),
       select: {
