@@ -58,6 +58,9 @@ export interface Workflow {
     createdAt: string;
     steps: WorkflowStep[];
     item?: { id: string; name: string } | null;
+    /** `null` : workflow global. */
+    subsidiaryId?: string | null;
+    subsidiary?: { id: string; subsidiaryName: string } | null;
 }
 
 // Réponse du endpoint resolve/:itemId — chaque étape inclut hourlyRate courant
@@ -83,6 +86,8 @@ export interface CreateWorkflowDto {
     name: string;
     description?: string;
     itemId?: string;
+    /** Pris en compte uniquement pour le Super Admin. */
+    subsidiaryId?: string | null;
     isActive?: boolean;
     steps: CreateWorkflowStepDto[];
 }

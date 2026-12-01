@@ -24,6 +24,7 @@ import { getSubsidiaries } from '../../services/apiCommon/apiSubsidiaries';
 import { Subsidiary, UserRole, Product, EquipmentStatus } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
+import { getApiErrorMessage } from '../../utils/apiError';
 import { getServicesCatalog } from '../../services/apiE-commerce/apiProducts';
 import IconPlus from '../icons/IconPlus';
 import IconEdit from '../icons/IconEdit';
@@ -43,6 +44,7 @@ interface WorkflowFormState {
   name: string;
   description: string;
   itemId: string;
+  subsidiaryId: string;
   isActive: boolean;
   steps: StepInput[];
 }
@@ -51,6 +53,7 @@ const EMPTY_FORM: WorkflowFormState = {
   name: '',
   description: '',
   itemId: '',
+  subsidiaryId: '',
   isActive: true,
   steps: [],
 };
@@ -62,6 +65,14 @@ const ProductionWorkflowManagement: React.FC = () => {
   const isSuperAdmin =
     user?.userRole === UserRole.SUPER_ADMIN ||
     user?.additionalRoles?.includes(UserRole.SUPER_ADMIN) === true;
+
+  const role = user?.activeRole ?? user?.userRole;
+  const canCreate =
+    isSuperAdmin ||
+    (!!user?.subsidiaryId &&
+      (role === UserRole.ADMIN || role === UserRole.PRODUCTION_DIRECTOR));
+  const canManage = (w: Workflow) =>
+    isSuperAdmin || (canCreate && w.subsidiaryId === user?.subsidiaryId);
 
   const [filterSubsidiaryId, setFilterSubsidiaryId] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -97,9 +108,11 @@ const ProductionWorkflowManagement: React.FC = () => {
     [workflows, search],
   );
 
+  const targetSubsidiaryId =
+    (isSuperAdmin ? form.subsidiaryId : user?.subsidiaryId) || undefined;
   const { data: configuredEquipments = [] } = useQuery({
-    queryKey: ['equipment-configured'],
-    queryFn: () => getProductionEquipments(),
+    queryKey: ['equipment-configured', targetSubsidiaryId],
+    queryFn: () => getProductionEquipments(targetSubsidiaryId),
   });
 
   const { data: services = [] } = useQuery<Product[]>({
@@ -118,7 +131,7 @@ const ProductionWorkflowManagement: React.FC = () => {
       refreshWorkflows();
       closeForm();
     },
-    onError: () => setError(t('production.workflows.form.createError')),
+    onError: (err) => setError(getApiErrorMessage(err, t('production.workflows.form.createError'))),
   });
 
   const { mutate: edit, isPending: isEditing } = useMutation({
@@ -128,7 +141,7 @@ const ProductionWorkflowManagement: React.FC = () => {
       refreshWorkflows();
       closeForm();
     },
-    onError: () => setError(t('production.workflows.form.editError')),
+    onError: (err) => setError(getApiErrorMessage(err, t('production.workflows.form.editError'))),
   });
 
   const { mutate: remove } = useMutation({
@@ -146,12 +159,26 @@ const ProductionWorkflowManagement: React.FC = () => {
     setShowForm(true);
   };
 
+  // Les machines du workflow global peuvent venir d'ailleurs : les étapes sont à recomposer.
+  const openOverride = (w: Workflow) => {
+    setEditing(null);
+    setForm({
+      ...EMPTY_FORM,
+      name: w.name,
+      description: w.description ?? '',
+      itemId: w.itemId ?? '',
+    });
+    setError('');
+    setShowForm(true);
+  };
+
   const openEdit = (w: Workflow) => {
     setEditing(w);
     setForm({
       name: w.name,
       description: w.description ?? '',
       itemId: w.itemId ?? '',
+      subsidiaryId: w.subsidiaryId ?? '',
       isActive: w.isActive,
       steps: [...w.steps]
         .sort((a, b) => a.stepOrder - b.stepOrder)
@@ -211,6 +238,7 @@ const ProductionWorkflowManagement: React.FC = () => {
       name: form.name.trim(),
       description: form.description.trim() || undefined,
       itemId: form.itemId || undefined,
+      ...(isSuperAdmin ? { subsidiaryId: form.subsidiaryId || null } : {}),
       isActive: form.isActive,
       steps: form.steps,
     };
@@ -253,7 +281,7 @@ const ProductionWorkflowManagement: React.FC = () => {
               className="min-w-[200px]"
             />
           )}
-          {isSuperAdmin && (
+          {canCreate && (
             <button
               type="button"
               onClick={openCreate}
@@ -298,6 +326,11 @@ const ProductionWorkflowManagement: React.FC = () => {
                         <GitBranch className="h-3.5 w-3.5" />
                       </span>
                       <span className="text-sm font-semibold text-slate-900">{w.name}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                        {w.subsidiaryId
+                          ? w.subsidiary?.subsidiaryName ?? w.subsidiaryId
+                          : t('workflowScope.global')}
+                      </span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                           w.isActive
@@ -322,7 +355,16 @@ const ProductionWorkflowManagement: React.FC = () => {
                     {w.description && <p className="text-xs text-slate-500">{w.description}</p>}
                   </div>
 
-                  {isSuperAdmin && (
+                  {!canManage(w) && canCreate && !w.subsidiaryId && (
+                    <button
+                      type="button"
+                      onClick={() => openOverride(w)}
+                      className="shrink-0 text-xs font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900 cursor-pointer"
+                    >
+                      {t('workflowScope.createOverride')}
+                    </button>
+                  )}
+                  {canManage(w) && (
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
@@ -430,6 +472,22 @@ const ProductionWorkflowManagement: React.FC = () => {
                       autoFocus
                     />
                   </div>
+                  {isSuperAdmin && (
+                    <ErpSelect
+                      label={t('workflowScope.label')}
+                      value={form.subsidiaryId}
+                      onChange={(val) =>
+                        setForm((f) =>
+                          f.subsidiaryId === val ? f : { ...f, subsidiaryId: val, steps: [] },
+                        )
+                      }
+                      helperText={t('workflowScope.changeHint')}
+                      options={[
+                        { value: '', label: t('workflowScope.global') },
+                        ...subsidiaries.map((s) => ({ value: s.id, label: s.subsidiaryName })),
+                      ]}
+                    />
+                  )}
                   <ErpSelect
                     label={t('production.workflows.form.linkedService')}
                     value={form.itemId}

@@ -1,5 +1,5 @@
 import { api } from '../api';
-import { Equipment, MaintenanceRecord, MaintenanceTicketStatus } from '../../types';
+import { Equipment, MaintenanceRecord, MaintenanceTicketStatus, MaintenanceType } from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 /**
@@ -7,6 +7,7 @@ import { PaginatedResponse, PaginationParams } from '../../types/pagination.type
  * Correspond à CreateEquipmentDto du backend.
  */
 export interface CreateMaintenanceRecordDto {
+    type?: MaintenanceType;
     maintenanceDate: string;
     technician: string;
     description: string;

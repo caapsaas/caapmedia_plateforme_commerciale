@@ -8,6 +8,7 @@ import WithdrawMaterialsModal from '../components/production/WithdrawMaterialsMo
 import ProductionOrderDetailsModal from '../components/production/ProductionOrderDetailsModal';
 import MaintenanceTicketsView from '../components/maintenance/MaintenanceTicketsView';
 import SavView from '../components/production/SavView';
+import ProductionWorkflowManagement from '../components/configuration/ProductionWorkflowManagement';
 import ProductionValidationView from '../components/production/ProductionValidationView';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -18,7 +19,7 @@ import { useToast } from '../context/ToastContext';
 import { canManageProduction, canAdvanceProduction, isKanbanOrder } from '../utils/orderWorkflow';
 import { ErpSelect, PageHeader, TabBar } from '../components/ui';
 
-type Tab = 'validation' | 'kanban' | 'sav' | 'maintenance';
+type Tab = 'validation' | 'kanban' | 'sav' | 'maintenance' | 'workflows';
 
 const Production: React.FC = () => {
     const { t } = useI18n();
@@ -128,6 +129,7 @@ const Production: React.FC = () => {
                             { value: 'kanban', label: 'Kanban production' },
                             { value: 'sav', label: t('sav.title') },
                             { value: 'maintenance', label: t('maintenanceTickets.title') },
+                            { value: 'workflows', label: t('configuration.productionWorkflows') },
                         ]}
                     />
                 )}
@@ -141,6 +143,8 @@ const Production: React.FC = () => {
             {activeTab === 'sav' && isProductionDirector && (
                 <SavView subsidiaryId={kanbanSubsidiaryFilter || undefined} />
             )}
+
+            {activeTab === 'workflows' && isProductionDirector && <ProductionWorkflowManagement />}
 
             {activeTab === 'maintenance' && isProductionDirector && (
                 <MaintenanceTicketsView

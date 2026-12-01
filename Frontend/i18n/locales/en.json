@@ -4453,7 +4453,14 @@
       "CLOSED": "Close"
     }
   },
+  "workflowScope": {
+    "label": "Applies to",
+    "global": "All subsidiaries",
+    "createOverride": "Adapt for my subsidiary",
+    "changeHint": "Changing this clears the steps."
+  },
   "maintenanceTickets": {
+    "type": "Maintenance type",
     "title": "Maintenance",
     "machine": "Machine",
     "work": "Work",

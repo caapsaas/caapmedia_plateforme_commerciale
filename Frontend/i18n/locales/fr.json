@@ -4453,7 +4453,14 @@
       "CLOSED": "Clôturer"
     }
   },
+  "workflowScope": {
+    "label": "S'applique à",
+    "global": "Toutes les filiales",
+    "createOverride": "Adapter à ma filiale",
+    "changeHint": "Changer ce choix vide les étapes."
+  },
   "maintenanceTickets": {
+    "type": "Type d'intervention",
     "title": "Maintenance",
     "machine": "Machine",
     "work": "Intervention",
