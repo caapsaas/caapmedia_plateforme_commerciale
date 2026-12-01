@@ -76,9 +76,7 @@ export class MaintenanceRecordService {
         id: generateId(ID_PREFIXES.MAINTENANCERECORD),
         title:
           dto.title ||
-          (equipment
-            ? `Intervention — ${equipment.equipmentName}`
-            : undefined),
+          (equipment ? `Intervention — ${equipment.equipmentName}` : undefined),
         type: dto.type,
         status: dto.status ?? MaintenanceTicketStatus.OPEN,
         maintenanceDate: new Date(dto.maintenanceDate),
@@ -134,7 +132,20 @@ export class MaintenanceRecordService {
   }
 
   async update(id: string, dto: UpdateMaintenanceRecordDto, user?: JwtUser) {
-    await this.findOne(id, user);
+    const existing = await this.findOne(id, user);
+    if (dto.equipmentId && dto.equipmentId !== existing.equipmentId) {
+      const equipment = await this.prisma.equipment.findUnique({
+        where: { id: dto.equipmentId },
+        select: { subsidiaryId: true },
+      });
+      const subsidiaryId =
+        existing.subsidiaryId ?? existing.equipment.subsidiaryId;
+      if (equipment?.subsidiaryId !== subsidiaryId) {
+        throw new BadRequestException(
+          'La machine doit appartenir à la filiale du ticket.',
+        );
+      }
+    }
     return this.prisma.maintenanceRecord.update({
       where: { id },
       data: {
@@ -156,7 +167,12 @@ export class MaintenanceRecordService {
   }
 
   async remove(id: string, user?: JwtUser) {
-    await this.findOne(id, user);
+    const record = await this.findOne(id, user);
+    if (record.expenseRecordId || record.needRequestId) {
+      throw new ConflictException(
+        'Ce ticket est lié à une dépense : il ne peut pas être supprimé.',
+      );
+    }
     return this.prisma.maintenanceRecord.delete({
       where: { id },
     });
@@ -179,7 +195,11 @@ export class MaintenanceRecordService {
           : undefined,
     };
     const scopedWhere = user
-      ? withSubsidiaryScope(baseWhere, resolveScopeContext(user), dto.subsidiaryId)
+      ? withSubsidiaryScope(
+          baseWhere,
+          resolveScopeContext(user),
+          dto.subsidiaryId,
+        )
       : baseWhere;
 
     return paginate(
@@ -193,16 +213,41 @@ export class MaintenanceRecordService {
     );
   }
 
-  /** Relie un ticket de maintenance à une Dépense (brouillon à valider) ou une Expression de besoin. */
-  async linkFinance(
+  // L'état attendu est dans le WHERE : deux demandes simultanées ne peuvent
+  // pas aboutir, et la seconde annule aussi la dépense qu'elle a créée.
+  private async attachFinance(
+    tx: Prisma.TransactionClient,
     id: string,
-    dto: LinkMaintenanceFinanceDto,
-    user: JwtUser,
+    link: { expenseRecordId: string } | { needRequestId: string },
   ) {
+    const { count } = await tx.maintenanceRecord.updateMany({
+      where: { id, expenseRecordId: null, needRequestId: null },
+      data: link,
+    });
+    if (!count) {
+      throw new ConflictException(
+        'Ce ticket est déjà lié à une dépense ou à une expression de besoin.',
+      );
+    }
+    return tx.maintenanceRecord.findUniqueOrThrow({
+      where: { id },
+      include: this.includeAll,
+    });
+  }
+
+  /** Relie un ticket de maintenance à une Dépense (brouillon à valider) ou une Expression de besoin. */
+  async linkFinance(id: string, dto: LinkMaintenanceFinanceDto, user: JwtUser) {
     const record = await this.findOne(id, user);
     const subsidiaryId = record.subsidiaryId ?? record.equipment?.subsidiaryId;
     if (!subsidiaryId) {
       throw new BadRequestException('Filiale introuvable pour ce ticket.');
+    }
+
+    // Un seul des deux circuits, sinon le coût serait compté deux fois.
+    if (record.expenseRecordId || record.needRequestId) {
+      throw new ConflictException(
+        'Ce ticket est déjà lié à une dépense ou à une expression de besoin.',
+      );
     }
 
     const amount = Number(dto.amount ?? record.maintenanceCost ?? 0);
@@ -216,11 +261,6 @@ export class MaintenanceRecordService {
       `Ticket ${record.id} — ${equipName} : ${record.description}`;
 
     if (dto.kind === 'EXPENSE') {
-      if (record.expenseRecordId) {
-        throw new ConflictException(
-          'Une dépense est déjà rattachée à ce ticket de maintenance.',
-        );
-      }
       if (!(amount > 0)) {
         throw new BadRequestException(
           'Le montant de la dépense doit être strictement positif.',
@@ -239,10 +279,8 @@ export class MaintenanceRecordService {
             createdById: user.id,
           },
         });
-        const updated = await tx.maintenanceRecord.update({
-          where: { id },
-          data: { expenseRecordId: expense.id },
-          include: this.includeAll,
+        const updated = await this.attachFinance(tx, id, {
+          expenseRecordId: expense.id,
         });
         if (this.audit) {
           await this.audit.log(
@@ -263,12 +301,6 @@ export class MaintenanceRecordService {
       });
     }
 
-    if (record.needRequestId) {
-      throw new ConflictException(
-        'Une expression de besoin est déjà rattachée à ce ticket de maintenance.',
-      );
-    }
-
     const updated = await this.prisma.$transaction(async (tx) => {
       const need = await tx.needRequest.create({
         data: {
@@ -279,10 +311,8 @@ export class MaintenanceRecordService {
           requesterId: user.id,
         },
       });
-      const next = await tx.maintenanceRecord.update({
-        where: { id },
-        data: { needRequestId: need.id },
-        include: this.includeAll,
+      const next = await this.attachFinance(tx, id, {
+        needRequestId: need.id,
       });
       if (this.audit) {
         await this.audit.log(

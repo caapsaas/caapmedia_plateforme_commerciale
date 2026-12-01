@@ -6,6 +6,7 @@ import { OrderStatus, ProductionStatus, Order, UserRole, Subsidiary } from '../t
 import ProductionOrderCard from '../components/production/ProductionOrderCard';
 import WithdrawMaterialsModal from '../components/production/WithdrawMaterialsModal';
 import ProductionOrderDetailsModal from '../components/production/ProductionOrderDetailsModal';
+import MaintenanceTicketsView from '../components/maintenance/MaintenanceTicketsView';
 import SavView from '../components/production/SavView';
 import ProductionValidationView from '../components/production/ProductionValidationView';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ import { useToast } from '../context/ToastContext';
 import { canManageProduction, canAdvanceProduction, isKanbanOrder } from '../utils/orderWorkflow';
 import { ErpSelect, PageHeader, TabBar } from '../components/ui';
 
-type Tab = 'validation' | 'kanban' | 'sav';
+type Tab = 'validation' | 'kanban' | 'sav' | 'maintenance';
 
 const Production: React.FC = () => {
     const { t } = useI18n();
@@ -126,6 +127,7 @@ const Production: React.FC = () => {
                             { value: 'validation', label: 'Validation' },
                             { value: 'kanban', label: 'Kanban production' },
                             { value: 'sav', label: t('sav.title') },
+                            { value: 'maintenance', label: t('maintenanceTickets.title') },
                         ]}
                     />
                 )}
@@ -138,6 +140,13 @@ const Production: React.FC = () => {
 
             {activeTab === 'sav' && isProductionDirector && (
                 <SavView subsidiaryId={kanbanSubsidiaryFilter || undefined} />
+            )}
+
+            {activeTab === 'maintenance' && isProductionDirector && (
+                <MaintenanceTicketsView
+                    subsidiaryId={kanbanSubsidiaryFilter || undefined}
+                    readOnly={!canEditProduction}
+                />
             )}
 
             {/* Vue Kanban */}

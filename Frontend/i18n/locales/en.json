@@ -4452,5 +4452,37 @@
       "READY_FOR_DELIVERY": "Mark as ready",
       "CLOSED": "Close"
     }
+  },
+  "maintenanceTickets": {
+    "title": "Maintenance",
+    "machine": "Machine",
+    "work": "Work",
+    "cost": "Cost",
+    "status": "Status",
+    "machines": "Machines",
+    "newTicket": "Record maintenance",
+    "empty": "No maintenance tickets",
+    "loadError": "Unable to load maintenance tickets.",
+    "statuses": {
+      "ALL": "All",
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "CLOSED": "Closed"
+    },
+    "types": {
+      "PREVENTIVE": "Preventive",
+      "CORRECTIVE": "Corrective",
+      "CALIBRATION": "Calibration",
+      "PART_REPLACEMENT": "Part replacement"
+    },
+    "create": {
+      "EXPENSE": "Create expense",
+      "NEED_REQUEST": "Create need request"
+    },
+    "linked": {
+      "EXPENSE": "Expense created",
+      "NEED_REQUEST": "Need request created",
+      "NONE": "Not linked to expenses"
+    }
   }
 }

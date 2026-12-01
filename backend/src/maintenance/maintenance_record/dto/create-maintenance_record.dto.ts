@@ -5,7 +5,6 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  IsUUID,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -99,7 +98,7 @@ export class SearchMaintenanceRecordDto extends PaginationQueryDto {
 
 export class FindMaintenanceRecordsDto extends PaginationQueryDto {
   @IsOptional()
-  @IsUUID()
+  @IsString()
   equipmentId?: string;
 
   @IsOptional()

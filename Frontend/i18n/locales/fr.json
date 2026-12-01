@@ -4452,5 +4452,37 @@
       "READY_FOR_DELIVERY": "Marquer prêt",
       "CLOSED": "Clôturer"
     }
+  },
+  "maintenanceTickets": {
+    "title": "Maintenance",
+    "machine": "Machine",
+    "work": "Intervention",
+    "cost": "Coût",
+    "status": "Statut",
+    "machines": "Parc machines",
+    "newTicket": "Enregistrer une intervention",
+    "empty": "Aucun ticket de maintenance",
+    "loadError": "Impossible de charger les tickets de maintenance.",
+    "statuses": {
+      "ALL": "Tous",
+      "OPEN": "Ouvert",
+      "IN_PROGRESS": "En cours",
+      "CLOSED": "Clôturé"
+    },
+    "types": {
+      "PREVENTIVE": "Préventive",
+      "CORRECTIVE": "Corrective",
+      "CALIBRATION": "Calibrage",
+      "PART_REPLACEMENT": "Remplacement de pièce"
+    },
+    "create": {
+      "EXPENSE": "Créer la dépense",
+      "NEED_REQUEST": "Créer une expression de besoin"
+    },
+    "linked": {
+      "EXPENSE": "Dépense créée",
+      "NEED_REQUEST": "Expression de besoin créée",
+      "NONE": "Non lié aux dépenses"
+    }
   }
 }
