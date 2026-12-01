@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccountingOutboxModule } from '../../accounting/outbox/accounting-outbox.module';
 import { EntriesModule } from '../../accounting/entries/entries.module';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
@@ -8,7 +9,12 @@ import { ProductSpecsModule } from '../products/product-specs/product-specs.modu
 import { NotificationsModule } from '../../notifications/notifications.module';
 
 @Module({
-  imports: [ProductSpecsModule, NotificationsModule, EntriesModule],
+  imports: [
+    ProductSpecsModule,
+    NotificationsModule,
+    EntriesModule,
+    AccountingOutboxModule,
+  ],
   controllers: [OrdersController, OrderControlsController],
   providers: [OrdersService, OrderControlsService],
 })

@@ -21,6 +21,7 @@ import { Roles, SuperAdminReadOnly } from 'src/common/auth/role/role.decorator';
 import {
   CreateOrderBySalesRepDto,
   RecordPaymentDto,
+  SettleReceivablesDto,
   UpdateOrderStatusDto,
   updateProductionStatusDto,
 } from './dto/create-order.dto';
@@ -251,6 +252,16 @@ export class OrdersController {
       updateProductionStatusDto,
       req.user,
     );
+  }
+
+  @Post('settle-receivables')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.CAISSIER)
+  settleReceivables(
+    @Body() settleReceivablesDto: SettleReceivablesDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    return this.ordersService.settleReceivables(settleReceivablesDto, req.user);
   }
 
   /**

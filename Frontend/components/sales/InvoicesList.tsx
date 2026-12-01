@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../i18n';
+import { isSuperAdmin } from '../../utils/isSuperAdmin';
 import {
   CustomerInvoice,
   CustomerInvoiceStatus,
@@ -10,6 +12,7 @@ import {
 } from '../../services/apiE-commerce/apiInvoices';
 import { getApiErrorMessage } from '../../utils/apiError';
 import Pagination from '../common/Pagination';
+import CreditNoteModal from './CreditNoteModal';
 import { Badge, BadgeVariant, Button, DataTable, DataTableColumn } from '../ui';
 
 const PAGE_SIZE = 10;
@@ -23,10 +26,13 @@ const STATUS_VARIANTS: Record<CustomerInvoiceStatus, BadgeVariant> = {
 
 const InvoicesList: React.FC = () => {
   const { t, formatCurrency, language } = useI18n();
+  const { user } = useAuth();
+  const isReadOnlyAdmin = isSuperAdmin(user);
   const toast = useToast();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [creditNoteInvoice, setCreditNoteInvoice] = useState<CustomerInvoice | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -95,9 +101,16 @@ const InvoicesList: React.FC = () => {
       header: t('common.actions'),
       align: 'right',
       render: (invoice) => (
-        <Button size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate(invoice)}>
-          PDF
-        </Button>
+        <div className="flex justify-end gap-2">
+          {!isReadOnlyAdmin && invoice.status !== 'CREDITED' && (
+            <Button size="sm" variant="outline" onClick={() => setCreditNoteInvoice(invoice)}>
+              {t('creditNote.issueAction')}
+            </Button>
+          )}
+          <Button size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate(invoice)}>
+            PDF
+          </Button>
+        </div>
       ),
     },
   ];
@@ -132,6 +145,13 @@ const InvoicesList: React.FC = () => {
         />
       )}
       {data && data.meta.totalPages > 1 && <Pagination meta={data.meta} onPageChange={setPage} />}
+      {creditNoteInvoice && (
+        <CreditNoteModal
+          isOpen
+          onClose={() => setCreditNoteInvoice(null)}
+          invoice={creditNoteInvoice}
+        />
+      )}
     </div>
   );
 };

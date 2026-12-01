@@ -1,4 +1,5 @@
-import { creditCashRegister } from '../credit-cash-register';
+import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
+import { recordOrderTreasuryReceipt } from '../record-order-payment-tx';
 import {
   buildOrderControls,
   resolveProductionCost,
@@ -17,6 +18,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { CreateDirectSaleDto } from './dto/create-sale.dto';
@@ -60,6 +62,7 @@ export class SalesService {
     private readonly prisma: PrismaService,
     private readonly productSpecsService: ProductSpecsService,
     private readonly orderNotifications: OrderNotificationsService,
+    @Optional() private readonly accountingOutbox?: AccountingOutboxService,
   ) {}
 
   /**
@@ -377,41 +380,17 @@ export class SalesService {
           data: salesToCreate,
         });
 
-        if (paymentMethod === CustomerPaymentMethod.CASH && cashRegisterId) {
-          await creditCashRegister(
-            tx,
-            user,
-            cashRegisterId,
-            newOrder.id,
-            netToPay,
-          );
-        }
-
-        // 5. Pour les paiements bancaires : créer une FinancialTransaction EN_ATTENTE de validation
-        if (isBankingPayment && bankAccountId) {
-          const bankAccount = await tx.treasuryAccount.findFirst({
-            where: { id: bankAccountId, subsidiaryId, accountType: 'BANQUE' },
-          });
-          if (!bankAccount) {
-            throw new NotFoundException(
-              `Compte bancaire ${bankAccountId} introuvable pour cette filiale.`,
-            );
-          }
-
-          await tx.financialTransaction.create({
-            data: {
-              transactionDate: new Date(),
-              description: `Encaissement ${paymentMethod} — Commande ${newOrder.id} — ${customer.contactName}`,
-              amount: netToPay,
-              relatedDocumentId: newOrder.id,
-              subsidiaryId,
-              financialTransactionType: TransactionType.RECETTE,
-              treasuryAccountId: bankAccountId,
-              status: TransactionStatus.EN_ATTENTE,
-              reference: transactionReference || null,
-            },
-          });
-        }
+        await recordOrderTreasuryReceipt(tx, {
+          user,
+          orderId: newOrder.id,
+          customerName: customer.contactName,
+          paymentMethod,
+          amount: netToPay,
+          bankAccountId,
+          cashRegisterId,
+          transactionReference,
+          outbox: this.accountingOutbox,
+        });
 
         return {
           message: `${result.count} vente(s) enregistrée(s) avec succès (Commande ${newOrder.id}).`,

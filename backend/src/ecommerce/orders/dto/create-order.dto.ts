@@ -267,6 +267,41 @@ export class RecordPaymentDto {
   transactionReference?: string;
 }
 
+class ReceivableAllocationDto {
+  @IsString()
+  @IsNotEmpty()
+  orderId: string;
+
+  @IsNumber()
+  @Min(0.01)
+  amount: number;
+}
+
+export class SettleReceivablesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: ReceivableAllocationDto | null) => item?.orderId)
+  @ValidateNested({ each: true })
+  @Type(() => ReceivableAllocationDto)
+  allocations: ReceivableAllocationDto[];
+
+  @IsNotEmpty()
+  @IsEnum(CustomerPaymentMethod)
+  paymentMethod: CustomerPaymentMethod;
+
+  @IsOptional()
+  @IsString()
+  bankAccountId?: string;
+
+  @IsOptional()
+  @IsString()
+  cashRegisterId?: string;
+
+  @IsOptional()
+  @IsString()
+  transactionReference?: string;
+}
+
 class DeliveryLineDto {
   @IsString()
   @IsNotEmpty()

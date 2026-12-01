@@ -47,6 +47,7 @@ import { getContacts, createContactByEmployee, ContactCreationData } from '../..
 import EmptyState from '../ui/EmptyState';
 import { getOrders, recordOrderPayment, FindAllOrdersDto, getOrderPaymentAccounts, getFixedOrderPaymentMethod, getOrderOutstandingAmount, PaymentAccount } from '../../services/apiE-commerce/apiOrders';
 import { createDirectSale, CreateDirectSaleDto } from '../../services/apiE-commerce/apiSales';
+import { downloadInvoicePdf, getInvoices, issueInvoice } from '../../services/apiE-commerce/apiInvoices';
 import { getTaxes } from '../../services/apiE-commerce/apitaxes';
 import { useVat } from '../../hooks/useVat';
 import { useWithholdings } from '../../hooks/useWithholdings';
@@ -93,6 +94,8 @@ const Caisse: React.FC = () => {
 
     // State for UI feedback
     const [operationSuccess, setOperationSuccess] = useState(false);
+    const [lastSettledOrderId, setLastSettledOrderId] = useState<string | null>(null);
+    const [isPrintingInvoice, setIsPrintingInvoice] = useState(false);
 
     // --- TanStack Query Data Fetching & Mutations ---
     const { data: products = [], isLoading: isLoadingProducts } = useQuery<Product[]>({
@@ -131,21 +134,22 @@ const Caisse: React.FC = () => {
 
     const { mutate: recordPaymentMutate, isPending: isRecordingPayment } = useMutation({
         mutationFn: (data: { orderId: string; amount: number; paymentMethod: CustomerPaymentMethod; bankAccountId?: string; cashRegisterId?: string; transactionReference?: string }) => recordOrderPayment(data),
-        onSuccess: () => {
+        onSuccess: (_data, vars) => {
             queryClient.invalidateQueries({ queryKey: ['treasury-accounts'] });
             queryClient.invalidateQueries({ queryKey: ['orders'] });
             queryClient.invalidateQueries({ queryKey: ['sales'] });
+            setLastSettledOrderId(vars.orderId);
             setOperationSuccess(true);
-            setTimeout(() => handleStartNewSale(), 3000);
         }
     });
     
     const { mutate: createDirectSaleMutate, isPending: isCheckingOut } = useMutation({
         mutationFn: (data: CreateDirectSaleDto) => createDirectSale(data),
-        onSuccess: () => {
+        onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['treasury-accounts'] });
             queryClient.invalidateQueries({ queryKey: ['orders'] });
             queryClient.invalidateQueries({ queryKey: ['sales'] });
+            setLastSettledOrderId(res.orderId ?? null);
             setOperationSuccess(true);
             setCart([]);
             setGlobalDiscount(0);
@@ -153,7 +157,6 @@ const Caisse: React.FC = () => {
             withholdings.load();
             setSelectedPaymentMethod(null);
             setSelectedContact(null);
-            setTimeout(() => setOperationSuccess(false), 3000);
         }
     });
 
@@ -200,13 +203,14 @@ const Caisse: React.FC = () => {
     ];
     const isBankingPayment = selectedPaymentMethod ? BANKING_METHODS.includes(selectedPaymentMethod) : false;
     const isCashPayment = selectedPaymentMethod === CustomerPaymentMethod.CASH;
+    const isMobilePayment = selectedPaymentMethod === CustomerPaymentMethod.MOBILE_MONEY || selectedPaymentMethod === CustomerPaymentMethod.PAYCAAP;
     const requiresAccount = isBankingPayment || isCashPayment;
 
-    // Comptes bancaires de la filiale (BANQUE uniquement)
+    // Comptes bancaires / caisses de la filiale
     const { data: bankAccounts = [] } = useQuery<PaymentAccount[]>({
         queryKey: ['order-payment-accounts', subsidiary?.id, user?.id],
         queryFn: getOrderPaymentAccounts,
-        enabled: !!subsidiary && requiresAccount,
+        enabled: !!subsidiary && (requiresAccount || isMobilePayment),
     });
 
     // Calculs financiers respectant les principes métiers Ventes (Sous-total, remises, TVA, Total TTC)
@@ -353,9 +357,9 @@ const Caisse: React.FC = () => {
             ...withholdings.choices,
             globalDiscount,
             globalDiscountType,
-            bankAccountId: isBankingPayment ? selectedBankAccountId : undefined,
+            bankAccountId: isBankingPayment || (isMobilePayment && selectedBankAccountId) ? selectedBankAccountId : undefined,
             cashRegisterId: isCashPayment ? selectedBankAccountId : undefined,
-            transactionReference: isBankingPayment && transactionReference ? transactionReference : undefined,
+            transactionReference: (isBankingPayment || isMobilePayment) && transactionReference ? transactionReference : undefined,
         };
 
         createDirectSaleMutate(saleData);
@@ -378,7 +382,14 @@ const Caisse: React.FC = () => {
 
     const handleRecordPayment = () => {
         if (isRecordingPayment || !loadedOrder || !isPaymentAmountValid || !selectedPaymentMethod || (requiresAccount && !selectedBankAccountId)) return;
-        recordPaymentMutate({ orderId: loadedOrder.id, amount: amountToCollect, paymentMethod: selectedPaymentMethod, bankAccountId: isBankingPayment ? selectedBankAccountId : undefined, cashRegisterId: isCashPayment ? selectedBankAccountId : undefined, transactionReference: transactionReference || undefined });
+        recordPaymentMutate({
+            orderId: loadedOrder.id,
+            amount: amountToCollect,
+            paymentMethod: selectedPaymentMethod,
+            bankAccountId: isBankingPayment || (isMobilePayment && selectedBankAccountId) ? selectedBankAccountId : undefined,
+            cashRegisterId: isCashPayment ? selectedBankAccountId : undefined,
+            transactionReference: transactionReference || undefined,
+        });
     };
     
     // --- MODE SWITCHING & GENERAL LOGIC ---
@@ -387,9 +398,28 @@ const Caisse: React.FC = () => {
         setLoadedOrder(null);
         setPaymentAmount('');
         setOperationSuccess(false);
+        setLastSettledOrderId(null);
         setSelectedPaymentMethod(null);
         setSelectedBankAccountId('');
         setTransactionReference('');
+    };
+
+    const handleIssueAndPrintInvoice = async () => {
+        if (!lastSettledOrderId || isPrintingInvoice) return;
+        setIsPrintingInvoice(true);
+        try {
+            const existing = await getInvoices({ orderId: lastSettledOrderId, page: 1, limit: 1 });
+            const invoice = existing.data[0] ?? (await issueInvoice(lastSettledOrderId));
+            await downloadInvoicePdf(invoice);
+            toast.success(t('fiscalInvoice.issued'), invoice.invoiceNumber);
+        } catch (err: any) {
+            toast.error(
+                t('fiscalInvoice.error'),
+                err?.response?.data?.message || t('fiscalInvoice.error'),
+            );
+        } finally {
+            setIsPrintingInvoice(false);
+        }
     };
     
     const handleClientSelected = (contact: Contact) => {
@@ -413,14 +443,28 @@ const Caisse: React.FC = () => {
     ];
     
     const renderSuccessMessage = () => (
-        <div className="h-full flex flex-col items-center justify-center text-green-600">
+        <div className="h-full flex flex-col items-center justify-center text-green-600 text-center px-4">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             <p className="font-bold mt-2">{mode === 'new_sale' ? t('cashRegister.paymentSuccess') : t('cashRegister.loadedOrder.paymentSuccess')}</p>
-            {mode === 'payment' && (
-                <button onClick={handleStartNewSale} className="mt-4 px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {lastSettledOrderId && (
+                    <button
+                        type="button"
+                        onClick={handleIssueAndPrintInvoice}
+                        disabled={isPrintingInvoice}
+                        className="px-4 py-2 bg-[#c6e911] text-slate-900 font-semibold text-xs rounded-lg hover:bg-[#adc40f] transition-colors disabled:opacity-50"
+                    >
+                        {isPrintingInvoice ? '...' : t('fiscalInvoice.download')}
+                    </button>
+                )}
+                <button
+                    type="button"
+                    onClick={handleStartNewSale}
+                    className="px-4 py-2 bg-slate-800 text-white font-semibold text-xs rounded-lg hover:bg-slate-900 transition-colors"
+                >
                     {t('cashRegister.loadedOrder.newSale')}
                 </button>
-            )}
+            </div>
         </div>
     );
     
@@ -681,18 +725,18 @@ const Caisse: React.FC = () => {
                             <div>
                                 <p className="font-semibold text-xs mb-1.5">{t('cashRegister.paymentMethod')}</p>
                                 {fixedPaymentMethod ? <p className="text-sm">{t(`payment.${fixedPaymentMethod}`)}</p> : <div className="grid grid-cols-3 gap-1.5">{paymentMethods.map(method => <button key={method.id} onClick={() => { setSelectedPaymentMethod(method.id as CustomerPaymentMethod); setSelectedBankAccountId(''); setTransactionReference(''); }} className={`flex flex-col items-center justify-center text-center space-y-1 p-1.5 rounded-lg border transition-all h-16 ${selectedPaymentMethod === method.id ? 'border-[#c6e911] bg-[#c6e911]/10 font-bold' : 'border-slate-200 bg-white hover:border-slate-300'}`}>{method.icon}<span className="text-[11px] font-medium leading-tight">{method.label}</span></button>)}</div>}
-                                {requiresAccount && (
+                                {(requiresAccount || isMobilePayment) && (
                                     <div className="mt-2.5 space-y-2">
                                         <div>
                                             <ErpSelect
-                                                label={isCashPayment ? t('cashRegister.cashAccount') : t('cashRegister.bankAccount')}
-                                                required
+                                                label={isCashPayment ? t('cashRegister.cashAccount') : isMobilePayment ? `${t('cashRegister.bankAccount')} (optionnel)` : t('cashRegister.bankAccount')}
+                                                required={requiresAccount}
                                                 value={selectedBankAccountId}
                                                 onChange={(val) => setSelectedBankAccountId(val)}
                                                 options={[
                                                     { value: '', label: isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount') },
                                                     ...bankAccounts
-                                                        .filter(acc => acc.accountType === (isCashPayment ? 'CASH_REGISTER' : 'BANQUE'))
+                                                        .filter(acc => isCashPayment ? acc.accountType === 'CASH_REGISTER' : isMobilePayment ? true : acc.accountType === 'BANQUE')
                                                         .map(acc => ({ value: acc.id, label: acc.accountName })),
                                                 ]}
                                                 placeholder={isCashPayment ? t('cashRegister.selectCashAccount') : t('cashRegister.selectBankAccount')}
@@ -700,20 +744,22 @@ const Caisse: React.FC = () => {
                                                 className="w-full"
                                             />
                                         </div>
-                                        {isBankingPayment && <>
+                                        {(isBankingPayment || isMobilePayment) && <>
 <div>
                                             <label className="block text-xs font-semibold text-slate-700 mb-1">Référence de transaction</label>
                                             <input
                                                 type="text"
-                                                placeholder="N° chèque, ref virement, etc."
+                                                placeholder={isMobilePayment ? "ID transaction Mobile Money / PayCAAP" : "N° chèque, ref virement, etc."}
                                                 value={transactionReference}
                                                 onChange={e => setTransactionReference(e.target.value)}
                                                 className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#c6e911] focus:border-transparent"
                                             />
                                         </div>
-                                        <p className="text-[10px] text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-1">
-                                            ⚠️ Cette transaction sera créée en attente de validation par le Super Admin.
-                                        </p>
+                                        {isBankingPayment && (
+                                            <p className="text-[10px] text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                                                ⚠️ Cette transaction sera créée en attente de validation par le Super Admin.
+                                            </p>
+                                        )}
 </>}
                                     </div>
                                 )}

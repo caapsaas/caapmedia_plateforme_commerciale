@@ -13,8 +13,9 @@ export type OutboxEventType =
   | 'TREASURY_INCOME'
   | 'TREASURY_EXPENSE'
   | 'TREASURY_TRANSFER'
-  // Ventes
+  // Ventes & Facturation client
   | 'SALE_PAID'
+  | 'CUSTOMER_CREDIT_NOTE'
   // Dépenses
   | 'EXPENSE_RECORD'
   | 'EXPENSE_RECORD_PAYMENT'
@@ -45,6 +46,8 @@ export interface AccountingOutboxPayload {
   expenseCategory?: ExpenseCategory;
   withTva?: boolean;
   taxAmount?: number;
+  airAmount?: number;
+  tvaRetainedAmount?: number;
   feesAmount?: number;
   declaredAmount?: number;
   receivedAmount?: number;

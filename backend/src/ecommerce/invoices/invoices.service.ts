@@ -3,12 +3,14 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   ClientType,
   CustomerInvoiceStatus,
   FiscalDocType,
   MarginApprovalStatus,
+  NotificationType,
   OrderStatus,
   PaymentStatus,
   Prisma,
@@ -27,6 +29,8 @@ import {
   resolveScopeContext,
   withSubsidiaryScope,
 } from '../../common/utils/subsidiary-scope';
+import { NotificationDispatcherService } from '../../notifications/notification-dispatcher.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { allocateProportionally } from '../discount.util';
 import { getNetToPay } from '../taxes/withholdings';
 import { FindInvoicesDto } from './dto/find-invoices.dto';
@@ -69,6 +73,8 @@ export class InvoicesService {
     private readonly prisma: PrismaService,
     private readonly outbox: AccountingOutboxService,
     private readonly audit: SystemAuditService,
+    @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly dispatcher?: NotificationDispatcherService,
   ) {}
 
   async issueFromOrder(orderId: string, user: JwtUser) {
@@ -91,6 +97,7 @@ export class InvoicesService {
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
+      await this.notifyInvoiceIssued(invoice);
       return this.present(invoice);
     } catch (error) {
       if (
@@ -297,6 +304,8 @@ export class InvoicesService {
         operationDate: invoice.issuedAt.toISOString(),
         amount: invoice.totalTtc.toNumber(),
         taxAmount: invoice.taxAmount.toNumber(),
+        airAmount: invoice.airAmount.toNumber(),
+        tvaRetainedAmount: invoice.tvaRetainedAmount.toNumber(),
         description: `Facture ${invoiceNumber}`,
         sourceId: id,
       },
@@ -314,5 +323,71 @@ export class InvoicesService {
       },
       tx,
     );
+  }
+
+  private async notifyInvoiceIssued(invoice: InvoiceWithDetails) {
+    if (!this.notifications && !this.dispatcher) return;
+    try {
+      const contact = this.prisma.contact?.findUnique
+        ? await this.prisma.contact.findUnique({
+            where: { id: invoice.customerId },
+            select: { id: true, contactName: true, email: true, phone: true },
+          })
+        : null;
+      if (this.dispatcher && contact) {
+        await this.dispatcher.notifyCustomerMilestone({
+          contactId: contact.id,
+          recipientName: contact.contactName,
+          email: contact.email,
+          phone: contact.phone,
+          orderId: invoice.orderId,
+          type: NotificationType.INVOICE_ISSUED,
+          title: `Facture ${invoice.invoiceNumber} disponible`,
+          message: `Votre facture ${invoice.invoiceNumber} d’un montant net à payer de ${invoice.netToPay.toString()} FCFA a été émise.`,
+          event: 'invoice.issued',
+          ctaLabel: 'Télécharger ma facture',
+          ctaPath: '/account',
+          extraData: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber },
+        });
+      }
+      if (this.notifications) {
+        await Promise.all([
+          this.notifications.notifyUsersByRole(
+            invoice.subsidiaryId,
+            UserRole.CAISSIER,
+            {
+              title: 'Facture définitive émise',
+              message: `La facture ${invoice.invoiceNumber} (${invoice.customerName}) a été générée.`,
+              type: NotificationType.INVOICE_ISSUED,
+              orderId: invoice.orderId,
+              data: {
+                event: 'invoice.issued',
+                invoiceId: invoice.id,
+                orderId: invoice.orderId,
+                subsidiaryId: invoice.subsidiaryId,
+              },
+            },
+          ),
+          this.notifications.notifyUsersByRole(
+            invoice.subsidiaryId,
+            UserRole.COMMERCIAL,
+            {
+              title: 'Facture définitive émise',
+              message: `La facture ${invoice.invoiceNumber} (${invoice.customerName}) a été générée.`,
+              type: NotificationType.INVOICE_ISSUED,
+              orderId: invoice.orderId,
+              data: {
+                event: 'invoice.issued',
+                invoiceId: invoice.id,
+                orderId: invoice.orderId,
+                subsidiaryId: invoice.subsidiaryId,
+              },
+            },
+          ),
+        ]);
+      }
+    } catch {
+      // Les erreurs de notification ne doivent pas bloquer l'émission de facture.
+    }
   }
 }

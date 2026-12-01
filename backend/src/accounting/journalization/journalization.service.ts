@@ -11,6 +11,7 @@ export type OperationSource =
   | 'TREASURY_EXPENSE'
   | 'TREASURY_TRANSFER'
   | 'SALE_PAID'
+  | 'CUSTOMER_CREDIT_NOTE'
   | 'EXPENSE_RECORD'
   | 'EXPENSE_RECORD_PAYMENT'
   | 'SUPPLIER_DEBT_PAYMENT'
@@ -39,6 +40,8 @@ export interface JournalizationContext {
   expenseCategory?: ExpenseCategory; // pour dépenses : catégorie SYSCOHADA
   withTva?: boolean; // inclure TVA dans l'écriture
   taxAmount?: number; // vente : TVA réellement facturée (absente = aucune TVA)
+  airAmount?: number; // vente / avoir : acompte impôt sur revenu retenu à la source
+  tvaRetainedAmount?: number; // vente / avoir : TVA retenue à la source
   feesAmount?: number; // frais bancaires / opérateur retenus sur encaissement différé
   declaredAmount?: number; // remise de caisse avec écart : montant déclaré caisse
   receivedAmount?: number; // remise de caisse avec écart : montant compté coffre
@@ -291,31 +294,65 @@ export class JournalizationService {
         };
       }
 
-      // ── VENTE CLIENT (PAYÉE) ────────────────────────────────────────
-      case 'SALE_PAID': {
-        const tvaAmount = ctx.taxAmount ?? 0;
-        const lines: BuiltLine[] = [
-          {
-            accountNumber: mappings['SALES_CLIENT'] || '411000',
-            description: 'Vente client',
-            debitAmount: amount,
-            creditAmount: 0,
-          },
-          {
-            accountNumber: mappings['SALES_REVENUE'] || '706000',
-            description: 'Produit HT',
-            debitAmount: 0,
-            creditAmount: amount - tvaAmount,
-          },
-        ];
-        if (tvaAmount > 0) {
+      // ── VENTE CLIENT / AVOIR CLIENT (avec TVA et retenues DGI) ──────
+      case 'SALE_PAID':
+      case 'CUSTOMER_CREDIT_NOTE': {
+        const isCreditNote = sourceType === 'CUSTOMER_CREDIT_NOTE';
+        const tvaAmount = Math.max(0, Number(ctx.taxAmount ?? 0));
+        const airAmount = Math.max(0, Number(ctx.airAmount ?? 0));
+        const tvaRetainedAmount = Math.max(0, Number(ctx.tvaRetainedAmount ?? 0));
+        const clientAmount = Math.max(0, amount - airAmount - tvaRetainedAmount);
+        const revenueHt = Math.max(0, amount - tvaAmount);
+
+        const pushLine = (
+          accountNumber: string,
+          description: string,
+          isReceivableSide: boolean,
+          value: number,
+        ) => {
+          if (value <= 0) return;
+          const isDebit = isCreditNote ? !isReceivableSide : isReceivableSide;
           lines.push({
-            accountNumber: mappings['TVA_COLLECTEE'] || '443100',
-            description: 'TVA collectée',
-            debitAmount: 0,
-            creditAmount: tvaAmount,
+            accountNumber,
+            description,
+            debitAmount: isDebit ? value : 0,
+            creditAmount: isDebit ? 0 : value,
           });
-        }
+        };
+
+        const lines: BuiltLine[] = [];
+        pushLine(
+          mappings['SALES_CLIENT'] || '411000',
+          isCreditNote ? 'Avoir client' : 'Vente client',
+          true,
+          clientAmount,
+        );
+        pushLine(
+          mappings['AIR_CLIENT'] || '446000',
+          isCreditNote ? 'Régularisation AIR client' : 'AIR retenu par client',
+          true,
+          airAmount,
+        );
+        pushLine(
+          mappings['TVA_RETENUE_CLIENT'] || '447500',
+          isCreditNote ? 'Régularisation TVA retenue' : 'TVA retenue à la source',
+          true,
+          tvaRetainedAmount,
+        );
+        pushLine(
+          isCreditNote
+            ? mappings['SALES_CREDIT_NOTE'] || mappings['SALES_REVENUE'] || '706000'
+            : mappings['SALES_REVENUE'] || '706000',
+          isCreditNote ? 'Avoir sur produit HT' : 'Produit HT',
+          false,
+          revenueHt,
+        );
+        pushLine(
+          mappings['TVA_COLLECTEE'] || '443100',
+          isCreditNote ? 'TVA collectée à déduire' : 'TVA collectée',
+          false,
+          tvaAmount,
+        );
         return { journalCode: 'JV', lines };
       }
 

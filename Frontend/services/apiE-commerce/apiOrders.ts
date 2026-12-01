@@ -15,7 +15,20 @@ export const getFixedOrderPaymentMethod = (method?: CustomerPaymentMethod | null
         : null;
 
 export const getOrderOutstandingAmount = (order: Order) =>
-    Math.round((getNetToPay(order) - order.amountPaid) * 100) / 100;
+    Math.max(0, Math.round((getNetToPay(order) - order.amountPaid - (order.creditedAmount ?? 0)) * 100) / 100);
+
+export interface SettleReceivablesPayload {
+    allocations: Array<{ orderId: string; amount: number }>;
+    paymentMethod: CustomerPaymentMethod;
+    bankAccountId?: string;
+    cashRegisterId?: string;
+    transactionReference?: string;
+}
+
+export const settleReceivables = async (payload: SettleReceivablesPayload) => {
+    const { data } = await api.post('/ecommerce/orders/settle-receivables', payload);
+    return data;
+};
 
 export interface PaymentAccount { id: string; accountName: string; accountType: string }
 

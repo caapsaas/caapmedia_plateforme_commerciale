@@ -58,7 +58,7 @@ export interface FindAllSalesDto {
  * Crée une nouvelle vente directe (vente au comptoir).
  * @param saleData - Les données de la vente à créer.
  */
-export const createDirectSale = async (saleData: CreateDirectSaleDto): Promise<{ message: string }> => {
+export const createDirectSale = async (saleData: CreateDirectSaleDto): Promise<{ message: string; orderId?: string }> => {
     const { data } = await api.post('/ecommerce/sales/direct', saleData);
     return data;
 };

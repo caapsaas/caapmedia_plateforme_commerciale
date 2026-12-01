@@ -214,6 +214,7 @@ const Sidebar: React.FC = () => {
                 icon: <IconWallet className="h-5 w-5" />,
               }] : []),
               { to: '/dashboard/finance', label: t('sidebar.finance'), icon: <IconFinance className="h-5 w-5" /> },
+              { to: '/dashboard/credit-history', label: t('sidebar.creditHistory'), icon: <IconCurrency className="h-5 w-5" /> },
               { to: '/dashboard/financial-history', label: t('sidebar.financialHistory'), icon: <IconTrendingUp className="h-5 w-5" /> },
               { to: '/dashboard/accountings', label: 'Comptabilité', icon: <IconAccounting className="h-5 w-5" /> },
               ...(isHeadquarterAdminUser ? [{
@@ -292,6 +293,7 @@ const Sidebar: React.FC = () => {
               { to: '/dashboard/caisse', label: t('sidebar.cashRegister'), icon: <IconCashRegister className="h-5 w-5" /> },
               { to: '/dashboard/cashier-receipts', label: t('cashierReceipts.title'), icon: <IconCurrency className="h-5 w-5" /> },
               { to: '/dashboard/sales', label: t('sidebar.transactions'), icon: <IconSales className="h-5 w-5" /> },
+              { to: '/dashboard/credit-history', label: t('sidebar.creditHistory'), icon: <IconCurrency className="h-5 w-5" /> },
               { to: '/dashboard/finance', label: t('cashRemittance.title'), icon: <IconCash className="h-5 w-5" /> },
             ],
           },
@@ -357,6 +359,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <IconFinance className="h-5 w-5" />,
             items: [
               { to: '/dashboard/finance', label: t('sidebar.finance'), icon: <IconFinance className="h-5 w-5" /> },
+              { to: '/dashboard/credit-history', label: t('sidebar.creditHistory'), icon: <IconCurrency className="h-5 w-5" /> },
               { to: '/dashboard/financial-history', label: t('sidebar.financialHistory'), icon: <IconTrendingUp className="h-5 w-5" /> },
               { to: '/dashboard/accountings', label: 'Comptabilité', icon: <IconAccounting className="h-5 w-5" /> },
             ],

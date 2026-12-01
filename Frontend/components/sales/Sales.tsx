@@ -1,4 +1,5 @@
 import InvoicesList from './InvoicesList';
+import CreditNotesList from './CreditNotesList';
 import { getNetToPay } from '../../utils/netToPay';
 import { isSuperAdmin as hasSuperAdminRole } from '../../utils/isSuperAdmin';
 import { useOrderNotificationSelection } from '../../hooks/useOrderNotificationSelection';
@@ -61,7 +62,7 @@ import { PageHeader, TabBar } from '../ui';
 // temps de la requête pour enrichir la réponse API (qui ne renvoie pas tous
 // les champs calculés côté client) sans risque de race condition (voir ref
 // lastOrderDataRef ci-dessous).
-type SalesTab = "history" | "new" | "invoices";
+type SalesTab = "history" | "new" | "invoices" | "creditNotes";
 
 type SalesRepOrderPayload = {
   customerId?: string;
@@ -465,11 +466,13 @@ const Sales: React.FC = () => {
             { value: "history", label: t("myOrders.historyTab") },
             ...(hasGlobalScope ? [] : [{ value: "new" as const, label: t("myOrders.newOrderTab") }]),
             { value: "invoices", label: t("fiscalInvoice.tab") },
+            { value: "creditNotes", label: t("creditNote.tab") },
           ]}
         />
       </PageHeader>
 
       {activeTab === "invoices" && <InvoicesList />}
+      {activeTab === "creditNotes" && <CreditNotesList />}
 
       {activeTab === "history" && (
         <div className="space-y-5">
