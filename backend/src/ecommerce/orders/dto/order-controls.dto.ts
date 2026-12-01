@@ -1,11 +1,13 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
 } from 'class-validator';
+import { ProductionPauseReason, ProductionStatus } from '@prisma/client';
 
 const MAX_REASON_LENGTH = 500;
 const trim = ({ value }: { value: unknown }) =>
@@ -38,4 +40,34 @@ export class BatResponseDto {
   @IsString()
   @MaxLength(MAX_REASON_LENGTH)
   reason?: string;
+}
+
+export class OrderRevisionDto extends WaiveDepositDto {}
+
+export class DemoteProductionDto extends WaiveDepositDto {
+  @IsEnum(ProductionStatus)
+  productionStatus: ProductionStatus;
+}
+
+export class PauseOrderDto extends WaiveDepositDto {
+  @IsEnum(ProductionPauseReason)
+  pauseReasonType: ProductionPauseReason;
+}
+
+export class ResumeOrderDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(MAX_REASON_LENGTH)
+  note?: string;
+}
+
+export class ReassignStepMachineDto extends WaiveDepositDto {
+  @IsString()
+  @IsNotEmpty()
+  orderItemStepId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  newEquipmentId: string;
 }

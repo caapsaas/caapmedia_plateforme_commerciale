@@ -22,7 +22,12 @@ import {
 import { RoleGuard } from '../../common/auth/role/role.guard';
 import {
   BatResponseDto,
+  DemoteProductionDto,
   MarginDecisionDto,
+  OrderRevisionDto,
+  PauseOrderDto,
+  ReassignStepMachineDto,
+  ResumeOrderDto,
   WaiveDepositDto,
 } from './dto/order-controls.dto';
 import { OrderControlsService } from './order-controls.service';
@@ -89,5 +94,67 @@ export class OrderControlsController {
     @Req() req: { user: { id: string } },
   ) {
     return this.controls.respondToBatAsCustomer(id, dto, req.user);
+  }
+
+  @Patch(':id/send-revision')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR)
+  sendToRevision(
+    @Param('id') id: string,
+    @Body() dto: OrderRevisionDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    return this.controls.sendToRevision(id, dto.reason, req.user);
+  }
+
+  @Patch(':id/resubmit-revision')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.CAISSIER)
+  resubmitFromRevision(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    return this.controls.resubmitFromRevision(id, req.user);
+  }
+
+  @Patch(':id/production-demote')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR)
+  demoteProduction(
+    @Param('id') id: string,
+    @Body() dto: DemoteProductionDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    return this.controls.demoteProductionStage(id, dto, req.user);
+  }
+
+  @Patch(':id/pause')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR)
+  pauseOrder(
+    @Param('id') id: string,
+    @Body() dto: PauseOrderDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    return this.controls.pauseOrder(id, dto, req.user);
+  }
+
+  @Patch(':id/resume')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR)
+  resumeOrder(
+    @Param('id') id: string,
+    @Body() dto: ResumeOrderDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    return this.controls.resumeOrder(id, dto, req.user);
+  }
+
+  @Patch(':id/reassign-machine')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR)
+  reassignMachine(
+    @Param('id') id: string,
+    @Body() dto: ReassignStepMachineDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    return this.controls.reassignStepMachine(id, dto, req.user);
   }
 }

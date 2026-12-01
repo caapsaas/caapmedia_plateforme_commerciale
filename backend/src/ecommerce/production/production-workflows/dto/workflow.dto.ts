@@ -12,7 +12,6 @@ import {
 import { Type } from 'class-transformer';
 
 export class WorkflowStepDto {
-  // Equipment.id est un id préfixé custom (EQP-xxx), pas un UUID.
   @IsString()
   @IsNotEmpty()
   equipmentId: string;
@@ -31,11 +30,13 @@ export class CreateWorkflowDto {
   @IsString()
   description?: string;
 
-  // Item.id est un id préfixé custom (PRD-xxx), jamais un UUID — @IsUUID()
-  // le rejetait systématiquement en 400.
   @IsOptional()
   @IsString()
   itemId?: string;
+
+  @IsOptional()
+  @IsString()
+  subsidiaryId?: string | null;
 
   @IsOptional()
   @IsBoolean()
@@ -60,6 +61,10 @@ export class UpdateWorkflowDto {
   @IsOptional()
   @IsString()
   itemId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  subsidiaryId?: string | null;
 
   @IsOptional()
   @IsBoolean()

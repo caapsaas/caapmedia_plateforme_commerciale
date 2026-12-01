@@ -9,6 +9,7 @@ import { TaxesModule } from './taxes/taxes.module';
 import { SalesModule } from './sales/sales.module';
 import { ProductionModule } from './production/production.module';
 import { StorefrontContactModule } from './contact/contact.module';
+import { SavModule } from './sav/sav.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { StorefrontContactModule } from './contact/contact.module';
     SalesModule,
     ProductionModule,
     StorefrontContactModule,
+    SavModule,
   ],
 })
 export class EcommerceModule {}

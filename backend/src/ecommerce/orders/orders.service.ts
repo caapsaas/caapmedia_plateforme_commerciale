@@ -161,6 +161,15 @@ export class OrdersService {
             marginStatus: order.marginStatus,
             marginApprovalReason: order.marginApprovalReason,
             marginAlertOverMax: order.marginAlertOverMax,
+            revisionReason: order.revisionReason ?? null,
+            revisedAt: order.revisedAt ?? null,
+            isPaused: Boolean(order.isPaused),
+            pauseReasonType: order.pauseReasonType ?? null,
+            pauseReason: order.pauseReason ?? null,
+            pausedAt: order.pausedAt ?? null,
+            resumedAt: order.resumedAt ?? null,
+            savTickets: order.savTickets ?? [],
+            raciMatrix: order.raciMatrix ?? null,
           }
         : {}),
       globalDiscount: Number(order.globalDiscount ?? 0),
@@ -172,8 +181,10 @@ export class OrdersService {
       promisedDeliveryDate: order.promisedDeliveryDate,
       creditedAmount: Array.isArray(order.customerCreditNotes)
         ? order.customerCreditNotes
-            .filter((cn: { status: string; settlementMode?: string }) =>
-              cn.status === 'ISSUED' && cn.settlementMode === 'REDUCE_RECEIVABLE',
+            .filter(
+              (cn: { status: string; settlementMode?: string }) =>
+                cn.status === 'ISSUED' &&
+                cn.settlementMode === 'REDUCE_RECEIVABLE',
             )
             .reduce(
               (sum: number, cn: { totalCredit: unknown }) =>
@@ -186,7 +197,16 @@ export class OrdersService {
       paymentMethod:
         (order as { paymentMethod?: CustomerPaymentMethod | null })
           .paymentMethod ?? null,
-      productionHistory: order.productionHistory ?? [],
+      // L'historique interne contient des motifs et l'identité du personnel.
+      productionHistory:
+        audience === 'staff'
+          ? (order.productionHistory ?? [])
+          : (order.productionHistory ?? []).map(
+              (entry: { status: ProductionStatus; changeDate: Date }) => ({
+                status: entry.status,
+                changeDate: entry.changeDate,
+              }),
+            ),
       deliveries:
         (order as { deliveries?: RecordedDelivery[] }).deliveries ?? [],
       orderItems: (order.orderItems ?? []).map((item: any) => ({
@@ -1170,6 +1190,10 @@ export class OrdersService {
             id: generateId(ID_PREFIXES.ORDERPRODUCTIONHISTORY),
             orderId: id,
             status: updateDto.productionStatus,
+            fromStatus: order.productionStatus,
+            eventType: 'STEP_ADVANCE',
+            actorId: user.id,
+            actorName: user.email,
           },
         });
 
@@ -1690,6 +1714,8 @@ export class OrdersService {
         },
       },
       productionHistory: { orderBy: { changeDate: 'asc' } as const },
+      savTickets: { orderBy: { createdAt: 'desc' } as const },
+      raciMatrix: { select: { id: true, title: true } },
       customerCreditNotes: {
         where: { status: 'ISSUED' as const },
         select: { totalCredit: true, status: true, settlementMode: true },

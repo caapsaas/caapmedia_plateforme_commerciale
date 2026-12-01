@@ -130,10 +130,12 @@ export class OrderNotificationsService {
     if (status === previousStatus) return;
     const labels: Record<OrderStatus, string> = {
       PENDING_VALIDATION: 'en attente de validation',
+      NEEDS_REVISION: 'à corriger (retour commercial)',
       NEW: 'nouvelle',
       IN_PRODUCTION: 'en production',
       PENDING_DELIVERY: 'prête pour la livraison',
       DELIVERED: 'livrée',
+      SAV: 'en service après-vente (SAV)',
       COMPLETED: 'terminée',
       CANCELLED: 'annulée',
     };
