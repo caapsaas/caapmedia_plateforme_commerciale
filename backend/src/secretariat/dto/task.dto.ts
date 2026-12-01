@@ -1,10 +1,4 @@
-import {
-  IsString,
-  IsEnum,
-  IsOptional,
-  IsDateString,
-  IsNotEmpty,
-} from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
 import { SecretariatTaskStatus } from '@prisma/client';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
@@ -24,6 +18,18 @@ export class CreateSecretariatTaskDto {
   @IsOptional()
   @IsString()
   assignedToId?: string;
+
+  @IsOptional()
+  @IsString()
+  meetingId?: string;
+
+  @IsOptional()
+  @IsString()
+  decisionKey?: string;
+
+  @IsOptional()
+  @IsString()
+  projectId?: string;
 
   @IsOptional()
   @IsString()
@@ -64,4 +70,8 @@ export class SearchSecretariatTasksDto extends PaginationQueryDto {
   @IsOptional()
   @IsDateString()
   dueDate?: string;
+
+  @IsOptional()
+  @IsString()
+  meetingId?: string;
 }

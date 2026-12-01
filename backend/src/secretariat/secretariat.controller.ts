@@ -41,7 +41,10 @@ import { UpdateCompanyDocumentDto } from './dto/update-company-document.dto';
 import { SearchCompanyDocumentsDto } from './dto/search-company-documents.dto';
 import { PaginationQueryDto } from '../common/pagination/dto/pagination-query.dto';
 import {
+  ConvertDecisionToTaskDto,
   CreateMeetingDto,
+  SendMeetingInvitationsDto,
+  UpdateMeetingAttendanceDto,
   UpdateMeetingDto,
   SearchMeetingsDto,
 } from './dto/meeting.dto';
@@ -160,6 +163,82 @@ export class SecretariatController {
   }
 
   @Roles(UserRole.SECRETARY, UserRole.ADMIN)
+  @Post('documents/:id/versions')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: secretariatDestination,
+        filename: (_req, file, cb) => {
+          const uniqueSuffix =
+            Date.now() + '-' + Math.round(Math.random() * 1e9);
+          cb(null, `v-${uniqueSuffix}${extname(file.originalname)}`);
+        },
+      }),
+      fileFilter: (_req, file, cb) => {
+        if (
+          !file.originalname.match(/\.(pdf|doc|docx|xlsx|xls|jpg|png|txt)$/)
+        ) {
+          return cb(
+            new BadRequestException(
+              'Seuls PDF, DOC, DOCX, XLSX, XLS, JPG, PNG, TXT autorisés',
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  async addDocumentVersion(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body('changeNote') changeNote: string | undefined,
+    @Req() req,
+  ) {
+    return this.secretariatService.addDocumentVersion(
+      id,
+      file,
+      changeNote,
+      req.user,
+    );
+  }
+
+  @Roles(
+    UserRole.SECRETARY,
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.PURCHASING_MANAGER,
+    UserRole.PRODUCTION_DIRECTOR,
+    UserRole.HR_MANAGER,
+    UserRole.COMMERCIAL,
+    UserRole.CAISSIER,
+  )
+  @Get('documents/:id/versions')
+  async getDocumentVersions(@Param('id') id: string, @Req() req) {
+    return this.secretariatService.getDocumentVersions(id, req.user);
+  }
+
+  @Roles(
+    UserRole.SECRETARY,
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.PURCHASING_MANAGER,
+    UserRole.PRODUCTION_DIRECTOR,
+    UserRole.HR_MANAGER,
+    UserRole.COMMERCIAL,
+    UserRole.CAISSIER,
+  )
+  @Get('documents/vault')
+  async getVaultDocuments(
+    @Query() query: SearchCompanyDocumentsDto,
+    @Req() req,
+  ) {
+    const ctx = resolveScopeContext(req.user);
+    return this.secretariatService.searchCompanyDocuments(query, ctx, req.user);
+  }
+
+  @Roles(UserRole.SECRETARY, UserRole.ADMIN)
   @Delete('documents/:id')
   async deleteCompanyDocument(@Param('id') id: string, @Req() req) {
     return this.secretariatService.deleteCompanyDocument(id, req.user);
@@ -241,6 +320,52 @@ export class SecretariatController {
   }
 
   @Roles(UserRole.SECRETARY, UserRole.ADMIN)
+  @Post('meetings/:id/lock-pv')
+  async lockMeetingPv(@Param('id') id: string, @Req() req: Request) {
+    return this.meetingReports.lockPv(id, req.user as Request['user'] & { id: string });
+  }
+
+  @Roles(UserRole.SECRETARY, UserRole.ADMIN)
+  @Post('meetings/:id/invite')
+  async sendMeetingInvitations(
+    @Param('id') id: string,
+    @Body() dto: SendMeetingInvitationsDto,
+    @Req() req,
+  ) {
+    return this.secretariatService.resendMeetingInvitations(
+      id,
+      req.user,
+      dto?.employeeIds,
+    );
+  }
+
+  @Roles(UserRole.SECRETARY, UserRole.ADMIN)
+  @Patch('meetings/:id/attendance')
+  async updateMeetingAttendance(
+    @Param('id') id: string,
+    @Body() dto: UpdateMeetingAttendanceDto,
+    @Req() req,
+  ) {
+    return this.secretariatService.updateMeetingAttendance(id, dto, req.user);
+  }
+
+  @Roles(UserRole.SECRETARY, UserRole.ADMIN)
+  @Post('meetings/:id/decisions/:decisionId/convert-task')
+  async convertDecisionToTask(
+    @Param('id') id: string,
+    @Param('decisionId') decisionId: string,
+    @Body() dto: ConvertDecisionToTaskDto,
+    @Req() req,
+  ) {
+    return this.secretariatService.convertDecisionToTask(
+      id,
+      decisionId,
+      dto,
+      req.user,
+    );
+  }
+
+  @Roles(UserRole.SECRETARY, UserRole.ADMIN)
   @Post('meetings/:id/report')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -311,7 +436,16 @@ export class SecretariatController {
     return this.secretariatService.createSecretariatTask(dto, req.user);
   }
 
-  @Roles(UserRole.SECRETARY, UserRole.ADMIN)
+  @Roles(
+    UserRole.SECRETARY,
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.PURCHASING_MANAGER,
+    UserRole.PRODUCTION_DIRECTOR,
+    UserRole.HR_MANAGER,
+    UserRole.COMMERCIAL,
+    UserRole.CAISSIER,
+  )
   @Patch('tasks/:id')
   @UsePipes(new ValidationPipe({ transform: true })) // Validation auto du DTO (assignedToId optionnel pour mise à jour)
   async updateSecretariatTask(

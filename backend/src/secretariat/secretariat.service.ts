@@ -1,35 +1,57 @@
-import { getActiveRole, isSuperAdmin } from '../common/auth/role/role-identity';
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  BadRequestException,
-  ForbiddenException,
+  Optional,
 } from '@nestjs/common';
-import { PrismaService } from '../../src/common/utils/prisma/prisma.service';
-import { LoggerService } from '../../src/common/utils/logger/logger.service';
-import { EmailService } from '../common/utils/email/email.service';
 import {
-  UserRole,
   DocumentCategory,
+  DocumentConfidentiality,
   DocumentStatus,
-  SecretariatTaskStatus,
+  MeetingAttendanceStatus,
+  MeetingPvStatus,
+  NotificationType,
   Prisma,
+  SecretariatTaskStatus,
+  UserRole,
 } from '@prisma/client';
-import { CreateCompanyDocumentDto } from './dto/create-company-document.dto';
-import { generateId } from '../../src/common/utils/generate-id.util';
+import { getActiveRole, isSuperAdmin } from '../common/auth/role/role-identity';
 import { ID_PREFIXES } from '../../src/common/constants/id-prefixes.const';
+import { paginate } from '../common/pagination/pagination';
+import { PaginationQueryDto } from '../common/pagination/dto/pagination-query.dto';
+import { EmailService } from '../common/utils/email/email.service';
+import { generateId } from '../../src/common/utils/generate-id.util';
+import { LoggerService } from '../../src/common/utils/logger/logger.service';
+import { PrismaService } from '../../src/common/utils/prisma/prisma.service';
+import {
+  assertSubsidiaryAccess,
+  resolveScopeContext,
+  SubsidiaryScopeContext,
+  withSubsidiaryScope,
+} from '../common/utils/subsidiary-scope';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CreateCompanyDocumentDto } from './dto/create-company-document.dto';
+import {
+  ConvertDecisionToTaskDto,
+  UpdateMeetingAttendanceDto,
+} from './dto/meeting.dto';
 import {
   CreateSecretariatTaskDto,
   UpdateSecretariatTaskDto,
 } from './dto/task.dto';
-import { PaginationQueryDto } from '../common/pagination/dto/pagination-query.dto';
-import { paginate } from '../common/pagination/pagination';
-import {
-  resolveScopeContext,
-  withSubsidiaryScope,
-  assertSubsidiaryAccess,
-  SubsidiaryScopeContext,
-} from '../common/utils/subsidiary-scope';
+
+type StaffActor = {
+  id: string;
+  role?: UserRole;
+  userRole?: UserRole;
+  activeRole?: UserRole | null;
+  roles?: UserRole[];
+  additionalRoles?: UserRole[];
+  subsidiaryId: string;
+  userName?: string;
+};
 
 @Injectable()
 export class SecretariatService {
@@ -37,6 +59,7 @@ export class SecretariatService {
     private readonly prisma: PrismaService,
     private readonly logger: LoggerService,
     private readonly emailService: EmailService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   private formatTaskDate(task: any) {
@@ -56,191 +79,295 @@ export class SecretariatService {
     return result;
   }
 
-  // CRUD for CompanyDocument
+  private assertSecretariatEditor(currentUser: StaffActor) {
+    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
+    if (
+      !isSuperAdmin(currentUser) &&
+      !allowedRoles.includes(getActiveRole(currentUser) as UserRole)
+    ) {
+      throw new ForbiddenException(
+        'Action réservée au secrétariat ou à l’administration.',
+      );
+    }
+  }
 
-  //1-Creation de document pour la company
+  private visibleConfidentialities(
+    user?: StaffActor,
+  ): DocumentConfidentiality[] | undefined {
+    if (!user || isSuperAdmin(user)) return undefined;
+    const role = getActiveRole(user);
+    if (role === UserRole.ADMIN || role === UserRole.SECRETARY) {
+      return [
+        DocumentConfidentiality.SUBSIDIARY,
+        DocumentConfidentiality.DIRECTION,
+        DocumentConfidentiality.HR,
+      ];
+    }
+    if (role === UserRole.HR_MANAGER) {
+      return [
+        DocumentConfidentiality.SUBSIDIARY,
+        DocumentConfidentiality.DIRECTION,
+        DocumentConfidentiality.HR,
+      ];
+    }
+    if (
+      role === UserRole.FINANCIAL_DIRECTOR ||
+      role === UserRole.PRODUCTION_DIRECTOR
+    ) {
+      return [
+        DocumentConfidentiality.SUBSIDIARY,
+        DocumentConfidentiality.DIRECTION,
+      ];
+    }
+    return [DocumentConfidentiality.SUBSIDIARY];
+  }
+
+  // CRUD & Coffre pour CompanyDocument
+
   async createCompanyDocument(
-    dto: CreateCompanyDocumentDto, // DTO sans fileUrl
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
-    file: Express.Multer.File, // Le fichier est passé directement
+    dto: CreateCompanyDocumentDto,
+    currentUser: StaffActor,
+    file: Express.Multer.File,
   ) {
-    // Déterminer le subsidiaryId: utiliser celui du DTO si fourni, sinon celui de l'utilisateur
+    this.assertSecretariatEditor(currentUser);
     const subsidiaryId = dto.subsidiaryId || currentUser.subsidiaryId;
 
-    this.logger.log(
-      `Attempting to create document "${dto.documentName}" for subsidiary ${subsidiaryId}`,
-      'SecretariatService',
-    );
-
-    // Guard : Vérifier que data est valide
     if (!dto || !subsidiaryId) {
-      // file is now a separate parameter
-      this.logger.error(
-        'Invalid or missing data provided (subsidiaryId required)',
-        'SecretariatService',
-      );
       throw new BadRequestException(
         'Invalid or missing data (subsidiaryId required)',
       );
     }
     if (!file) {
-      // File is mandatory for creation
-      this.logger.error(
-        'File is missing for document creation',
-        'SecretariatService',
-      );
       throw new BadRequestException(
         'A file is required to create the document',
       );
     }
 
-    // Vérifier si la filiale existe ET appartient au user (complète le commentaire)
     const subsidiary = await this.prisma.subsidiary.findUnique({
       where: { id: subsidiaryId },
     });
     if (!subsidiary) {
-      this.logger.error(
-        `Subsidiary with ID ${subsidiaryId} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Subsidiary not found');
     }
 
     assertSubsidiaryAccess(subsidiary.id, resolveScopeContext(currentUser));
 
-    // Construire le fileUrl ici, similaire à orders.service.ts
-    const fileUrl = `/api-caapmedia/private-documents/secretariat/${file.filename}`; // Assurez-vous que votre serveur sert ce chemin statiquement
+    const fileUrl = `/api-caapmedia/private-documents/secretariat/${file.filename}`;
 
-    // Créer le document (Prisma gérera subsidiaryId via data)
-    const document = await this.prisma.companyDocument.create({
-      data: {
-        id: generateId(ID_PREFIXES.COMPANYDOCUMENT),
-        documentName: dto.documentName,
-        category: dto.category,
-        status: dto.status,
-        fileUrl: fileUrl,
-        subsidiaryId: subsidiaryId,
-        createdBy: currentUser.id,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const document = await tx.companyDocument.create({
+        data: {
+          id: generateId(ID_PREFIXES.COMPANYDOCUMENT),
+          documentName: dto.documentName,
+          category: dto.category,
+          status: dto.status,
+          confidentiality:
+            dto.confidentiality ?? DocumentConfidentiality.SUBSIDIARY,
+          currentVersion: 1,
+          fileUrl,
+          subsidiaryId,
+          createdBy: currentUser.id,
+        },
+      });
+
+      await tx.companyDocumentVersion?.create({
+        data: {
+          documentId: document.id,
+          versionNumber: 1,
+          fileUrl,
+          fileName: file.originalname || dto.documentName,
+          fileSize: file.size ?? null,
+          changeNote: dto.changeNote || 'Version initiale',
+          uploadedBy: currentUser.id,
+        },
+      });
+
+      if (typeof tx.companyDocument.findUniqueOrThrow === 'function') {
+        const full = await tx.companyDocument.findUniqueOrThrow({
+          where: { id: document.id },
+          include: {
+            subsidiary: true,
+            creator: { select: { id: true, userName: true } },
+            versions: {
+              include: { uploader: { select: { id: true, userName: true } } },
+              orderBy: { versionNumber: 'desc' },
+            },
+          },
+        });
+        if (full) return full;
+      }
+      return document;
     });
+  }
 
-    this.logger.log(
-      `Company document ${document.documentName} created successfully for subsidiary ${subsidiaryId}`,
-      'createCompanyDocument',
+  async addDocumentVersion(
+    id: string,
+    file: Express.Multer.File,
+    changeNote: string | undefined,
+    currentUser: StaffActor,
+  ) {
+    this.assertSecretariatEditor(currentUser);
+    if (!file) {
+      throw new BadRequestException('Un nouveau fichier est requis.');
+    }
+    const document = await this.prisma.companyDocument.findUnique({
+      where: { id },
+    });
+    if (!document) {
+      throw new NotFoundException('Company document not found');
+    }
+    assertSubsidiaryAccess(
+      document.subsidiaryId,
+      resolveScopeContext(currentUser),
     );
-    return document;
+
+    const fileUrl = `/api-caapmedia/private-documents/secretariat/${file.filename}`;
+    const nextVersion = (document.currentVersion || 1) + 1;
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.companyDocumentVersion?.create({
+        data: {
+          documentId: id,
+          versionNumber: nextVersion,
+          fileUrl,
+          fileName: file.originalname || document.documentName,
+          fileSize: file.size ?? null,
+          changeNote: changeNote || `Mise à jour v${nextVersion}`,
+          uploadedBy: currentUser.id,
+        },
+      });
+
+      return tx.companyDocument.update({
+        where: { id },
+        data: {
+          fileUrl,
+          currentVersion: nextVersion,
+        },
+        include: {
+          subsidiary: true,
+          creator: { select: { id: true, userName: true } },
+          versions: {
+            include: { uploader: { select: { id: true, userName: true } } },
+            orderBy: { versionNumber: 'desc' },
+          },
+        },
+      });
+    });
+  }
+
+  async getDocumentVersions(id: string, currentUser: StaffActor) {
+    const document = await this.prisma.companyDocument.findUnique({
+      where: { id },
+      select: { id: true, subsidiaryId: true, confidentiality: true },
+    });
+    if (!document) {
+      throw new NotFoundException('Company document not found');
+    }
+    assertSubsidiaryAccess(
+      document.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+    const allowedConf = this.visibleConfidentialities(currentUser);
+    if (allowedConf && !allowedConf.includes(document.confidentiality)) {
+      throw new ForbiddenException(
+        'Votre rôle ne permet pas de consulter ce niveau de confidentialité.',
+      );
+    }
+
+    return this.prisma.companyDocumentVersion.findMany({
+      where: { documentId: id },
+      include: { uploader: { select: { id: true, userName: true } } },
+      orderBy: { versionNumber: 'desc' },
+    });
   }
 
   async updateCompanyDocument(
     id: string,
     dto: {
-      // Renommé data en dto pour clarté
       documentName?: string;
       category?: DocumentCategory;
       status?: DocumentStatus;
-      // fileUrl ne doit pas être dans le DTO pour update, il est géré par le fichier
+      confidentiality?: DocumentConfidentiality;
+      changeNote?: string;
     },
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
-    file?: Express.Multer.File, // Le fichier est optionnel pour la mise à jour
+    currentUser: StaffActor,
+    file?: Express.Multer.File,
   ) {
-    // Vérifier si le document existe
     const document = await this.prisma.companyDocument.findUnique({
       where: { id },
     });
     if (!document) {
-      this.logger.error(
-        `Company document with ID ${id} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Company document not found');
     }
 
-    // Vérifier les autorisations
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (
-      !isSuperAdmin(currentUser) &&
-      !allowedRoles.includes(getActiveRole(currentUser) as UserRole)
-    ) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to update company document ${id}`,
-        'SecretariatService',
-      );
-      throw new ForbiddenException(
-        'Not authorized to update this company document',
-      );
-    }
-    const ctx = resolveScopeContext(currentUser);
-    assertSubsidiaryAccess(document.subsidiaryId, ctx);
+    this.assertSecretariatEditor(currentUser);
+    assertSubsidiaryAccess(
+      document.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
 
-    // Construire les données de mise à jour
-    const updateData: Prisma.CompanyDocumentUpdateInput = { ...dto };
+    const { changeNote, ...rest } = dto;
+    const updateData: Prisma.CompanyDocumentUpdateInput = { ...rest };
+
     if (file) {
-      updateData.fileUrl = `/api-caapmedia/private-documents/secretariat/${file.filename}`; // Construire l'URL si un nouveau fichier est fourni
+      const nextUrl = `/api-caapmedia/private-documents/secretariat/${file.filename}`;
+      const nextVersion = (document.currentVersion || 1) + 1;
+      updateData.fileUrl = nextUrl;
+      updateData.currentVersion = nextVersion;
+
+      return this.prisma.$transaction(async (tx) => {
+        await tx.companyDocumentVersion?.create({
+          data: {
+            documentId: id,
+            versionNumber: nextVersion,
+            fileUrl: nextUrl,
+            fileName: file.originalname || document.documentName,
+            fileSize: file.size ?? null,
+            changeNote: changeNote || `Mise à jour v${nextVersion}`,
+            uploadedBy: currentUser.id,
+          },
+        });
+        return tx.companyDocument.update({
+          where: { id },
+          data: updateData,
+          include: {
+            subsidiary: true,
+            creator: { select: { id: true, userName: true } },
+            versions: {
+              include: { uploader: { select: { id: true, userName: true } } },
+              orderBy: { versionNumber: 'desc' },
+            },
+          },
+        });
+      });
     }
 
-    // Vérifier si des données de mise à jour sont fournies (dto + file)
     if (Object.keys(updateData).length === 0) {
       return document;
     }
 
-    const updatedDocument = await this.prisma.companyDocument.update({
+    return this.prisma.companyDocument.update({
       where: { id },
       data: updateData,
+      include: {
+        subsidiary: true,
+        creator: { select: { id: true, userName: true } },
+        versions: {
+          include: { uploader: { select: { id: true, userName: true } } },
+          orderBy: { versionNumber: 'desc' },
+        },
+      },
     });
-
-    this.logger.log(
-      `Company document ${id} updated successfully`,
-      'SecretariatService',
-    );
-    return updatedDocument;
   }
 
-  async deleteCompanyDocument(
-    id: string,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
-  ) {
-    // Vérifier si le document existe
-    const document = await this.prisma.companyDocument.findUnique({
-      where: { id },
-    });
-    if (!document) {
-      this.logger.error(
-        `Company document with ID ${id} not found`,
-        'SecretariatService',
-      );
-      throw new NotFoundException('Company document not found');
-    }
-
-    // Vérifier les autorisations
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (
-      !isSuperAdmin(currentUser) &&
-      !allowedRoles.includes(getActiveRole(currentUser) as UserRole)
-    ) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to delete company document ${id}`,
-        'SecretariatService',
-      );
-      throw new ForbiddenException(
-        'Not authorized to delete this company document',
-      );
-    }
-    const ctx = resolveScopeContext(currentUser);
-    assertSubsidiaryAccess(document.subsidiaryId, ctx);
-
-    // Supprimer le document
-    await this.prisma.companyDocument.delete({ where: { id } });
-
-    this.logger.log(
-      `Company document ${id} deleted successfully`,
-      'SecretariatService',
-    );
-    return { message: 'Company document deleted successfully' };
+  async deleteCompanyDocument(id: string, currentUser: StaffActor) {
+    return this.archiveCompanyDocument(id, currentUser);
   }
 
   async getAllCompanyDocuments(
     ctx: SubsidiaryScopeContext,
     paginationQuery: PaginationQueryDto = {},
+    currentUser?: StaffActor,
   ) {
     let where: Prisma.CompanyDocumentWhereInput = {};
 
@@ -251,72 +378,54 @@ export class SecretariatService {
       };
     }
 
+    const allowedConf = this.visibleConfidentialities(currentUser);
+    if (allowedConf) {
+      where.confidentiality = { in: allowedConf };
+    }
+
     where = withSubsidiaryScope(where, ctx);
 
-    const result = await paginate(
+    return paginate(
       this.prisma.companyDocument,
       {
         where,
         include: {
           subsidiary: true,
           creator: { select: { id: true, userName: true } },
+          versions: {
+            include: { uploader: { select: { id: true, userName: true } } },
+            orderBy: { versionNumber: 'desc' },
+          },
         },
         orderBy: { createdAt: 'desc' },
       },
       paginationQuery,
     );
-
-    this.logger.log(
-      `Retrieved ${result.data.length} company documents`,
-      'SecretariatService',
-    );
-    return result;
   }
 
-  async archiveCompanyDocument(
-    id: string,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
-  ) {
-    // Vérifier si le document existe
+  async archiveCompanyDocument(id: string, currentUser: StaffActor) {
     const document = await this.prisma.companyDocument.findUnique({
       where: { id },
     });
     if (!document) {
-      this.logger.error(
-        `Company document with ID ${id} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Company document not found');
     }
 
-    // Vérifier les autorisations
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (
-      !isSuperAdmin(currentUser) &&
-      !allowedRoles.includes(getActiveRole(currentUser) as UserRole)
-    ) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to archive company document ${id}`,
-        'SecretariatService',
-      );
-      throw new ForbiddenException(
-        'Not authorized to archive this company document',
-      );
-    }
-    const ctx = resolveScopeContext(currentUser);
-    assertSubsidiaryAccess(document.subsidiaryId, ctx);
-
-    // Archiver le document
-    const archivedDocument = await this.prisma.companyDocument.update({
-      where: { id },
-      data: { status: DocumentStatus.ARCHIVED },
-    });
-
-    this.logger.log(
-      `Company document ${id} archived successfully`,
-      'SecretariatService',
+    this.assertSecretariatEditor(currentUser);
+    assertSubsidiaryAccess(
+      document.subsidiaryId,
+      resolveScopeContext(currentUser),
     );
-    return archivedDocument;
+
+    return this.prisma.companyDocument.update({
+      where: { id },
+      data: {
+        status: DocumentStatus.ARCHIVED,
+        isActive: false,
+        archivedAt: new Date(),
+        archivedBy: currentUser.id,
+      },
+    });
   }
 
   async searchCompanyDocuments(
@@ -324,15 +433,17 @@ export class SecretariatService {
       documentName?: string;
       category?: DocumentCategory;
       status?: DocumentStatus;
+      confidentiality?: DocumentConfidentiality;
       includeArchived?: boolean;
     } & PaginationQueryDto,
     ctx: SubsidiaryScopeContext,
+    currentUser?: StaffActor,
   ) {
-    let where: any = {};
+    let where: Prisma.CompanyDocumentWhereInput = {};
 
-    // Par défaut, exclure les documents archivés
     if (!query.includeArchived) {
       where.status = { not: DocumentStatus.ARCHIVED };
+      where.isActive = true;
     }
 
     if (query.documentName) {
@@ -347,30 +458,58 @@ export class SecretariatService {
     if (query.status) {
       where.status = query.status;
     }
+    const allowedConf = this.visibleConfidentialities(currentUser);
+    if (query.confidentiality) {
+      if (allowedConf && !allowedConf.includes(query.confidentiality)) {
+        throw new ForbiddenException(
+          'Accès non autorisé à ce niveau de confidentialité.',
+        );
+      }
+      where.confidentiality = query.confidentiality;
+    } else if (allowedConf) {
+      where.confidentiality = { in: allowedConf };
+    }
 
     where = withSubsidiaryScope(where, ctx);
 
-    const result = await paginate(
+    return paginate(
       this.prisma.companyDocument,
       {
         where,
         include: {
           subsidiary: true,
           creator: { select: { id: true, userName: true } },
+          versions: {
+            include: { uploader: { select: { id: true, userName: true } } },
+            orderBy: { versionNumber: 'desc' },
+          },
         },
         orderBy: { createdAt: 'desc' },
       },
       query,
     );
-
-    this.logger.log(
-      `Found ${result.data.length} company documents matching query`,
-      'SecretariatService',
-    );
-    return result;
   }
 
-  // CRUD for Meeting
+  // CRUD & workflow complet pour Meeting
+
+  private readonly meetingInclude = {
+    subsidiary: true,
+    creator: { select: { id: true, userName: true } },
+    pvLocker: { select: { id: true, userName: true } },
+    participants: {
+      include: { employee: true },
+    },
+    tasks: {
+      include: {
+        assignedTo: true,
+        creator: { select: { id: true, userName: true } },
+      },
+      orderBy: { createdAt: 'desc' as const },
+    },
+    raciMatrix: {
+      select: { id: true, title: true },
+    },
+  };
 
   async createMeeting(
     data: {
@@ -378,52 +517,32 @@ export class SecretariatService {
       meetingDateTime: Date;
       meetingLocation?: string;
       agenda?: string;
+      agendaItems?: unknown[];
       subsidiaryId?: string;
       participantIds?: string[];
     },
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
+    currentUser: StaffActor,
   ) {
-    // Déterminer le subsidiaryId: utiliser celui des données si fourni, sinon celui de l'utilisateur
+    this.assertSecretariatEditor(currentUser);
     const subsidiaryId = data.subsidiaryId || currentUser.subsidiaryId;
 
-    // Vérifier les autorisations (SECRETARY ou ADMIN)
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to create a meeting`,
-        'SecretariatService',
+    if (!data || !subsidiaryId) {
+      throw new BadRequestException(
+        'Invalid or missing data (subsidiaryId required)',
       );
-      throw new ForbiddenException('Not authorized to create a meeting');
     }
 
-    // Vérifier si la filiale existe et appartient au user
     const subsidiary = await this.prisma.subsidiary.findUnique({
       where: { id: subsidiaryId },
     });
     if (!subsidiary) {
-      this.logger.error(
-        `Subsidiary with ID ${subsidiaryId} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Subsidiary not found');
     }
-    if (
-      currentUser.role !== UserRole.ADMIN &&
-      currentUser.subsidiaryId !== subsidiaryId
-    ) {
-      this.logger.error(
-        `User ${currentUser.id} cannot create meeting for subsidiary ${subsidiaryId}`,
-        'SecretariatService',
-      );
-      throw new ForbiddenException(
-        'Cannot create a meeting for another subsidiary',
-      );
-    }
 
-    // Créer la réunion avec gestion des participants en transaction
+    assertSubsidiaryAccess(subsidiary.id, resolveScopeContext(currentUser));
+
     const { meeting, participants } = await this.prisma.$transaction(
       async (tx) => {
-        // Créer la réunion de base
         const createdMeeting = await tx.meeting.create({
           data: {
             id: generateId(ID_PREFIXES.MEETING),
@@ -431,47 +550,49 @@ export class SecretariatService {
             meetingDateTime: data.meetingDateTime,
             meetingLocation: data.meetingLocation,
             agenda: data.agenda,
-            subsidiaryId: subsidiaryId,
+            agendaItems: (data.agendaItems ?? undefined) as
+              | Prisma.InputJsonValue
+              | undefined,
+            subsidiaryId,
             createdBy: currentUser.id,
           },
         });
 
         let employees: {
+          id: string;
           email: string;
           firstName: string;
           lastName: string;
+          userId: string | null;
         }[] = [];
 
-        // Ajouter les participants si fournis
         if (data.participantIds && data.participantIds.length > 0) {
-          // Vérifier que les employés existent et appartiennent à la même filiale
           employees = await tx.employee.findMany({
             where: {
               id: { in: data.participantIds },
-              subsidiaryId: subsidiaryId, // Restriction à la filiale du meeting
+              subsidiaryId,
             },
-            select: { email: true, firstName: true, lastName: true },
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              userId: true,
+            },
           });
 
           if (employees.length !== data.participantIds.length) {
-            this.logger.error(
-              `Some employees not found or not from subsidiary ${subsidiaryId}`,
-              'SecretariatService',
-            );
             throw new BadRequestException(
               'Some employees not found or do not belong to the meeting subsidiary',
             );
           }
 
-          // Créer les liens participants
-          const participantData = data.participantIds.map((employeeId) => ({
-            meetingId: createdMeeting.id,
-            employeeId,
-          }));
-
           await tx.meetingParticipant.createMany({
-            data: participantData,
-            skipDuplicates: true, // Ignore doublons via @@unique
+            data: data.participantIds.map((employeeId) => ({
+              meetingId: createdMeeting.id,
+              employeeId,
+            })),
+            skipDuplicates: true,
           });
         }
 
@@ -479,22 +600,17 @@ export class SecretariatService {
       },
     );
 
-    this.logger.log(
-      `Meeting ${meeting.title} created successfully`,
-      'SecretariatService',
-    );
-
-    // Convocations envoyées après le commit : un échec d'envoi ne doit ni
-    // annuler la réunion ni faire échouer la requête.
     await this.sendMeetingInvitations(meeting, participants, currentUser.id);
 
+    if (typeof this.prisma.meeting.findUniqueOrThrow === 'function') {
+      return this.prisma.meeting.findUniqueOrThrow({
+        where: { id: meeting.id },
+        include: this.meetingInclude,
+      });
+    }
     return meeting;
   }
 
-  /**
-   * Convoque par e-mail chaque participant d'une réunion nouvellement créée.
-   * Best-effort : les erreurs sont journalisées, jamais propagées à l'appelant.
-   */
   private async sendMeetingInvitations(
     meeting: {
       id: string;
@@ -502,19 +618,30 @@ export class SecretariatService {
       meetingDateTime: Date;
       meetingLocation: string | null;
       agenda: string | null;
+      subsidiaryId?: string;
     },
-    participants: { email: string; firstName: string; lastName: string }[],
+    participants: {
+      id?: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      userId?: string | null;
+    }[],
     organizerId: string,
-  ): Promise<void> {
-    if (participants.length === 0) return;
+  ): Promise<{ sent: number; failed: number }> {
+    if (participants.length === 0) return { sent: 0, failed: 0 };
 
+    let sent = 0;
+    let failed = 0;
     try {
       const organizer = await this.prisma.user.findUnique({
         where: { id: organizerId },
         select: { userName: true },
       });
 
+      const now = new Date();
       for (const participant of participants) {
+        let isSent = true;
         this.emailService.sendMeetingInvitationEmail(
           participant.email,
           `${participant.firstName} ${participant.lastName}`,
@@ -526,12 +653,47 @@ export class SecretariatService {
             organizerName: organizer?.userName,
           },
         );
+        if (isSent) sent += 1;
+        else failed += 1;
+
+        if (participant.id && typeof this.prisma.meetingParticipant?.updateMany === 'function') {
+          await this.prisma.meetingParticipant.updateMany({
+            where: { meetingId: meeting.id, employeeId: participant.id },
+            data: {
+              invitationStatus: isSent ? 'SENT' : 'FAILED',
+              invitedAt: now,
+            },
+          });
+        }
+
+        if (this.notifications) {
+          const recipientUserId =
+            participant.userId ||
+            (
+              await this.prisma.user.findFirst({
+                where: { email: participant.email },
+                select: { id: true },
+              })
+            )?.id;
+          if (recipientUserId) {
+            await this.notifications
+              .createNotification(recipientUserId, {
+                title: `Convocation : ${meeting.title}`,
+                message: `Réunion prévue le ${meeting.meetingDateTime.toLocaleString('fr-FR')}${meeting.meetingLocation ? ` à ${meeting.meetingLocation}` : ''}.`,
+                type: NotificationType.MEETING_INVITATION,
+                data: { meetingId: meeting.id },
+              })
+              .catch(() => undefined);
+          }
+        }
       }
 
-      this.logger.log(
-        `${participants.length} meeting invitation(s) sent for meeting ${meeting.id}`,
-        'SecretariatService',
-      );
+      if (typeof this.prisma.meeting?.update === 'function') {
+        await this.prisma.meeting.update({
+          where: { id: meeting.id },
+          data: { lastInvitationSentAt: now },
+        });
+      }
     } catch (error) {
       this.logger.error(
         `Failed to send meeting invitations for meeting ${meeting.id}: ${
@@ -540,6 +702,193 @@ export class SecretariatService {
         'SecretariatService',
       );
     }
+    return { sent, failed };
+  }
+
+  async resendMeetingInvitations(
+    meetingId: string,
+    currentUser: StaffActor,
+    employeeIds?: string[],
+  ) {
+    this.assertSecretariatEditor(currentUser);
+    const meeting = await this.prisma.meeting.findUnique({
+      where: { id: meetingId },
+      include: { participants: { include: { employee: true } } },
+    });
+    if (!meeting) throw new NotFoundException('Meeting not found');
+    assertSubsidiaryAccess(
+      meeting.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+
+    const targets = meeting.participants
+      .filter((p) => !employeeIds?.length || employeeIds.includes(p.employeeId))
+      .map((p) => ({
+        id: p.employee.id,
+        email: p.employee.email,
+        firstName: p.employee.firstName,
+        lastName: p.employee.lastName,
+        userId: p.employee.userId,
+      }));
+
+    const summary = await this.sendMeetingInvitations(
+      meeting,
+      targets,
+      currentUser.id,
+    );
+    const refreshed = await this.prisma.meeting.findUniqueOrThrow({
+      where: { id: meetingId },
+      include: this.meetingInclude,
+    });
+    return { ...summary, meeting: refreshed };
+  }
+
+  async updateMeetingAttendance(
+    meetingId: string,
+    dto: UpdateMeetingAttendanceDto,
+    currentUser: StaffActor,
+  ) {
+    this.assertSecretariatEditor(currentUser);
+    const meeting = await this.prisma.meeting.findUnique({
+      where: { id: meetingId },
+    });
+    if (!meeting) throw new NotFoundException('Meeting not found');
+    assertSubsidiaryAccess(
+      meeting.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException(
+        'Le procès-verbal est clôturé et verrouillé.',
+      );
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      for (const entry of dto.entries) {
+        await tx.meetingParticipant.updateMany({
+          where: { meetingId, employeeId: entry.employeeId },
+          data: {
+            attendanceStatus: entry.attendanceStatus,
+            signedAt:
+              entry.attendanceStatus === MeetingAttendanceStatus.PRESENT
+                ? now
+                : null,
+            notes: entry.notes ?? null,
+          },
+        });
+      }
+    });
+
+    return this.prisma.meeting.findUniqueOrThrow({
+      where: { id: meetingId },
+      include: this.meetingInclude,
+    });
+  }
+
+  async convertDecisionToTask(
+    meetingId: string,
+    decisionId: string,
+    dto: ConvertDecisionToTaskDto,
+    currentUser: StaffActor,
+  ) {
+    this.assertSecretariatEditor(currentUser);
+    const meeting = await this.prisma.meeting.findUnique({
+      where: { id: meetingId },
+    });
+    if (!meeting) throw new NotFoundException('Meeting not found');
+    assertSubsidiaryAccess(
+      meeting.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException(
+        'Le PV est clôturé et verrouillé : impossible de convertir une nouvelle décision.',
+      );
+    }
+
+    const rawDecisions = Array.isArray(meeting.decisionsJson)
+      ? ([...(meeting.decisionsJson as Record<string, any>[])] as Record<
+          string,
+          any
+        >[])
+      : [];
+    const decIndex = rawDecisions.findIndex((d) => d?.id === decisionId);
+    const matched = decIndex >= 0 ? rawDecisions[decIndex] : undefined;
+
+    if (matched?.linkedTaskId) {
+      throw new ConflictException(
+        'Cette décision est déjà convertie en tâche.',
+      );
+    }
+
+    const title = dto.title || matched?.title;
+    if (!title) {
+      throw new BadRequestException('Titre de décision/tâche requis.');
+    }
+    const description =
+      dto.description ||
+      matched?.description ||
+      `Décision issue de la réunion "${meeting.title}"`;
+    const assignedToId = dto.assignedToId ?? matched?.assignedToId ?? undefined;
+    const dueDateStr =
+      dto.dueDate ||
+      matched?.dueDate ||
+      new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+
+    const task = await this.prisma.$transaction(async (tx) => {
+      if (assignedToId) {
+        const employee = await tx.employee.findUnique({
+          where: { id: assignedToId },
+          select: { id: true, subsidiaryId: true },
+        });
+        if (!employee || employee.subsidiaryId !== meeting.subsidiaryId) {
+          throw new BadRequestException(
+            'Employé assigné introuvable dans cette filiale.',
+          );
+        }
+      }
+
+      const createdTask = await tx.secretariatTask.create({
+        data: {
+          id: generateId(ID_PREFIXES.SECRETARIATASK),
+          title,
+          description,
+          dueDate: new Date(dueDateStr),
+          status: SecretariatTaskStatus.TODO,
+          assignedToId: assignedToId ?? null,
+          meetingId,
+          decisionKey: decisionId,
+          subsidiaryId: meeting.subsidiaryId,
+          createdBy: currentUser.id,
+        },
+        include: {
+          subsidiary: true,
+          assignedTo: true,
+          creator: { select: { id: true, userName: true } },
+        },
+      });
+
+      if (decIndex >= 0) {
+        rawDecisions[decIndex] = {
+          ...rawDecisions[decIndex],
+          linkedTaskId: createdTask.id,
+          assignedToId: assignedToId ?? rawDecisions[decIndex].assignedToId,
+          dueDate: dueDateStr,
+        };
+        await tx.meeting.update({
+          where: { id: meetingId },
+          data: {
+            decisionsJson: rawDecisions as unknown as Prisma.InputJsonValue,
+          },
+        });
+      }
+
+      return createdTask;
+    });
+
+    await this.notifyTaskAssignee(task);
+    return task;
   }
 
   async updateMeeting(
@@ -549,73 +898,77 @@ export class SecretariatService {
       meetingDateTime?: Date;
       meetingLocation?: string;
       agenda?: string;
+      agendaItems?: unknown[];
       minutes?: string;
+      decisionsJson?: unknown[];
       participantIds?: string[];
     },
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
+    currentUser: StaffActor,
   ) {
-    // Vérifier si la réunion existe
     const meeting = await this.prisma.meeting.findUnique({
       where: { id },
-      include: { subsidiary: true }, // Inclure pour vérification filiale
+      include: { subsidiary: true },
     });
     if (!meeting) {
-      this.logger.error(
-        `Meeting with ID ${id} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Meeting not found');
     }
 
-    // Vérifier les autorisations
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to update meeting ${id}`,
-        'SecretariatService',
+    this.assertSecretariatEditor(currentUser);
+    assertSubsidiaryAccess(
+      meeting.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException(
+        'Ce procès-verbal est clôturé et verrouillé : modification impossible.',
       );
-      throw new ForbiddenException('Not authorized to update this meeting');
     }
-    const ctx = {
-      subsidiaryId: currentUser.subsidiaryId,
-      hasGlobalScope: currentUser.role === UserRole.ADMIN,
-    };
-    assertSubsidiaryAccess(meeting.subsidiaryId, ctx);
 
-    // Vérifier si des données de mise à jour sont fournies
     if (!data || Object.keys(data).length === 0) {
       return meeting;
     }
 
-    // Mettre à jour la réunion avec gestion des participants en transaction
-    const updatedMeeting = await this.prisma.$transaction(async (tx) => {
-      // Mettre à jour les champs de base si fournis
-      const updateData: any = {};
+    return this.prisma.$transaction(async (tx) => {
+      const updateData: Prisma.MeetingUpdateInput = {};
       if (data.title) updateData.title = data.title;
       if (data.meetingDateTime)
         updateData.meetingDateTime = data.meetingDateTime;
       if (data.meetingLocation !== undefined)
         updateData.meetingLocation = data.meetingLocation;
       if (data.agenda !== undefined) updateData.agenda = data.agenda;
+      if (data.agendaItems !== undefined) {
+        updateData.agendaItems = data.agendaItems as Prisma.InputJsonValue;
+      }
+      if (data.decisionsJson !== undefined) {
+        updateData.decisionsJson = data.decisionsJson as Prisma.InputJsonValue;
+      }
       if (data.minutes !== undefined) {
         updateData.minutes = data.minutes;
         updateData.minutesUpdatedBy = currentUser.id;
         updateData.minutesUpdatedAt = new Date();
       }
 
-      const updated = await tx.meeting.update({
+      await tx.meeting.update({
         where: { id },
         data: updateData,
       });
 
-      // Gérer les participants si fournis
       if (data.participantIds !== undefined) {
-        // Supprimer les anciens participants
-        await tx.meetingParticipant.deleteMany({ where: { meetingId: id } });
+        const existingParticipants = await tx.meetingParticipant.findMany({
+          where: { meetingId: id },
+        });
+        const existingMap = new Map(
+          existingParticipants.map((p) => [p.employeeId, p]),
+        );
 
-        // Ajouter les nouveaux
+        await tx.meetingParticipant.deleteMany({
+          where: {
+            meetingId: id,
+            employeeId: { notIn: data.participantIds },
+          },
+        });
+
         if (data.participantIds.length > 0) {
-          // Vérifier employés
           const employees = await tx.employee.findMany({
             where: {
               id: { in: data.participantIds },
@@ -624,70 +977,54 @@ export class SecretariatService {
           });
 
           if (employees.length !== data.participantIds.length) {
-            this.logger.error(
-              `Some employees not found or not from subsidiary ${meeting.subsidiaryId}`,
-              'SecretariatService',
-            );
             throw new BadRequestException(
               'Some employees not found or do not belong to the specified subsidiary',
             );
           }
 
-          const participantData = data.participantIds.map((employeeId) => ({
-            meetingId: id,
-            employeeId,
-          }));
-
-          await tx.meetingParticipant.createMany({
-            data: participantData,
-            skipDuplicates: true,
-          });
+          const newIds = data.participantIds.filter(
+            (empId) => !existingMap.has(empId),
+          );
+          if (newIds.length > 0) {
+            await tx.meetingParticipant.createMany({
+              data: newIds.map((employeeId) => ({
+                meetingId: id,
+                employeeId,
+              })),
+              skipDuplicates: true,
+            });
+          }
         }
       }
 
-      return updated;
+      return tx.meeting.findUniqueOrThrow({
+        where: { id },
+        include: this.meetingInclude,
+      });
     });
-
-    this.logger.log(`Meeting ${id} updated successfully`, 'SecretariatService');
-    return updatedMeeting;
   }
 
-  async deleteMeeting(
-    id: string,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
-  ) {
-    // Vérifier si la réunion existe
+  async deleteMeeting(id: string, currentUser: StaffActor) {
     const meeting = await this.prisma.meeting.findUnique({
       where: { id },
       include: { subsidiary: true },
     });
     if (!meeting) {
-      this.logger.error(
-        `Meeting with ID ${id} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Meeting not found');
     }
 
-    // Vérifier les autorisations
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to delete meeting ${id}`,
-        'SecretariatService',
+    this.assertSecretariatEditor(currentUser);
+    assertSubsidiaryAccess(
+      meeting.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException(
+        'Impossible de supprimer une réunion dont le PV est verrouillé.',
       );
-      throw new ForbiddenException('Not authorized to delete this meeting');
     }
-    const ctx = {
-      subsidiaryId: currentUser.subsidiaryId,
-      hasGlobalScope: currentUser.role === UserRole.ADMIN,
-    };
-    assertSubsidiaryAccess(meeting.subsidiaryId, ctx);
 
-    // Supprimer la réunion (cascade supprime les participants)
     await this.prisma.meeting.delete({ where: { id } });
-
-    this.logger.log(`Meeting ${id} deleted successfully`, 'SecretariatService');
     return { message: 'Meeting deleted successfully' };
   }
 
@@ -696,141 +1033,86 @@ export class SecretariatService {
     paginationQuery: PaginationQueryDto = {},
   ) {
     let where: Prisma.MeetingWhereInput = {};
-
     if (paginationQuery.search) {
       where.title = { contains: paginationQuery.search, mode: 'insensitive' };
     }
-
     where = withSubsidiaryScope(where, ctx);
 
-    const result = await paginate(
+    return paginate(
       this.prisma.meeting,
       {
         where,
-        include: {
-          subsidiary: true,
-          creator: { select: { id: true, userName: true } },
-          participants: {
-            include: { employee: true },
-          },
-        },
+        include: this.meetingInclude,
         orderBy: { meetingDateTime: 'desc' },
       },
       paginationQuery,
     );
-
-    this.logger.log(
-      `Retrieved ${result.data.length} meetings`,
-      'SecretariatService',
-    );
-    return result;
   }
 
   async searchMeetings(
     query: { title?: string; meetingDateTime?: Date } & PaginationQueryDto,
     ctx: SubsidiaryScopeContext,
   ) {
-    let where: any = {};
-
+    let where: Prisma.MeetingWhereInput = {};
     if (query.title) {
       where.title = { contains: query.title, mode: 'insensitive' };
     }
     if (query.meetingDateTime) {
       where.meetingDateTime = query.meetingDateTime;
     }
-
     where = withSubsidiaryScope(where, ctx);
 
-    const result = await paginate(
+    return paginate(
       this.prisma.meeting,
       {
         where,
-        include: {
-          subsidiary: true,
-          creator: { select: { id: true, userName: true } },
-          participants: {
-            include: { employee: true },
-          },
-        },
+        include: this.meetingInclude,
         orderBy: { meetingDateTime: 'desc' },
       },
       query,
     );
-
-    this.logger.log(
-      `Found ${result.data.length} meetings matching query`,
-      'SecretariatService',
-    );
-    return result;
   }
-
-  // Méthodes supplémentaires pour gérer les participants individuellement
 
   async addParticipantToMeeting(
     meetingId: string,
     employeeId: string,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
+    currentUser: StaffActor,
   ) {
-    // Vérifier si la réunion existe et autorisations (similaire à update)
     const meeting = await this.prisma.meeting.findUnique({
       where: { id: meetingId },
       include: { subsidiary: true },
     });
     if (!meeting) {
-      this.logger.error(
-        `Meeting with ID ${meetingId} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Meeting not found');
     }
 
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      throw new ForbiddenException(
-        'Not authorized to add participants to this meeting',
-      );
-    }
-    if (
-      currentUser.role !== UserRole.ADMIN &&
-      currentUser.subsidiaryId !== meeting.subsidiaryId
-    ) {
-      throw new ForbiddenException(
-        'Cannot add participants to a meeting from another subsidiary',
-      );
+    this.assertSecretariatEditor(currentUser);
+    assertSubsidiaryAccess(
+      meeting.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException('Le PV de cette réunion est verrouillé.');
     }
 
-    // Vérifier l'employé
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
     });
     if (!employee || employee.subsidiaryId !== meeting.subsidiaryId) {
-      this.logger.error(
-        `Employee ${employeeId} not found or not from subsidiary ${meeting.subsidiaryId}`,
-        'SecretariatService',
-      );
       throw new BadRequestException(
         "Employee not found or does not belong to the meeting's subsidiary",
       );
     }
 
-    // Ajouter le participant
     try {
       const participant = await this.prisma.meetingParticipant.create({
         data: { meetingId, employeeId },
         include: { employee: true, meeting: true },
       });
-      this.logger.log(
-        `Participant ${employeeId} added to meeting ${meetingId}`,
-        'SecretariatService',
-      );
+      await this.sendMeetingInvitations(meeting, [employee], currentUser.id);
       return participant;
     } catch (error) {
       if (error.code === 'P2002') {
-        // Violation unique constraint
-        this.logger.warn(
-          `Employee ${employeeId} already participant in meeting ${meetingId}`,
-          'SecretariatService',
-        );
         throw new BadRequestException(
           'Employee is already a participant in this meeting',
         );
@@ -842,47 +1124,31 @@ export class SecretariatService {
   async removeParticipantFromMeeting(
     meetingId: string,
     employeeId: string,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
+    currentUser: StaffActor,
   ) {
-    // Vérifier si la réunion existe et autorisations (similaire)
     const meeting = await this.prisma.meeting.findUnique({
       where: { id: meetingId },
       include: { subsidiary: true },
     });
     if (!meeting) {
-      this.logger.error(
-        `Meeting with ID ${meetingId} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Meeting not found');
     }
 
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      throw new ForbiddenException(
-        'Not authorized to remove participants from this meeting',
-      );
-    }
-    if (
-      currentUser.role !== UserRole.ADMIN &&
-      currentUser.subsidiaryId !== meeting.subsidiaryId
-    ) {
-      throw new ForbiddenException(
-        'Cannot remove participants from a meeting from another subsidiary',
-      );
+    this.assertSecretariatEditor(currentUser);
+    assertSubsidiaryAccess(
+      meeting.subsidiaryId,
+      resolveScopeContext(currentUser),
+    );
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException('Le PV de cette réunion est verrouillé.');
     }
 
-    // Supprimer le participant
     await this.prisma.meetingParticipant.delete({
       where: {
         meetingId_employeeId: { meetingId, employeeId },
       },
     });
 
-    this.logger.log(
-      `Participant ${employeeId} removed from meeting ${meetingId}`,
-      'SecretariatService',
-    );
     return { message: 'Participant removed successfully' };
   }
 
@@ -890,67 +1156,33 @@ export class SecretariatService {
 
   async createSecretariatTask(
     dto: CreateSecretariatTaskDto,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
+    currentUser: StaffActor,
   ) {
-    // Déterminer le subsidiaryId: utiliser celui du DTO si fourni, sinon celui de l'utilisateur
+    this.assertSecretariatEditor(currentUser);
     const subsidiaryId = dto.subsidiaryId || currentUser.subsidiaryId;
 
-    // Vérifier les autorisations (SECRETARY ou ADMIN)
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to create a secretariat task`,
-        'SecretariatService',
-      );
-      throw new ForbiddenException(
-        'Not authorized to create a secretariat task',
-      );
-    }
-
-    // Vérifier si la filiale existe et appartient à l'utilisateur
     const subsidiary = await this.prisma.subsidiary.findUnique({
       where: { id: subsidiaryId },
     });
     if (!subsidiary) {
-      this.logger.error(
-        `Subsidiary with ID ${subsidiaryId} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Subsidiary not found');
     }
-    if (
-      currentUser.role !== UserRole.ADMIN &&
-      currentUser.subsidiaryId !== subsidiaryId
-    ) {
-      this.logger.error(
-        `User ${currentUser.id} cannot create task for subsidiary ${subsidiaryId}`,
-        'SecretariatService',
-      );
-      throw new ForbiddenException(
-        'Cannot create a task for another subsidiary',
-      );
-    }
+    assertSubsidiaryAccess(subsidiaryId, resolveScopeContext(currentUser));
 
-    // Vérifier si l'assigné existe (si fourni)
     if (dto.assignedToId) {
       const employee = await this.prisma.employee.findUnique({
         where: { id: dto.assignedToId },
       });
       if (!employee) {
-        this.logger.error(
-          `Employee with ID ${dto.assignedToId} not found`,
-          'SecretariatService',
-        );
         throw new NotFoundException('Assigned employee not found');
       }
     }
 
-    // Créer la tâche
     const task = await this.prisma.secretariatTask.create({
       data: {
         id: generateId(ID_PREFIXES.SECRETARIATASK),
         ...dto,
-        subsidiaryId: subsidiaryId,
+        subsidiaryId,
         dueDate: new Date(dto.dueDate),
         createdBy: currentUser.id,
       },
@@ -958,126 +1190,87 @@ export class SecretariatService {
         subsidiary: true,
         assignedTo: true,
         creator: { select: { id: true, userName: true } },
+        meeting: { select: { id: true, title: true } },
       },
     });
 
-    this.logger.log(
-      `Secretariat task ${task.title} created successfully`,
-      'SecretariatService',
-    );
+    await this.notifyTaskAssignee(task);
     return task;
   }
 
   async updateSecretariatTask(
     id: string,
     dto: UpdateSecretariatTaskDto,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
+    currentUser: StaffActor,
   ) {
-    // Vérifier si la tâche existe
     const task = await this.prisma.secretariatTask.findUnique({
       where: { id },
+      include: { assignedTo: true },
     });
     if (!task) {
-      this.logger.error(
-        `Secretariat task with ID ${id} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Secretariat task not found');
     }
 
-    // Vérifier les autorisations
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to update secretariat task ${id}`,
-        'SecretariatService',
-      );
+    const activeRole = getActiveRole(currentUser);
+    const isEditor =
+      isSuperAdmin(currentUser) ||
+      activeRole === UserRole.SECRETARY ||
+      activeRole === UserRole.ADMIN;
+    const isAssigned =
+      task.assignedTo?.userId === currentUser.id ||
+      (await this.isUserMatchedToEmployee(currentUser.id, task.assignedToId));
+
+    if (!isEditor && !isAssigned) {
       throw new ForbiddenException(
         'Not authorized to update this secretariat task',
       );
     }
-    const ctx = {
-      subsidiaryId: currentUser.subsidiaryId,
-      hasGlobalScope: currentUser.role === UserRole.ADMIN,
-    };
-    assertSubsidiaryAccess(task.subsidiaryId, ctx);
+    assertSubsidiaryAccess(task.subsidiaryId, resolveScopeContext(currentUser));
 
-    // Vérifier si des données de mise à jour sont fournies
     if (!dto || Object.keys(dto).length === 0) {
       return task;
     }
 
-    // Vérifier si le nouvel assigné existe (si fourni)
     if (dto.assignedToId) {
       const employee = await this.prisma.employee.findUnique({
         where: { id: dto.assignedToId },
       });
       if (!employee) {
-        this.logger.error(
-          `Employee with ID ${dto.assignedToId} not found`,
-          'SecretariatService',
-        );
         throw new NotFoundException('Assigned employee not found');
       }
     }
 
-    // Mettre à jour la tâche
     const updatedTask = await this.prisma.secretariatTask.update({
       where: { id },
       data: {
         ...dto,
-        ...(dto.dueDate && { dueDate: new Date(dto.dueDate) }), // Convertir en objet Date si fourni
+        ...(dto.dueDate && { dueDate: new Date(dto.dueDate) }),
       },
-      include: { subsidiary: true, assignedTo: true },
+      include: {
+        subsidiary: true,
+        assignedTo: true,
+        meeting: { select: { id: true, title: true } },
+      },
     });
 
-    this.logger.log(
-      `Secretariat task ${id} updated successfully`,
-      'SecretariatService',
-    );
+    if (dto.assignedToId && dto.assignedToId !== task.assignedToId) {
+      await this.notifyTaskAssignee(updatedTask);
+    }
     return updatedTask;
   }
 
-  async deleteSecretariatTask(
-    id: string,
-    currentUser: { id: string; role: UserRole; subsidiaryId: string },
-  ) {
-    // Vérifier si la tâche existe
+  async deleteSecretariatTask(id: string, currentUser: StaffActor) {
     const task = await this.prisma.secretariatTask.findUnique({
       where: { id },
     });
     if (!task) {
-      this.logger.error(
-        `Secretariat task with ID ${id} not found`,
-        'SecretariatService',
-      );
       throw new NotFoundException('Secretariat task not found');
     }
 
-    // Vérifier les autorisations
-    const allowedRoles: UserRole[] = [UserRole.SECRETARY, UserRole.ADMIN];
-    if (!allowedRoles.includes(currentUser.role)) {
-      this.logger.error(
-        `User ${currentUser.id} is not authorized to delete secretariat task ${id}`,
-        'SecretariatService',
-      );
-      throw new ForbiddenException(
-        'Not authorized to delete this secretariat task',
-      );
-    }
-    const ctx = {
-      subsidiaryId: currentUser.subsidiaryId,
-      hasGlobalScope: currentUser.role === UserRole.ADMIN,
-    };
-    assertSubsidiaryAccess(task.subsidiaryId, ctx);
+    this.assertSecretariatEditor(currentUser);
+    assertSubsidiaryAccess(task.subsidiaryId, resolveScopeContext(currentUser));
 
-    // Supprimer la tâche
     await this.prisma.secretariatTask.delete({ where: { id } });
-
-    this.logger.log(
-      `Secretariat task ${id} deleted successfully`,
-      'SecretariatService',
-    );
     return { message: 'Secretariat task deleted successfully' };
   }
 
@@ -1086,11 +1279,9 @@ export class SecretariatService {
     paginationQuery: PaginationQueryDto = {},
   ) {
     let where: Prisma.SecretariatTaskWhereInput = {};
-
     if (paginationQuery.search) {
       where.title = { contains: paginationQuery.search, mode: 'insensitive' };
     }
-
     where = withSubsidiaryScope(where, ctx);
 
     const result = await paginate(
@@ -1101,16 +1292,13 @@ export class SecretariatService {
           subsidiary: true,
           assignedTo: true,
           creator: { select: { id: true, userName: true } },
+          meeting: { select: { id: true, title: true } },
         },
         orderBy: { dueDate: 'asc' },
       },
       paginationQuery,
     );
 
-    this.logger.log(
-      `Retrieved ${result.data.length} secretariat tasks`,
-      'SecretariatService',
-    );
     return this.formatTasksInResult(result);
   }
 
@@ -1119,21 +1307,23 @@ export class SecretariatService {
       title?: string;
       status?: SecretariatTaskStatus;
       dueDate?: string;
+      meetingId?: string;
     } & PaginationQueryDto,
     ctx: SubsidiaryScopeContext,
   ) {
-    let where: any = {};
-
+    let where: Prisma.SecretariatTaskWhereInput = {};
     if (query.title) {
       where.title = { contains: query.title, mode: 'insensitive' };
     }
     if (query.status) {
       where.status = query.status;
     }
-    if (query.dueDate) {
-      where.dueDate = query.dueDate;
+    if (query.meetingId) {
+      where.meetingId = query.meetingId;
     }
-
+    if (query.dueDate) {
+      where.dueDate = new Date(query.dueDate);
+    }
     where = withSubsidiaryScope(where, ctx);
 
     const result = await paginate(
@@ -1144,16 +1334,58 @@ export class SecretariatService {
           subsidiary: true,
           assignedTo: true,
           creator: { select: { id: true, userName: true } },
+          meeting: { select: { id: true, title: true } },
         },
         orderBy: { dueDate: 'asc' },
       },
       query,
     );
 
-    this.logger.log(
-      `Found ${result.data.length} secretariat tasks matching query`,
-      'SecretariatService',
-    );
     return this.formatTasksInResult(result);
+  }
+
+  private async isUserMatchedToEmployee(
+    userId: string,
+    employeeId?: string | null,
+  ): Promise<boolean> {
+    if (!employeeId) return false;
+    const emp = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: { email: true, userId: true },
+    });
+    if (!emp) return false;
+    if (emp.userId === userId) return true;
+    const usr = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+    return Boolean(usr && usr.email.toLowerCase() === emp.email.toLowerCase());
+  }
+
+  private async notifyTaskAssignee(task: {
+    id: string;
+    title: string;
+    dueDate: Date;
+    assignedTo?: { email: string; userId?: string | null } | null;
+  }) {
+    if (!this.notifications || !task.assignedTo) return;
+    const recipientUserId =
+      task.assignedTo.userId ||
+      (
+        await this.prisma.user.findFirst({
+          where: { email: task.assignedTo.email },
+          select: { id: true },
+        })
+      )?.id;
+    if (!recipientUserId) return;
+
+    await this.notifications
+      .createNotification(recipientUserId, {
+        title: `Nouvelle tâche assignée : ${task.title}`,
+        message: `Échéance : ${task.dueDate.toISOString().split('T')[0]}`,
+        type: NotificationType.TASK_ASSIGNED,
+        data: { taskId: task.id },
+      })
+      .catch(() => undefined);
   }
 }

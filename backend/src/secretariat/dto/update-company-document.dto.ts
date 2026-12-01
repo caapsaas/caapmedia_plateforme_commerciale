@@ -1,16 +1,8 @@
-import {
-  IsString,
-  IsEnum,
-  IsOptional,
-  IsNotEmpty,
-  IsUUID,
-  IsDateString,
-  IsArray,
-} from 'class-validator';
+import { IsString, IsEnum, IsOptional } from 'class-validator';
 import {
   DocumentCategory,
+  DocumentConfidentiality,
   DocumentStatus,
-  SecretariatTaskStatus,
 } from '@prisma/client';
 
 export class UpdateCompanyDocumentDto {
@@ -25,4 +17,12 @@ export class UpdateCompanyDocumentDto {
   @IsOptional()
   @IsEnum(DocumentStatus)
   status?: DocumentStatus;
+
+  @IsOptional()
+  @IsEnum(DocumentConfidentiality)
+  confidentiality?: DocumentConfidentiality;
+
+  @IsOptional()
+  @IsString()
+  changeNote?: string;
 }
