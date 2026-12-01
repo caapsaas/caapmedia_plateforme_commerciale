@@ -213,3 +213,56 @@ export const getInteractionsPaginated = (
 
 export const logInteraction = (data: Omit<Interaction, 'id' | 'date' | 'userId'>): Promise<Interaction> =>
   api.post('/crm/interactions', data).then(res => res.data);
+
+// --- QUOTE REQUESTS (Demandes de devis storefront) ---
+export interface QuoteRequestItemPayload {
+  id: string;
+  productId: string;
+  quantity: number;
+  specValues?: Record<string, unknown> | null;
+  designFileName?: string | null;
+  designFileUrl?: string | null;
+  notes?: string | null;
+  product?: { id: string; name: string; category: string } | null;
+}
+
+export interface QuoteRequest {
+  id: string;
+  subsidiaryId: string;
+  leadId?: string | null;
+  contactId?: string | null;
+  requesterName: string;
+  requesterCompany?: string | null;
+  requesterEmail: string;
+  requesterPhone?: string | null;
+  notes?: string | null;
+  status: 'NEW' | 'IN_PROGRESS' | 'QUOTED' | 'ARCHIVED' | string;
+  createdAt: string;
+  lead?: Pick<Lead, 'id' | 'leadName' | 'company' | 'email' | 'phone' | 'status'> & {
+    convertedContactId?: string | null;
+  } | null;
+  contact?: Pick<Contact, 'id' | 'contactName' | 'company' | 'email' | 'phone'> | null;
+  items: QuoteRequestItemPayload[];
+}
+
+export const submitPublicQuoteRequest = async (formData: FormData): Promise<{ success: boolean }> => {
+  const { data } = await api.post<{ success: boolean }>('/crm/leads/quote-request', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+};
+
+export const getQuoteRequests = async (
+  params: PaginationParams & { status?: string } = {},
+): Promise<PaginatedResponse<QuoteRequest>> => {
+  const { data } = await api.get<PaginatedResponse<QuoteRequest>>('/crm/leads/quote-requests', { params });
+  return data;
+};
+
+export const updateQuoteRequestStatus = async (
+  id: string,
+  status: 'NEW' | 'IN_PROGRESS' | 'QUOTED' | 'ARCHIVED',
+): Promise<QuoteRequest> => {
+  const { data } = await api.patch<QuoteRequest>(`/crm/leads/quote-requests/${id}/status`, { status });
+  return data;
+};

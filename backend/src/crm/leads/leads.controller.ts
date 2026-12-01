@@ -9,11 +9,17 @@ import {
   Delete,
   Query,
   UseGuards,
+  UseInterceptors,
+  UploadedFiles,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { LeadsService } from './leads.service';
 import { CreateLeadDto } from './dto/create-lead.dto';
-import { PublicQuoteRequestDto } from './dto/public-quote-request.dto';
+import {
+  PublicQuoteRequestDto,
+  UpdateQuoteRequestStatusDto,
+} from './dto/public-quote-request.dto';
+import { PublicQuoteUploadInterceptor } from './quote-upload.interceptor';
 import { UpdateLeadDto } from './dto/update-lead.dto';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import {
@@ -31,10 +37,43 @@ export class LeadsController {
   constructor(private readonly leadsService: LeadsService) {}
 
   @Post('quote-request')
+  @UseInterceptors(PublicQuoteUploadInterceptor)
   createPublicQuoteRequest(
     @Body() publicQuoteRequestDto: PublicQuoteRequestDto,
+    @UploadedFiles()
+    files?: { designFiles?: Express.Multer.File[] },
   ) {
-    return this.leadsService.createPublicLead(publicQuoteRequestDto);
+    return this.leadsService.createPublicLead(
+      publicQuoteRequestDto,
+      files?.designFiles,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Get('quote-requests')
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.COMMERCIAL,
+    UserRole.SECRETARY,
+    UserRole.FINANCIAL_DIRECTOR,
+  )
+  findQuoteRequests(
+    @CurrentUser() user: User,
+    @Query() paginationQuery: PaginationQueryDto,
+    @Query('status') status?: string,
+  ) {
+    return this.leadsService.findQuoteRequests(user, paginationQuery, status);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Patch('quote-requests/:id/status')
+  @Roles(UserRole.ADMIN, UserRole.COMMERCIAL)
+  updateQuoteRequestStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateQuoteRequestStatusDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.leadsService.updateQuoteRequestStatus(id, dto.status, user);
   }
 
   @UseGuards(JwtAuthGuard, RoleGuard)

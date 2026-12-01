@@ -29,7 +29,7 @@ type SignupFormData = Omit<
 
 const ECommercePage: React.FC = () => {
   const navigate = useNavigate();
-  const { loginCustomer, logoutCustomer, contact } = useAuth();
+  const { loginCustomer, logoutCustomer, contact, contactToken } = useAuth();
   const { t } = useI18n();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -54,7 +54,15 @@ const ECommercePage: React.FC = () => {
   }, [cart]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [detailsProduct, setDetailsProduct] = useState<Product | null>(null);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [urlResetToken, setUrlResetToken] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('resetToken');
+  });
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(() =>
+    Boolean(new URLSearchParams(window.location.search).get('resetToken')),
+  );
+  const [authModalInitialView, setAuthModalInitialView] = useState<'login' | 'signup'>('login');
+  const [pendingAccountRedirect, setPendingAccountRedirect] = useState(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [likedProducts, setLikedProducts] = useState<Set<string>>(() => {
     try {
@@ -113,13 +121,31 @@ const ECommercePage: React.FC = () => {
 
   const onRegister = async (
     signupData: SignupFormData,
-  ): Promise<"SUCCESS" | "FAILED"> => {
+  ): Promise<{ status: "SUCCESS" | "FAILED"; message?: string }> => {
     try {
-      await signupMutation(signupData);
-      return "SUCCESS";
-    } catch (error) {
+      const result = await signupMutation(signupData);
+      if (result && "access_token" in result && "contact" in result) {
+        loginCustomer({
+          contact: result.contact,
+          access_token: result.access_token,
+        });
+      } else {
+        const loginRes = await loginContact({
+          email: signupData.email ?? "",
+          password: signupData.password ?? "",
+        });
+        loginCustomer({
+          contact: loginRes.contact,
+          access_token: loginRes.access_token,
+        });
+      }
+      return { status: "SUCCESS" };
+    } catch (error: unknown) {
       console.error("Registration failed:", error);
-      return "FAILED";
+      const rawMsg = (error as { response?: { data?: { message?: string | string[] } } })
+        ?.response?.data?.message;
+      const message = Array.isArray(rawMsg) ? rawMsg.join(" ") : rawMsg;
+      return { status: "FAILED", message };
     }
   };
 
@@ -185,10 +211,18 @@ const ECommercePage: React.FC = () => {
     setIsContactModalOpen(true);
   };
 
+  useEffect(() => {
+    if (pendingAccountRedirect && contact && contactToken) {
+      setPendingAccountRedirect(false);
+      navigate({ to: "/account" });
+    }
+  }, [pendingAccountRedirect, contact, contactToken, navigate]);
+
   const handleAuthSuccess = () => {
     setIsAuthModalOpen(false);
-    if (contact) {
-      navigate({ to: "/account" });
+    localStorage.removeItem("isCheckoutFlow");
+    if (localStorage.getItem("contactToken")) {
+      setPendingAccountRedirect(true);
     }
   };
 
@@ -284,8 +318,9 @@ const ECommercePage: React.FC = () => {
       <ECommerceHeader
         dashboardPath="/dashboard"
         currentCustomer={contact}
-        onLogin={() => {
+        onLogin={(mode = 'login') => {
           localStorage.removeItem("isCheckoutFlow");
+          setAuthModalInitialView(mode);
           setIsAuthModalOpen(true);
         }}
         onLogout={onLogout}
@@ -771,6 +806,7 @@ const ECommercePage: React.FC = () => {
           cartItems={cart}
           onClose={() => setIsCartOpen(false)}
           onUpdateQuantity={handleUpdateQuantity}
+          onClearCart={() => setCart([])}
         />
       )}
 
@@ -785,10 +821,15 @@ const ECommercePage: React.FC = () => {
       {isAuthModalOpen && (
         <AuthModal
           isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            setUrlResetToken(null);
+          }}
           onLogin={onLogin}
           onRegister={onRegister}
           onAuthSuccess={handleAuthSuccess}
+          initialView={authModalInitialView}
+          initialResetToken={urlResetToken}
         />
       )}
 

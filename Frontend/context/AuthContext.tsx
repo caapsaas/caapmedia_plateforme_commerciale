@@ -32,6 +32,9 @@ interface AuthContextType {
    */
   authLive: React.MutableRefObject<{ isAuthResolved: boolean; isAuthenticated: boolean; activeRole: UserRole | undefined }>;
   contactToken: string | null;
+  contactLive: React.MutableRefObject<{ contactToken: string | null }>;
+  isContactResolved: boolean;
+  updateContactState: (nextContact: Contact) => void;
   subsidiary: Subsidiary | null,
   updateUserRole: (newRole: UserRole) => void;
   /** Change le role actif d'un utilisateur multi-role via POST /auth/switch-role (enforce cote backend, pas un simple affichage). */
@@ -54,9 +57,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [subsidiary, setSubsidiary] = useState<AuthContextType['subsidiary']>(null);
   const [isAuthResolved, setIsAuthResolved] = useState(false);
   const [contactToken, setContactToken] = useState<string | null>(localStorage.getItem('contactToken'));
+  const [isContactResolved, setIsContactResolved] = useState<boolean>(!localStorage.getItem('contactToken'));
 
   const authLive = useRef<{ isAuthResolved: boolean; isAuthenticated: boolean; activeRole: UserRole | undefined }>({ isAuthResolved: false, isAuthenticated: false, activeRole: undefined });
   authLive.current = { isAuthResolved, isAuthenticated: !!user, activeRole: user?.activeRole ?? user?.userRole };
+  const contactLive = useRef<{ contactToken: string | null }>({ contactToken });
+  contactLive.current = { contactToken };
+  const skipNextProfileFetchTokenRef = useRef<string | null>(null);
 
   // Le token "user" vit desormais dans un cookie httpOnly, illisible en JS -
   // on ne peut savoir si une session est active qu'en interrogeant le
@@ -103,17 +110,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     const fetchContact = async () => {
-      if (contactToken) {
-        try {
-          const response = await api.get('/crm/contacts/profile');
-          setContact(response.data);
-        } catch (error) {
-          console.error("Failed to fetch contact profile", error);
-          logoutCustomer();
-        }
+      if (!contactToken) {
+        setIsContactResolved(true);
+        return;
       }
-    }
-    fetchContact();
+      // loginCustomer() vient de fournir l'objet contact complet : inutile de
+      // repasser isContactResolved a false et de recharger /profile aussitot.
+      if (skipNextProfileFetchTokenRef.current === contactToken) {
+        skipNextProfileFetchTokenRef.current = null;
+        setIsContactResolved(true);
+        return;
+      }
+      setIsContactResolved(false);
+      try {
+        const response = await api.get('/crm/contacts/profile');
+        setContact(response.data);
+      } catch (error) {
+        console.error("Failed to fetch contact profile", error);
+        logoutCustomer();
+      } finally {
+        setIsContactResolved(true);
+      }
+    };
+    void fetchContact();
   }, [contactToken]);
 
   const login = (data: { user: User; subsidiary: Subsidiary }) => {
@@ -178,10 +197,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     );
   };
 
-  const loginCustomer = (contact: { contact: Contact; access_token: string }) => {
-    localStorage.setItem('contactToken', contact.access_token);
-    setContactToken(contact.access_token);
-    setContact(contact.contact);
+  const loginCustomer = (contactData: { contact: Contact; access_token: string }) => {
+    localStorage.setItem('contactToken', contactData.access_token);
+    contactLive.current = { contactToken: contactData.access_token };
+    skipNextProfileFetchTokenRef.current = contactData.access_token;
+    setContactToken(contactData.access_token);
+    setContact(contactData.contact);
+    setIsContactResolved(true);
+  };
+
+  const updateContactState = (nextContact: Contact) => {
+    setContact(nextContact);
   };
 
   const updateUserRole = (newRole: UserRole) => {
@@ -198,6 +224,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const logoutCustomer = () => {
     localStorage.removeItem('contactToken');
+    contactLive.current = { contactToken: null };
     setContactToken(null);
     setContact(null);
   };
@@ -236,7 +263,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   return (
-    <AuthContext.Provider value={{ user, contact, isAuthResolved, isAuthenticated: !!user, authLive, contactToken, subsidiary, login, logout, loginCustomer, logoutCustomer, updateUserRole, switchRole, switchSubsidiary, setTwoFactorEnabled }}>
+    <AuthContext.Provider value={{ user, contact, isAuthResolved, isAuthenticated: !!user, authLive, contactToken, contactLive, isContactResolved, updateContactState, subsidiary, login, logout, loginCustomer, logoutCustomer, updateUserRole, switchRole, switchSubsidiary, setTwoFactorEnabled }}>
       {children}
     </AuthContext.Provider>
   );

@@ -22,5 +22,5 @@ export class RegisterContactDto extends PickType(CreateContactDto, [
 
   @IsDateString()
   @IsOptional()
-  since?: Date;
+  since?: string;
 }

@@ -13,7 +13,7 @@ import LogoutConfirmationModal from '../common/LogoutConfirmationModal';
 interface ECommerceHeaderProps {
     dashboardPath: string;
     currentCustomer: Contact | null;
-    onLogin: () => void;
+    onLogin: (mode?: 'login' | 'signup') => void;
     onLogout: () => void;
     accountPath: string;
     likedItemCount?: number;
@@ -192,12 +192,12 @@ const ECommerceHeader: React.FC<ECommerceHeaderProps> = (props) => {
                                 </button>
                                 {isGuestMenuOpen && (
                                     <div className="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-20" role="menu">
-                                        <button onClick={() => { props.onLogin(); setIsGuestMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" role="menuitem">{t('ecommerce.customerLogin')}</button>
+                                        <button onClick={() => { props.onLogin('login'); setIsGuestMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" role="menuitem">{t('ecommerce.customerLogin')}</button>
                                         <Link to={props.dashboardPath} onClick={() => setIsGuestMenuOpen(false)} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" role="menuitem">
                                             {t('ecommerce.employeeLogin')}
                                         </Link>
                                         <div className="border-t my-1"></div>
-                                        <button onClick={() => { props.onLogin(); setIsGuestMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" role="menuitem">{t('ecommerce.createAccount')}</button>
+                                        <button onClick={() => { props.onLogin('signup'); setIsGuestMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" role="menuitem">{t('ecommerce.createAccount')}</button>
                                     </div>
                                 )}
                             </>

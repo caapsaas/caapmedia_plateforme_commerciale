@@ -137,10 +137,14 @@ const customerAccountRoute = createRoute({
   path: '/account',
   component: CustomerAccountPage,
   beforeLoad: ({ context, location }) => {
-    // Si le client n'est PAS authentifié (pas de contactToken), on le redirige
-    if (!context.auth.contactToken) {
+    // Lire le ref synchrone pour eviter la course juste apres loginCustomer().
+    const hasContactToken =
+      context.auth.contactLive?.current?.contactToken ||
+      context.auth.contactToken ||
+      localStorage.getItem('contactToken');
+    if (!hasContactToken) {
       throw redirect({
-        to: '/', // Ou une page de login client spécifique si vous en avez une
+        to: '/',
         search: {
           redirect: location.href,
         },
@@ -345,9 +349,6 @@ const proformaRoute = createRoute({ getParentRoute: () => dashboardRoute, path: 
 const creditHistoryRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: '/credit-history',
-  beforeLoad: () => {
-    throw redirect({ to: '/dashboard/finance' });
-  },
   component: CreditHistoryPage,
 });
 const financialHistoryRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/financial-history', component: FinancialHistoryPage });

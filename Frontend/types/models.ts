@@ -50,6 +50,7 @@ export enum FinanceView {
     PILOTAGE = 'pilotage',
     SUPPLIERS = 'suppliers',
     LONG_TERM_DEBTS = 'long_term_debts',
+    CREDITS = 'credits',
     TREASURY = 'treasury',
     EXPENSE_BOX = 'expense_box',
     CASH_REMITTANCES = 'cash_remittances',
@@ -578,6 +579,7 @@ export interface Order extends OrderControls, DocumentWithholdings {
   productionHistory: { status: ProductionStatus; changeDate?: string; date?: string }[];
   paymentStatus: PaymentStatus;
   amountPaid: number;
+  creditedAmount?: number;
   subsidiaryId: string;
   paymentDueDate: string;
   salesRepId?: string;
@@ -616,6 +618,8 @@ export interface Contact {
   isVerified: boolean;
   accountId?: string;
   account?: { accountName: string } | null;
+  niu?: string | null;
+  rccm?: string | null;
 }
 
 export type Client = Contact;
@@ -1526,6 +1530,14 @@ export enum NotificationType {
   ACCOUNTING_ACCESS_REQUESTED = 'ACCOUNTING_ACCESS_REQUESTED',
   ACCOUNTING_ACCESS_APPROVED = 'ACCOUNTING_ACCESS_APPROVED',
   ACCOUNTING_ACCESS_REJECTED = 'ACCOUNTING_ACCESS_REJECTED',
+  PROFORMA_EXPIRING = 'PROFORMA_EXPIRING',
+  ORDER_DELAYED = 'ORDER_DELAYED',
+  BAT_TO_VALIDATE = 'BAT_TO_VALIDATE',
+  BAT_VALIDATED = 'BAT_VALIDATED',
+  BAT_REJECTED = 'BAT_REJECTED',
+  INVOICE_ISSUED = 'INVOICE_ISSUED',
+  CREDIT_NOTE_ISSUED = 'CREDIT_NOTE_ISSUED',
+  QUOTE_REQUEST_RECEIVED = 'QUOTE_REQUEST_RECEIVED',
 }
 
 export interface AppNotification {

@@ -322,7 +322,15 @@
       "EXTERNAL_TRANSACTION_DELETED": "External Transaction Deleted",
       "ACCOUNTING_ACCESS_REQUESTED": "Accounting access requested",
       "ACCOUNTING_ACCESS_APPROVED": "Accounting access approved",
-      "ACCOUNTING_ACCESS_REJECTED": "Accounting access rejected"
+      "ACCOUNTING_ACCESS_REJECTED": "Accounting access rejected",
+      "PROFORMA_EXPIRING": "Proforma expiring soon",
+      "ORDER_DELAYED": "Delayed order",
+      "BAT_TO_VALIDATE": "Proof awaiting approval",
+      "BAT_VALIDATED": "Proof approved",
+      "BAT_REJECTED": "Proof rejected",
+      "INVOICE_ISSUED": "Invoice issued",
+      "CREDIT_NOTE_ISSUED": "Credit note issued",
+      "QUOTE_REQUEST_RECEIVED": "Quote request received"
     },
     "orderUnavailable": "This order is no longer available or you do not have access."
   },
@@ -2020,6 +2028,13 @@
         "deleteTitle": "Delete Lead"
       }
     },
+    "quoteRequests": {
+      "title": "Website Quote Requests",
+      "empty": "No online quote requests yet.",
+      "createProforma": "Create Proforma",
+      "markInProgress": "Take over",
+      "viewFile": "View artwork"
+    },
     "accounts": {
       "title": "Account Management",
       "add": "Add Account",
@@ -2875,7 +2890,9 @@
     "submitting": "Submitting...",
     "successTitle": "Request Sent!",
     "successMessage": "Thank you! Your quote request has been sent successfully. We will get back to you shortly.",
-    "sendError": "Your request could not be sent. Check your connection and try again."
+    "sendError": "Your request could not be sent. Check your connection and try again.",
+    "cartSummary": "Selected items ({{count}})",
+    "requestCrmButton": "Request quote (with artwork)"
   },
   "footer": {
     "description": "Your partner for quality communication and printing in Cameroon.",
@@ -3063,7 +3080,55 @@
     "date": "Date",
     "total": "Total",
     "status": "Status",
-    "backToShop": "Back to Shop"
+    "backToShop": "Back to Shop",
+    "myProformas": "Quotes & Proformas",
+    "profileUpdatedToast": "Your profile has been updated.",
+    "passwordMinLength": "The new password must be at least 8 characters.",
+    "passwordChangeError": "Unable to update password.",
+    "resetPasswordTitle": "Set a new password",
+    "verifyOtpTitle": "Verify OTP Code",
+    "verifyOtpSubtitle": "Enter the 6-digit code sent to {{email}}.",
+    "verifyOtpButton": "Verify code",
+    "changeResetEmail": "Change email address",
+    "newPasswordSubtitle": "Choose your new secure password.",
+    "resetCodeLabel": "6-digit OTP code",
+    "resetPasswordButton": "Verify & reset password",
+    "portalSubtitle": "Track your orders, approve proofs (BAT), and manage quotes.",
+    "otpForgotTitle": "Forgot your password?",
+    "otpForgotSubtitle": "Enter your email to receive a 6-digit verification code valid for 15 minutes.",
+    "sendOtpButton": "Send OTP code",
+    "otpSentBanner": "OTP code sent to {{email}}. Please check your inbox.",
+    "otpInvalidLength": "Please enter the 6-digit code sent to your email.",
+    "resendOtp": "Resend code",
+    "resendOtpIn": "Resend in {{seconds}}s",
+    "passwordResetSuccessToast": "Password reset! Sign in with your new password.",
+    "passwordHintMin": "At least 8 characters",
+    "promisedDelivery": "Estimated delivery",
+    "paidAmount": "Paid",
+    "remainingAmount": "Balance due",
+    "productionProgress": "Workshop progress",
+    "batAwaitingTitle": "Proof (BAT) awaiting approval",
+    "batAwaitingDesc": "Review the attached proof and either approve it or request revisions.",
+    "viewBatFile": "View proof",
+    "batRejectReasonPlaceholder": "Describe the requested corrections...",
+    "confirmRejectBat": "Confirm rejection",
+    "approveBat": "Approve proof",
+    "rejectBat": "Reject proof",
+    "batApprovedToast": "Proof approved! Production can proceed.",
+    "batRejectedToast": "Your proof feedback has been sent to our team.",
+    "paymentsCount": "payment(s) recorded",
+    "creditNotesCount": "credit note(s) issued",
+    "downloadInvoice": "DGI Invoice",
+    "deliveryNote": "Delivery note",
+    "noProformas": "No quotes or proformas available.",
+    "validUntil": "Valid until",
+    "downloadProformaPdf": "Download PDF",
+    "acceptProforma": "Accept quote",
+    "rejectProforma": "Reject",
+    "proformaRejectPlaceholder": "Rejection reason (optional)...",
+    "confirmRejectProforma": "Confirm rejection",
+    "proformaAcceptedToast": "Quote accepted! Our sales team will process your order.",
+    "proformaRejectedToast": "Your feedback has been sent to our sales team."
   },
   "paymentMethods": {
     "BANK_TRANSFER": "Bank Transfer",
@@ -4295,5 +4360,43 @@
     "previewTitle": "Preview",
     "previewNotice": "Not a tax document",
     "order": "Order"
+  },
+  "creditNote": {
+    "tab": "Credit Notes",
+    "number": "Credit Note #",
+    "total": "Credit Amount",
+    "empty": "No credit note issued",
+    "createTitle": "Issue a credit note",
+    "issueAction": "Credit Note",
+    "typeLabel": "Credit note type",
+    "types": {
+      "FULL_CANCELLATION": "Full invoice cancellation",
+      "PARTIAL_RETURN": "Partial return",
+      "COMMERCIAL_DISCOUNT": "Commercial discount"
+    },
+    "amountLabel": "Credit amount",
+    "settlementLabel": "Settlement mode",
+    "settlements": {
+      "REDUCE_RECEIVABLE": "Reduce customer receivable",
+      "CUSTOMER_CREDIT": "Store as customer credit",
+      "REFUND": "Treasury refund"
+    },
+    "reasonLabel": "Reason",
+    "reasonPlaceholder": "E.g. Billing correction, print defect, commercial gesture...",
+    "submit": "Create credit note",
+    "created": "Credit note created",
+    "pendingApproval": "Pending Admin/CFO approval",
+    "approve": "Approve & Lock",
+    "approveTitle": "Approve credit note",
+    "approveConfirm": "Credit note {{number}} will be permanently locked and posted.",
+    "approved": "Credit note approved and locked",
+    "refundAccountLabel": "Refund account (optional)",
+    "refundLaterOption": "Refund later via Treasury",
+    "error": "Credit note operation failed.",
+    "statuses": {
+      "DRAFT": "Draft",
+      "APPROVED": "Approved",
+      "ISSUED": "Issued & Locked"
+    }
   }
 }

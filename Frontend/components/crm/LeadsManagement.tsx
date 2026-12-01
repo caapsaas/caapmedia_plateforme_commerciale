@@ -1,20 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Lead, LeadStatus, User } from '../../types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Lead, LeadStatus, Contact } from '../../types';
 import { useI18n } from '../../i18n';
-import { getLeadsPaginated } from '../../services/apiCrm/apiCrm';
+import {
+    getLeadsPaginated,
+    getQuoteRequests,
+    updateQuoteRequestStatus,
+    QuoteRequest,
+} from '../../services/apiCrm/apiCrm';
+import { ProformaItem } from '../../services/apiCrm/apiProformas';
+import { getImageUrl } from '../../utils/imageUtils';
 import IconPlus from '../icons/IconPlus';
 import IconEdit from '../icons/IconEdit';
 import IconDelete from '../icons/IconDelete';
-import IconCheckCircle from '../icons/IconCheckCircle';
 import LeadFormModal from './LeadFormModal';
 import ConfirmationModal from '../common/ConfirmationModal';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import ExcelImportButton from './ExcelImportButton';
-import CreateProformaModal from './CreateProformaModal';
-import { FileText } from 'lucide-react';
+import CreateProformaModal, { ProformaOriginType } from './CreateProformaModal';
+import { ExternalLink, FileText, Inbox } from 'lucide-react';
 
 const LEADS_PAGE_SIZE = 10;
 
@@ -38,15 +44,27 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
     onConvertLead,
 }) => {
     const { t } = useI18n();
+    const queryClient = useQueryClient();
+    const [activeSection, setActiveSection] = useState<'leads' | 'quoteRequests'>('leads');
     const [isFormModalOpen, setIsFormModalOpen] = useState(false);
     const [editingLead, setEditingLead] = useState<Lead | null>(null);
     const [deletingLead, setDeletingLead] = useState<Lead | null>(null);
     const [convertingLead, setConvertingLead] = useState<Lead | null>(null);
     const [proformaLead, setProformaLead] = useState<Lead | null>(null);
+    const [quotePrefill, setQuotePrefill] = useState<{
+        originType: ProformaOriginType;
+        lead?: Lead | null;
+        contact?: Contact | null;
+        items: ProformaItem[];
+        itemLabels: Record<string, string>;
+        quoteRequestId: string;
+    } | null>(null);
     const [page, setPage] = useState(1);
+    const [quotePage, setQuotePage] = useState(1);
 
     useEffect(() => {
         setPage(1);
+        setQuotePage(1);
     }, [filterSubsidiaryId, filterSalesRepId]);
 
     const { data: paginatedLeads, isLoading } = useQuery({
@@ -61,6 +79,74 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                 salesRepId: filterSalesRepId,
             }),
     });
+
+    const { data: paginatedQuotes, isLoading: isLoadingQuotes } = useQuery({
+        queryKey: ['quote-requests', subsidiaryId, quotePage],
+        queryFn: () => getQuoteRequests({ page: quotePage, limit: LEADS_PAGE_SIZE }),
+    });
+
+    const quoteRequests = paginatedQuotes?.data ?? [];
+    const quoteMeta = paginatedQuotes?.meta;
+    const newQuotesCount = quoteRequests.filter((q) => q.status === 'NEW').length;
+
+    const { mutate: updateQuoteStatus } = useMutation({
+        mutationFn: ({ id, status }: { id: string; status: 'NEW' | 'IN_PROGRESS' | 'QUOTED' | 'ARCHIVED' }) =>
+            updateQuoteRequestStatus(id, status),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['quote-requests'] }),
+    });
+
+    const openProformaFromQuote = (req: QuoteRequest) => {
+        const items: ProformaItem[] = req.items.map((item) => {
+            const specSummary = item.specValues
+                ? Object.entries(item.specValues)
+                      .filter(([, v]) => v !== '' && v != null)
+                      .map(([k, v]) => `${k}: ${String(v)}`)
+                      .join(', ')
+                : '';
+            return {
+                productId: item.productId,
+                quantity: item.quantity,
+                unitPrice: 0,
+                discount: 0,
+                discountType: 'AMOUNT',
+                description: [specSummary, item.designFileName ? `Maquette: ${item.designFileName}` : '']
+                    .filter(Boolean)
+                    .join(' · '),
+            };
+        });
+        const itemLabels: Record<string, string> = {};
+        for (const item of req.items) {
+            if (item.product) {
+                itemLabels[item.productId] = `${item.product.name} (${item.product.category})`;
+            }
+        }
+
+        if (req.contact) {
+            setQuotePrefill({
+                originType: 'contact',
+                contact: {
+                    ...req.contact,
+                    subsidiaryId: req.subsidiaryId,
+                } as Contact,
+                items,
+                itemLabels,
+                quoteRequestId: req.id,
+            });
+            return;
+        }
+        if (req.lead) {
+            setQuotePrefill({
+                originType: 'lead',
+                lead: {
+                    ...req.lead,
+                    subsidiaryId: req.subsidiaryId,
+                } as Lead,
+                items,
+                itemLabels,
+                quoteRequestId: req.id,
+            });
+        }
+    };
 
     const leads = paginatedLeads?.data || [];
     const meta = paginatedLeads?.meta;
@@ -116,9 +202,38 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
 
     return (
         <div className="bg-white p-6 rounded-[var(--radius-md)] border border-[var(--border)]">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="text-base font-semibold text-slate-900">{t('crm.leads.title')}</h3>
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                 <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setActiveSection('leads')}
+                        className={`px-3 py-1.5 text-sm font-semibold rounded-[var(--radius-sm)] transition-colors ${
+                            activeSection === 'leads'
+                                ? 'bg-[var(--brand)] text-[var(--brand-foreground)]'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                    >
+                        {t('crm.leads.title')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveSection('quoteRequests')}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold rounded-[var(--radius-sm)] transition-colors ${
+                            activeSection === 'quoteRequests'
+                                ? 'bg-[var(--brand)] text-[var(--brand-foreground)]'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                    >
+                        <Inbox className="h-4 w-4" />
+                        <span>{t('crm.quoteRequests.title')}</span>
+                        {(newQuotesCount > 0 || quoteRequests.length > 0) && (
+                            <span className="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-900/10 text-slate-900 font-bold">
+                                {newQuotesCount > 0 ? newQuotesCount : quoteMeta?.total ?? quoteRequests.length}
+                            </span>
+                        )}
+                    </button>
+                </div>
+                {activeSection === 'leads' && <div className="flex items-center gap-2">
                     {!readOnly && <ExcelImportButton
                         title="pistes"
                         columns={[
@@ -189,8 +304,103 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                             <span>{t('crm.leads.add')}</span>
                         </button>
                     )}
-                </div>
+                </div>}
             </div>
+            {activeSection === 'quoteRequests' ? (
+                <>
+                    <div className="space-y-3">
+                        {isLoadingQuotes ? (
+                            <TableSkeleton rows={4} columns={4} />
+                        ) : quoteRequests.length === 0 ? (
+                            <EmptyState icon="inbox" title={t('crm.quoteRequests.empty')} />
+                        ) : (
+                            quoteRequests.map((req) => (
+                                <div key={req.id} className="rounded-[var(--radius-sm)] border border-[var(--border)] p-4 bg-slate-50/50 space-y-3">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="font-semibold text-slate-900">{req.requesterName}</span>
+                                                {req.requesterCompany && (
+                                                    <span className="text-xs px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-medium">
+                                                        {req.requesterCompany}
+                                                    </span>
+                                                )}
+                                                <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                                                    req.status === 'QUOTED'
+                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                        : req.status === 'IN_PROGRESS'
+                                                            ? 'bg-amber-100 text-amber-800'
+                                                            : 'bg-blue-100 text-blue-800'
+                                                }`}>
+                                                    {req.status}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-slate-500 mt-1">
+                                                {req.requesterEmail} · {req.requesterPhone || '—'} · {new Date(req.createdAt).toLocaleString()}
+                                            </p>
+                                            {req.notes && <p className="text-xs text-slate-700 mt-2 whitespace-pre-line">{req.notes}</p>}
+                                        </div>
+                                        {!readOnly && (
+                                            <div className="flex items-center gap-2">
+                                                {(req.contact || req.lead) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openProformaFromQuote(req)}
+                                                        className="inline-flex items-center gap-1.5 h-8 px-3 bg-[var(--brand)] text-[var(--brand-foreground)] text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-[var(--brand-hover)]"
+                                                    >
+                                                        <FileText className="h-3.5 w-3.5" />
+                                                        <span>{t('crm.quoteRequests.createProforma')}</span>
+                                                    </button>
+                                                )}
+                                                {req.status === 'NEW' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateQuoteStatus({ id: req.id, status: 'IN_PROGRESS' })}
+                                                        className="h-8 px-2.5 border border-[var(--border)] bg-white text-xs font-medium text-slate-700 rounded-[var(--radius-sm)] hover:bg-slate-100"
+                                                    >
+                                                        {t('crm.quoteRequests.markInProgress')}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {req.items.length > 0 && (
+                                        <div className="border-t border-[var(--border)] pt-2.5 space-y-1.5">
+                                            {req.items.map((item) => (
+                                                <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white border border-[var(--border)] rounded px-3 py-2">
+                                                    <div>
+                                                        <span className="font-semibold text-slate-800">
+                                                            {item.quantity} × {item.product?.name || item.productId}
+                                                        </span>
+                                                        {item.specValues && Object.keys(item.specValues).length > 0 && (
+                                                            <span className="text-slate-500 ml-2">
+                                                                ({Object.entries(item.specValues).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')})
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {item.designFileUrl && (
+                                                        <a
+                                                            href={getImageUrl(item.designFileUrl)}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
+                                                        >
+                                                            <ExternalLink className="h-3 w-3" />
+                                                            <span>{item.designFileName || t('crm.quoteRequests.viewFile')}</span>
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))
+                        )}
+                    </div>
+                    {quoteMeta && <Pagination meta={quoteMeta} onPageChange={setQuotePage} />}
+                </>
+            ) : (
+            <>
             <div className="overflow-x-auto">
                 <table className="w-full text-[13px] text-left text-slate-700">
                     <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
@@ -209,7 +419,7 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                         ) : leads.length === 0 ? (
                             <tr>
                                 <td colSpan={6}>
-                                    <EmptyState icon="document" title={t('crm.leads.title')} description={t('common.notAvailable')} />
+                                    <EmptyState icon="document" title={t('crm.leads.title')} />
                                 </td>
                             </tr>
                         ) : leads.map((lead) => (
@@ -264,6 +474,8 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                 </table>
             </div>
             {meta && <Pagination meta={meta} onPageChange={setPage} />}
+            </>
+            )}
 
             {isFormModalOpen && (
                 <LeadFormModal 
@@ -298,6 +510,18 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                     onClose={() => setProformaLead(null)}
                     initialOriginType="lead"
                     initialLead={proformaLead}
+                />
+            )}
+            {quotePrefill && (
+                <CreateProformaModal
+                    isOpen={!!quotePrefill}
+                    onClose={() => setQuotePrefill(null)}
+                    initialOriginType={quotePrefill.originType}
+                    initialLead={quotePrefill.lead ?? null}
+                    initialContact={quotePrefill.contact ?? null}
+                    initialItems={quotePrefill.items}
+                    initialItemLabels={quotePrefill.itemLabels}
+                    initialQuoteRequestId={quotePrefill.quoteRequestId}
                 />
             )}
         </div>

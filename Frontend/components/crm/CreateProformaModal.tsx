@@ -10,7 +10,12 @@ import {
   ProformaItem,
   Proforma,
 } from '../../services/apiCrm/apiProformas';
-import { getContactsPaginated, getLeadsPaginated, getOpportunitiesPaginated } from '../../services/apiCrm/apiCrm';
+import {
+  getContactsPaginated,
+  getLeadsPaginated,
+  getOpportunitiesPaginated,
+  updateQuoteRequestStatus,
+} from '../../services/apiCrm/apiCrm';
 import { getProductPricingTiers, getProductsPaginated } from '../../services/apiE-commerce/apiProducts';
 import { useVat } from '../../hooks/useVat';
 import { useWithholdings } from '../../hooks/useWithholdings';
@@ -43,6 +48,9 @@ interface CreateProformaModalProps {
   initialLead?: Lead | null;
   initialOpportunity?: Opportunity | null;
   initialContact?: Contact | null;
+  initialItems?: ProformaItem[];
+  initialItemLabels?: Record<string, string>;
+  initialQuoteRequestId?: string | null;
 }
 
 const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
@@ -53,6 +61,9 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
   initialLead = null,
   initialOpportunity = null,
   initialContact = null,
+  initialItems,
+  initialItemLabels,
+  initialQuoteRequestId = null,
 }) => {
   const { t, formatCurrency, language } = useI18n();
   const [step, setStep] = useState(0);
@@ -167,7 +178,13 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
       setClientPhone(initialLead.phone ?? '');
       setClientCompany(initialLead.company ?? '');
     }
-  }, [isOpen, isEditMode, initialLead, initialOpportunity, initialContact]);
+    if (initialItems && initialItems.length > 0) {
+      setItems(initialItems);
+      if (initialItemLabels) {
+        setProductLabels((prev) => ({ ...prev, ...initialItemLabels }));
+      }
+    }
+  }, [isOpen, isEditMode, initialLead, initialOpportunity, initialContact, initialItems, initialItemLabels]);
 
   // Pré-remplissage en mode édition
   useEffect(() => {
@@ -229,7 +246,11 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
   const mutation = useMutation({
     mutationFn: (data: CreateProformaData) =>
       isEditMode ? updateProforma(proformaToEdit!.id, data) : createProforma(data),
-    onSuccess: () => {
+    onSuccess: async () => {
+      if (!isEditMode && initialQuoteRequestId) {
+        await updateQuoteRequestStatus(initialQuoteRequestId, 'QUOTED').catch(() => {});
+        queryClient.invalidateQueries({ queryKey: ['quote-requests'] });
+      }
       queryClient.invalidateQueries({ queryKey: ['proformas'] });
       setIsSuccess(true);
     },

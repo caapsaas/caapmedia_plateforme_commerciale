@@ -322,7 +322,15 @@
       "EXTERNAL_TRANSACTION_DELETED": "Transaction Externe Supprimée",
       "ACCOUNTING_ACCESS_REQUESTED": "Demande d'accès comptabilité",
       "ACCOUNTING_ACCESS_APPROVED": "Accès comptabilité approuvé",
-      "ACCOUNTING_ACCESS_REJECTED": "Accès comptabilité refusé"
+      "ACCOUNTING_ACCESS_REJECTED": "Accès comptabilité refusé",
+      "PROFORMA_EXPIRING": "Proforma bientôt expirée",
+      "ORDER_DELAYED": "Commande en retard",
+      "BAT_TO_VALIDATE": "BAT à valider",
+      "BAT_VALIDATED": "BAT validé",
+      "BAT_REJECTED": "BAT refusé",
+      "INVOICE_ISSUED": "Facture émise",
+      "CREDIT_NOTE_ISSUED": "Facture d'avoir émise",
+      "QUOTE_REQUEST_RECEIVED": "Nouvelle demande de devis"
     },
     "orderUnavailable": "Cette commande n’est plus disponible ou vous n’y avez pas accès."
   },
@@ -2020,6 +2028,13 @@
         "deleteTitle": "Supprimer la piste"
       }
     },
+    "quoteRequests": {
+      "title": "Demandes de devis (Site web)",
+      "empty": "Aucune demande de devis en ligne pour le moment.",
+      "createProforma": "Créer Proforma",
+      "markInProgress": "Prendre en charge",
+      "viewFile": "Voir la maquette"
+    },
     "accounts": {
       "title": "Gestion des Comptes",
       "add": "Ajouter un compte",
@@ -2875,7 +2890,9 @@
     "submitting": "Envoi en cours...",
     "successTitle": "Demande envoyée !",
     "successMessage": "Merci ! Votre demande de devis a bien été envoyée. Nous reviendrons vers vous rapidement.",
-    "sendError": "La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez."
+    "sendError": "La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.",
+    "cartSummary": "Articles sélectionnés ({{count}})",
+    "requestCrmButton": "Demander un devis (avec maquettes)"
   },
   "footer": {
     "description": "Votre partenaire pour la communication et l'impression de qualité au Cameroun.",
@@ -3063,7 +3080,55 @@
     "date": "Date",
     "total": "Total",
     "status": "Statut",
-    "backToShop": "Retour à la boutique"
+    "backToShop": "Retour à la boutique",
+    "myProformas": "Mes Devis & Proformas",
+    "profileUpdatedToast": "Votre profil a été mis à jour.",
+    "passwordMinLength": "Le nouveau mot de passe doit contenir au moins 8 caractères.",
+    "passwordChangeError": "Impossible de modifier le mot de passe.",
+    "resetPasswordTitle": "Nouveau mot de passe",
+    "verifyOtpTitle": "Vérification du code OTP",
+    "verifyOtpSubtitle": "Saisissez le code à 6 chiffres envoyé à {{email}}.",
+    "verifyOtpButton": "Vérifier le code",
+    "changeResetEmail": "Modifier l'adresse e-mail",
+    "newPasswordSubtitle": "Définissez votre nouveau mot de passe sécurisé.",
+    "resetCodeLabel": "Code OTP à 6 chiffres",
+    "resetPasswordButton": "Valider et réinitialiser",
+    "portalSubtitle": "Suivez vos commandes, validez vos BAT et gérez vos proformas.",
+    "otpForgotTitle": "Mot de passe oublié ?",
+    "otpForgotSubtitle": "Entrez votre e-mail pour recevoir un code à 6 chiffres valable 15 minutes.",
+    "sendOtpButton": "Recevoir le code OTP",
+    "otpSentBanner": "Code OTP envoyé à {{email}}. Consultez votre boîte mail.",
+    "otpInvalidLength": "Veuillez saisir les 6 chiffres du code reçu par e-mail.",
+    "resendOtp": "Renvoyer le code",
+    "resendOtpIn": "Renvoyer dans {{seconds}}s",
+    "passwordResetSuccessToast": "Mot de passe réinitialisé ! Connectez-vous avec votre nouveau mot de passe.",
+    "passwordHintMin": "Minimum 8 caractères",
+    "promisedDelivery": "Livraison prévue",
+    "paidAmount": "Payé",
+    "remainingAmount": "Reste à payer",
+    "productionProgress": "Avancement atelier",
+    "batAwaitingTitle": "Bon à Tirer (BAT) en attente de validation",
+    "batAwaitingDesc": "Consultez le fichier ci-contre puis validez ou demandez une correction.",
+    "viewBatFile": "Voir le BAT",
+    "batRejectReasonPlaceholder": "Précisez les corrections souhaitées...",
+    "confirmRejectBat": "Confirmer le refus",
+    "approveBat": "Valider le BAT",
+    "rejectBat": "Refuser le BAT",
+    "batApprovedToast": "BAT validé ! La mise en production peut se poursuivre.",
+    "batRejectedToast": "Votre demande de correction du BAT a été transmise.",
+    "paymentsCount": "paiement(s) enregistré(s)",
+    "creditNotesCount": "avoir(s) émis",
+    "downloadInvoice": "Facture DGI",
+    "deliveryNote": "Bon de livraison",
+    "noProformas": "Aucun devis ou proforma disponible.",
+    "validUntil": "Valable jusqu'au",
+    "downloadProformaPdf": "Télécharger PDF",
+    "acceptProforma": "Accepter le devis",
+    "rejectProforma": "Refuser",
+    "proformaRejectPlaceholder": "Motif du refus (optionnel)...",
+    "confirmRejectProforma": "Confirmer le refus",
+    "proformaAcceptedToast": "Devis accepté ! Notre équipe commerciale va traiter votre commande.",
+    "proformaRejectedToast": "Votre refus a été transmis au service commercial."
   },
   "paymentMethods": {
     "BANK_TRANSFER": "Virement bancaire",
@@ -4295,5 +4360,43 @@
     "previewTitle": "Aperçu",
     "previewNotice": "Document non fiscal",
     "order": "Commande"
+  },
+  "creditNote": {
+    "tab": "Factures d'Avoir",
+    "number": "N° Avoir",
+    "total": "Montant Avoir",
+    "empty": "Aucune facture d'avoir émise",
+    "createTitle": "Émettre une facture d'avoir",
+    "issueAction": "Avoir",
+    "typeLabel": "Type d'avoir",
+    "types": {
+      "FULL_CANCELLATION": "Annulation totale de facture",
+      "PARTIAL_RETURN": "Retour partiel",
+      "COMMERCIAL_DISCOUNT": "Rabais / Geste commercial"
+    },
+    "amountLabel": "Montant de l'avoir",
+    "settlementLabel": "Mode de règlement",
+    "settlements": {
+      "REDUCE_RECEIVABLE": "Imputation sur créance client",
+      "CUSTOMER_CREDIT": "Avoir porté au crédit client",
+      "REFUND": "Remboursement trésorerie"
+    },
+    "reasonLabel": "Motif de l'avoir",
+    "reasonPlaceholder": "Ex : Erreur de facturation, défaut d'impression, geste commercial...",
+    "submit": "Créer l'avoir",
+    "created": "Avoir créé",
+    "pendingApproval": "En attente d'approbation Direction/DAF",
+    "approve": "Approuver & Verrouiller",
+    "approveTitle": "Approuver la facture d'avoir",
+    "approveConfirm": "L'avoir {{number}} sera définitivement verrouillé et comptabilisé.",
+    "approved": "Avoir approuvé et verrouillé",
+    "refundAccountLabel": "Compte de remboursement (optionnel)",
+    "refundLaterOption": "Rembourser ultérieurement via Trésorerie",
+    "error": "Opération impossible sur l'avoir.",
+    "statuses": {
+      "DRAFT": "Brouillon",
+      "APPROVED": "Approuvé",
+      "ISSUED": "Émis & Verrouillé"
+    }
   }
 }
