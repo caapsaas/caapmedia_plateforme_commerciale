@@ -10,6 +10,11 @@ import {
   Landmark,
   KeyRound,
   Bell,
+  Clock,
+  FileCheck2,
+  FileText,
+  FileMinus,
+  Inbox,
   LucideIcon,
 } from 'lucide-react';
 import { NotificationType } from '../types';
@@ -32,6 +37,14 @@ const NOTIFICATION_DISPLAY: Record<NotificationType, { icon: LucideIcon; colorCl
   [NotificationType.ACCOUNTING_ACCESS_REQUESTED]: { icon: KeyRound, colorClass: 'text-purple-600 bg-purple-100' },
   [NotificationType.ACCOUNTING_ACCESS_APPROVED]: { icon: CheckCircle2, colorClass: 'text-emerald-600 bg-emerald-100' },
   [NotificationType.ACCOUNTING_ACCESS_REJECTED]: { icon: XCircle, colorClass: 'text-red-600 bg-red-100' },
+  [NotificationType.PROFORMA_EXPIRING]: { icon: Clock, colorClass: 'text-amber-700 bg-amber-100' },
+  [NotificationType.ORDER_DELAYED]: { icon: AlertTriangle, colorClass: 'text-rose-600 bg-rose-100' },
+  [NotificationType.BAT_TO_VALIDATE]: { icon: FileCheck2, colorClass: 'text-indigo-600 bg-indigo-100' },
+  [NotificationType.BAT_VALIDATED]: { icon: CheckCircle2, colorClass: 'text-emerald-600 bg-emerald-100' },
+  [NotificationType.BAT_REJECTED]: { icon: XCircle, colorClass: 'text-red-600 bg-red-100' },
+  [NotificationType.INVOICE_ISSUED]: { icon: FileText, colorClass: 'text-blue-700 bg-blue-100' },
+  [NotificationType.CREDIT_NOTE_ISSUED]: { icon: FileMinus, colorClass: 'text-purple-700 bg-purple-100' },
+  [NotificationType.QUOTE_REQUEST_RECEIVED]: { icon: Inbox, colorClass: 'text-cyan-700 bg-cyan-100' },
 };
 
 const DEFAULT_DISPLAY = { icon: Bell, colorClass: 'text-slate-500 bg-slate-100' };

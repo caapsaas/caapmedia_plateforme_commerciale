@@ -1,10 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
   NotificationType,
   OrderStatus,
   ProductionStatus,
   UserRole,
 } from '@prisma/client';
+import { PrismaService } from 'src/common/utils/prisma/prisma.service';
+import { NotificationDispatcherService } from './notification-dispatcher.service';
 import { NotificationsService, NotifyPayload } from './notifications.service';
 
 interface OrderReference {
@@ -16,7 +18,11 @@ interface OrderReference {
 @Injectable()
 export class OrderNotificationsService {
   private readonly logger = new Logger(OrderNotificationsService.name);
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly dispatcher?: NotificationDispatcherService,
+  ) {}
 
   // Invoke after commit: notification failures must not invite duplicate payments.
   private async send(
@@ -61,6 +67,48 @@ export class OrderNotificationsService {
     }
   }
 
+  private async notifyClientOrderMilestone(
+    orderId: string,
+    title: string,
+    message: string,
+    event: string,
+    extraData?: Record<string, unknown>,
+  ) {
+    if (!this.dispatcher || !this.prisma?.order?.findUnique) return;
+    try {
+      const order = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        select: {
+          id: true,
+          customerId: true,
+          customerName: true,
+          customer: {
+            select: { id: true, contactName: true, email: true, phone: true },
+          },
+        },
+      });
+      if (!order?.customerId) return;
+      await this.dispatcher.notifyCustomerMilestone({
+        contactId: order.customerId,
+        recipientName: order.customer?.contactName ?? order.customerName,
+        email: order.customer?.email,
+        phone: order.customer?.phone,
+        orderId: order.id,
+        type: NotificationType.ORDER_STATUS,
+        title,
+        message,
+        event,
+        ctaLabel: 'Suivre ma commande',
+        ctaPath: '/account',
+        extraData,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Notification client non envoyée pour ${orderId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
   created(order: OrderReference) {
     return this.send(
       order,
@@ -74,12 +122,12 @@ export class OrderNotificationsService {
     );
   }
 
-  statusChanged(
+  async statusChanged(
     order: OrderReference,
     status: OrderStatus,
     previousStatus: OrderStatus,
   ) {
-    if (status === previousStatus) return Promise.resolve();
+    if (status === previousStatus) return;
     const labels: Record<OrderStatus, string> = {
       PENDING_VALIDATION: 'en attente de validation',
       NEW: 'nouvelle',
@@ -97,7 +145,23 @@ export class OrderNotificationsService {
       (previousStatus === OrderStatus.NEW ||
         previousStatus === OrderStatus.PENDING_VALIDATION);
     const cancelled = status === OrderStatus.CANCELLED;
-    return this.send(
+    const title = validated
+      ? 'Commande validée pour la production'
+      : cancelled
+        ? 'Commande annulée'
+        : isDelivery
+          ? 'Livraison de commande'
+          : 'Statut de commande modifié';
+    const message = `La commande ${order.id} est ${labels[status]}.`;
+    const event = validated
+      ? 'order.validated'
+      : cancelled
+        ? 'order.cancelled'
+        : isDelivery
+          ? 'order.delivery'
+          : 'order.status';
+
+    await this.send(
       order,
       [
         UserRole.ADMIN,
@@ -106,38 +170,48 @@ export class OrderNotificationsService {
         UserRole.CAISSIER,
       ],
       {
-        title: validated
-          ? 'Commande validée pour la production'
-          : cancelled
-            ? 'Commande annulée'
-            : isDelivery
-              ? 'Livraison de commande'
-              : 'Statut de commande modifié',
-        message: `La commande ${order.id} est ${labels[status]}.`,
+        title,
+        message,
         type: NotificationType.ORDER_STATUS,
         data: {
-          event: validated
-            ? 'order.validated'
-            : cancelled
-              ? 'order.cancelled'
-              : isDelivery
-                ? 'order.delivery'
-                : 'order.status',
+          event,
           previousStatus,
           status,
         },
       },
     );
+
+    if (
+      status === OrderStatus.IN_PRODUCTION ||
+      status === OrderStatus.PENDING_DELIVERY ||
+      status === OrderStatus.DELIVERED ||
+      status === OrderStatus.COMPLETED ||
+      status === OrderStatus.CANCELLED
+    ) {
+      await this.notifyClientOrderMilestone(order.id, title, message, event, {
+        status,
+      });
+    }
   }
 
-  productionChanged(order: OrderReference, status: ProductionStatus) {
+  async productionChanged(order: OrderReference, status: ProductionStatus) {
     const labels: Record<ProductionStatus, string> = {
       PREPRESS: 'prépresse',
       PRINTING: 'impression',
       FINISHING: 'finition',
       READY_FOR_DELIVERY: 'prête pour la livraison',
     };
-    return this.send(
+    const title =
+      status === ProductionStatus.READY_FOR_DELIVERY
+        ? 'Commande prête pour la livraison'
+        : 'Avancement de production';
+    const message = `Commande ${order.id} : ${labels[status]}.`;
+    const event =
+      status === ProductionStatus.READY_FOR_DELIVERY
+        ? 'order.ready'
+        : 'order.production';
+
+    await this.send(
       order,
       [
         UserRole.ADMIN,
@@ -148,25 +222,25 @@ export class OrderNotificationsService {
           : []),
       ],
       {
-        title:
-          status === ProductionStatus.READY_FOR_DELIVERY
-            ? 'Commande prête pour la livraison'
-            : 'Avancement de production',
-        message: `Commande ${order.id} : ${labels[status]}.`,
+        title,
+        message,
         type: NotificationType.ORDER_STATUS,
         data: {
-          event:
-            status === ProductionStatus.READY_FOR_DELIVERY
-              ? 'order.ready'
-              : 'order.production',
+          event,
           productionStatus: status,
         },
       },
     );
+
+    if (status !== ProductionStatus.PREPRESS) {
+      await this.notifyClientOrderMilestone(order.id, title, message, event, {
+        productionStatus: status,
+      });
+    }
   }
 
-  paymentReceived(order: OrderReference) {
-    return this.send(
+  async paymentReceived(order: OrderReference) {
+    await this.send(
       order,
       [
         UserRole.ADMIN,
@@ -181,6 +255,13 @@ export class OrderNotificationsService {
         type: NotificationType.PAYMENT_RECEIVED,
         data: { event: 'order.payment' },
       },
+    );
+
+    await this.notifyClientOrderMilestone(
+      order.id,
+      'Paiement enregistré',
+      `Votre paiement pour la commande ${order.id} a bien été enregistré.`,
+      'order.payment',
     );
   }
 }

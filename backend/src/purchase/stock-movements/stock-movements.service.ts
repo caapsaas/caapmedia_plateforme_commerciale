@@ -2,10 +2,17 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
-import { Prisma, StockMovementType } from '@prisma/client';
+import {
+  NotificationType,
+  Prisma,
+  StockMovementType,
+  UserRole,
+} from '@prisma/client';
 import { endOfDateInput } from 'src/common/utils/date-period.util';
+import { NotificationsService } from 'src/notifications/notifications.service';
 import {
   CreateStockMovementDto,
   FindStockMovementsDto,
@@ -31,7 +38,10 @@ export const IN_MOVEMENT_TYPES = new Set<StockMovementType>([
 // withdrawForOrder), le lien à la commande n'étant là que pour la traçabilité.
 @Injectable()
 export class StockMovementsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   findAll(user: any, query: FindStockMovementsDto) {
     const isSuperAdmin = user.userRole === 'SUPER_ADMIN';
@@ -74,7 +84,7 @@ export class StockMovementsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const movement = await this.prisma.$transaction(async (tx) => {
       const delta = IN_MOVEMENT_TYPES.has(dto.type)
         ? dto.quantity
         : -dto.quantity;
@@ -106,6 +116,11 @@ export class StockMovementsService {
         },
       });
     });
+
+    if (!IN_MOVEMENT_TYPES.has(dto.type)) {
+      await this.notifyIfLowStock(user.subsidiaryId, [dto.itemId]);
+    }
+    return movement;
   }
 
   async adjustInventory(dto: InventoryAdjustmentDto, user: any) {
@@ -137,7 +152,7 @@ export class StockMovementsService {
       return { adjusted: false, stock: currentStock };
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await tx.itemStock.upsert({
         where: {
           itemId_subsidiaryId: {
@@ -171,6 +186,10 @@ export class StockMovementsService {
 
       return { adjusted: true, stock: dto.countedStock, movement };
     });
+    if (delta < 0) {
+      await this.notifyIfLowStock(targetSubsidiaryId, [dto.itemId]);
+    }
+    return result;
   }
 
   async withdrawForOrder(dto: WithdrawForOrderDto, user: any) {
@@ -193,8 +212,8 @@ export class StockMovementsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const movements: Prisma.StockMovementGetPayload<object>[] = [];
+    const movements = await this.prisma.$transaction(async (tx) => {
+      const createdMovements: Prisma.StockMovementGetPayload<object>[] = [];
       for (const line of dto.items) {
         await tx.itemStock.upsert({
           where: {
@@ -223,9 +242,56 @@ export class StockMovementsService {
             createdById: user.id,
           },
         });
-        movements.push(movement);
+        createdMovements.push(movement);
       }
-      return movements;
+      return createdMovements;
     });
+    await this.notifyIfLowStock(user.subsidiaryId, itemIds);
+    return movements;
+  }
+
+  private async notifyIfLowStock(subsidiaryId: string, itemIds: string[]) {
+    if (!this.notifications || !this.prisma.itemStock?.findMany) return;
+    try {
+      const levels = await this.prisma.itemStock.findMany({
+        where: {
+          subsidiaryId,
+          itemId: { in: itemIds },
+          item: { stockManaged: true, minThreshold: { not: null } },
+        },
+        include: {
+          item: { select: { id: true, name: true, minThreshold: true } },
+        },
+      });
+      const roles: UserRole[] = [
+        UserRole.ADMIN,
+        UserRole.PRODUCTION_DIRECTOR,
+        UserRole.PURCHASING_MANAGER,
+      ];
+      for (const level of levels) {
+        const threshold = Number(level.item.minThreshold ?? 0);
+        const stock = Number(level.stock ?? 0);
+        if (stock <= threshold) {
+          await Promise.all(
+            roles.map((role) =>
+              this.notifications!.notifyUsersByRole(subsidiaryId, role, {
+                title: 'Alerte stock critique',
+                message: `Le stock de "${level.item.name}" est passé à ${stock} (seuil minimum : ${threshold}).`,
+                type: NotificationType.LOW_STOCK,
+                data: {
+                  event: 'stock.low',
+                  itemId: level.itemId,
+                  subsidiaryId,
+                  stock,
+                  minThreshold: threshold,
+                },
+              }),
+            ),
+          );
+        }
+      }
+    } catch {
+      // Ne jamais faire échouer un mouvement de stock sur erreur de notification.
+    }
   }
 }
