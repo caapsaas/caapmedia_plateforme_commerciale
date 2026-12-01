@@ -1,4 +1,4 @@
-import { IsString, IsEnum, IsOptional } from 'class-validator';
+import { IsString, IsEnum, IsOptional, MaxLength } from 'class-validator';
 import {
   DocumentCategory,
   DocumentConfidentiality,
@@ -24,5 +24,6 @@ export class UpdateCompanyDocumentDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   changeNote?: string;
 }

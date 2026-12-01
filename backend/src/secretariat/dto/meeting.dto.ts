@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsDate,
+  IsDateString,
   IsEnum,
   IsNotEmpty,
   IsOptional,
@@ -30,10 +31,13 @@ export class MeetingAgendaItemDto {
 
 export class MeetingDecisionDto {
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
   id: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   title: string;
 
   @IsOptional()
@@ -45,7 +49,7 @@ export class MeetingDecisionDto {
   assignedToId?: string;
 
   @IsOptional()
-  @IsString()
+  @IsDateString()
   dueDate?: string;
 
   @IsOptional()
@@ -167,6 +171,7 @@ export class SendMeetingInvitationsDto {
 export class ConvertDecisionToTaskDto {
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   title?: string;
 
   @IsOptional()
@@ -178,6 +183,6 @@ export class ConvertDecisionToTaskDto {
   assignedToId?: string;
 
   @IsOptional()
-  @IsString()
+  @IsDateString()
   dueDate?: string;
 }

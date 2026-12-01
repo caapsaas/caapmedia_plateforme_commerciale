@@ -17,7 +17,8 @@ import {
   ScopableUser,
 } from '../utils/subsidiary-scope';
 import { getActiveRole, isSuperAdmin } from '../auth/role/role-identity';
-import { DocumentConfidentiality, UserRole } from '@prisma/client';
+import { UserRole } from '@prisma/client';
+import { canReadDocument, isDocumentEditor } from './document-access';
 
 @Injectable()
 export class PrivateDocumentsService implements OnModuleInit {
@@ -54,37 +55,6 @@ export class PrivateDocumentsService implements OnModuleInit {
     }
   }
 
-  private getAllowedRolesForConfidentiality(
-    confidentiality?: DocumentConfidentiality,
-  ): UserRole[] {
-    if (!confidentiality) {
-      return [UserRole.ADMIN, UserRole.SECRETARY];
-    }
-    if (confidentiality === DocumentConfidentiality.SUBSIDIARY) {
-      return [
-        UserRole.ADMIN,
-        UserRole.SECRETARY,
-        UserRole.FINANCIAL_DIRECTOR,
-        UserRole.PURCHASING_MANAGER,
-        UserRole.PRODUCTION_DIRECTOR,
-        UserRole.HR_MANAGER,
-        UserRole.COMMERCIAL,
-        UserRole.CAISSIER,
-      ];
-    }
-    if (confidentiality === DocumentConfidentiality.DIRECTION) {
-      return [
-        UserRole.ADMIN,
-        UserRole.SECRETARY,
-        UserRole.FINANCIAL_DIRECTOR,
-        UserRole.PURCHASING_MANAGER,
-        UserRole.PRODUCTION_DIRECTOR,
-        UserRole.HR_MANAGER,
-      ];
-    }
-    return [UserRole.ADMIN, UserRole.SECRETARY, UserRole.HR_MANAGER];
-  }
-
   async resolveFile(
     category: string,
     filename: string,
@@ -117,49 +87,26 @@ export class PrivateDocumentsService implements OnModuleInit {
 
     if (category === 'secretariat') {
       if (subsidiaryId) throw new NotFoundException();
-      let document = await this.prisma.companyDocument.findFirst({
-        where: { fileUrl: { in: [currentUrl, legacyUrl] } },
-        select: { subsidiaryId: true, confidentiality: true },
-      });
+      const select = {
+        subsidiaryId: true,
+        confidentiality: true,
+        status: true,
+        isActive: true,
+      } as const;
+      const where = { fileUrl: { in: [currentUrl, legacyUrl] } };
+      const document =
+        (await this.prisma.companyDocument.findFirst({ where, select })) ??
+        (
+          await this.prisma.companyDocumentVersion.findFirst({
+            where,
+            select: { document: { select } },
+          })
+        )?.document;
       if (!document) {
-        const version = await (
-          this.prisma as unknown as {
-            companyDocumentVersion?: {
-              findFirst: (args: unknown) => Promise<{
-                document: {
-                  subsidiaryId: string;
-                  confidentiality: DocumentConfidentiality;
-                };
-              } | null>;
-            };
-          }
-        ).companyDocumentVersion?.findFirst({
-          where: { fileUrl: { in: [currentUrl, legacyUrl] } },
-          select: {
-            document: { select: { subsidiaryId: true, confidentiality: true } },
-          },
-        });
-        if (version?.document) {
-          document = version.document;
-        }
-      }
-      if (!document) {
-        if (
-          !isSuperAdmin(user) &&
-          !([UserRole.ADMIN, UserRole.SECRETARY] as UserRole[]).includes(
-            getActiveRole(user),
-          )
-        ) {
-          throw new ForbiddenException();
-        }
+        if (!isDocumentEditor(user)) throw new ForbiddenException();
         throw new NotFoundException();
       }
-      const permitted = this.getAllowedRolesForConfidentiality(
-        document.confidentiality,
-      );
-      if (!isSuperAdmin(user) && !permitted.includes(getActiveRole(user))) {
-        throw new ForbiddenException();
-      }
+      if (!canReadDocument(user, document)) throw new ForbiddenException();
       assertSubsidiaryAccess(document.subsidiaryId, ctx);
     } else {
       const permitted: UserRole[] =
@@ -200,7 +147,9 @@ export class PrivateDocumentsService implements OnModuleInit {
       throw new NotFoundException();
     }
     const realRoot = await fs.realpath(root).catch(() => root);
-    const realFile = await fs.realpath(filePath).catch(() => null);
+    const realFile: string | null = await fs
+      .realpath(filePath)
+      .catch(() => null);
     if (realFile) {
       const realRel = relative(realRoot, realFile);
       if (!realRel || realRel.startsWith('..') || isAbsolute(realRel)) {

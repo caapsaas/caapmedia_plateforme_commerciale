@@ -25,10 +25,6 @@ export class CreateSecretariatTaskDto {
 
   @IsOptional()
   @IsString()
-  decisionKey?: string;
-
-  @IsOptional()
-  @IsString()
   projectId?: string;
 
   @IsOptional()

@@ -125,18 +125,24 @@ export class MeetingReportsService {
   }
 
   async lockPv(id: string, user: ScopableUser & { id: string }) {
-    const allowed: UserRole[] = [UserRole.ADMIN, UserRole.SECRETARY];
-    if (!isSuperAdmin(user) && !allowed.includes(getActiveRole(user))) {
-      throw new ForbiddenException();
-    }
-    const meeting = await this.prisma.meeting.findUnique({ where: { id } });
-    if (!meeting) throw new NotFoundException('Réunion introuvable.');
-    assertSubsidiaryAccess(meeting.subsidiaryId, resolveScopeContext(user));
+    const meeting = await this.authorizedMeeting(id, user);
     if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
-      throw new ConflictException('Le procès-verbal est déjà clôturé et verrouillé.');
+      throw new ConflictException(
+        'Le procès-verbal est déjà clôturé et verrouillé.',
+      );
     }
-    return this.prisma.meeting.update({
-      where: { id },
+    if (!meeting.minutes?.trim() && !meeting.minutesFileUrl) {
+      throw new BadRequestException(
+        'Rédigez le procès-verbal ou joignez son rapport avant de le verrouiller.',
+      );
+    }
+    // updatedAt garantit que la version verrouillée est celle qui a été contrôlée.
+    const { count } = await this.prisma.meeting.updateMany({
+      where: {
+        id,
+        pvStatus: MeetingPvStatus.DRAFT,
+        updatedAt: meeting.updatedAt,
+      },
       data: {
         pvStatus: MeetingPvStatus.LOCKED,
         pvLockedAt: new Date(),
@@ -144,6 +150,12 @@ export class MeetingReportsService {
         completedAt: meeting.completedAt ?? new Date(),
       },
     });
+    if (!count) {
+      throw new ConflictException(
+        'Le procès-verbal vient d’être modifié. Rechargez-le avant de le verrouiller.',
+      );
+    }
+    return this.prisma.meeting.findUniqueOrThrow({ where: { id } });
   }
 
   async upload(
@@ -176,7 +188,8 @@ export class MeetingReportsService {
           id,
           subsidiaryId: meeting.subsidiaryId,
           completedAt: { not: null },
-          minutesFileUrl: null,
+          pvStatus: MeetingPvStatus.DRAFT,
+          minutesFileUrl: meeting.minutesFileUrl,
         },
         data: {
           minutesFileUrl: `${PREFIX}${filename}`,
@@ -190,19 +203,21 @@ export class MeetingReportsService {
           'Impossible de joindre ce rapport dans l’état actuel du PV.',
         );
       }
-      if (meeting.minutesFileUrl?.startsWith(PREFIX)) {
-        const previous = join(
-          directory,
-          meeting.minutesFileUrl.slice(PREFIX.length),
-        );
-        await fs.unlink(previous).catch(() =>
-          this.logger.warn(`Ancien rapport non supprimé : ${previous}`),
-        );
-      }
-      return this.prisma.meeting.findUniqueOrThrow({ where: { id } });
     } catch (error) {
       await fs.unlink(path).catch(() => undefined);
       throw error;
     }
+    if (meeting.minutesFileUrl?.startsWith(PREFIX)) {
+      const previous = join(
+        directory,
+        meeting.minutesFileUrl.slice(PREFIX.length),
+      );
+      await fs
+        .unlink(previous)
+        .catch(() =>
+          this.logger.warn(`Ancien rapport non supprimé : ${previous}`),
+        );
+    }
+    return this.prisma.meeting.findUniqueOrThrow({ where: { id } });
   }
 }

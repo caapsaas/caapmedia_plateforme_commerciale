@@ -324,8 +324,10 @@ export class EmailService {
     ].join('\n');
 
     try {
-      await this.sendMail({ to: email, subject, text });
-      return { sent: true };
+      const result = await this.sendMail({ to: email, subject, text });
+      return result.sent
+        ? { sent: true }
+        : { sent: false, error: result.message };
     } catch (error) {
       return {
         sent: false,
