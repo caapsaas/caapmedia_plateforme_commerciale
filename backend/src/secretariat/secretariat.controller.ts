@@ -468,6 +468,14 @@ export class SecretariatController {
   }
 
   @Roles(UserRole.SECRETARY, UserRole.ADMIN)
+  @Get('employees')
+  getStaffDirectory(@Req() req: Request) {
+    return this.secretariatService.getStaffDirectory(
+      resolveScopeContext(req.user),
+    );
+  }
+
+  @Roles(UserRole.SECRETARY, UserRole.ADMIN)
   @Get('tasks')
   async getAllSecretariatTasks(
     @Req() req: Request,

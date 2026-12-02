@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Employee, UserRole } from '../types';
+import { UserRole } from '../types';
 import { useI18n } from '../i18n';
 import { isSuperAdmin } from '../utils/isSuperAdmin';
 import DocumentManagement from '../components/secretariat/DocumentManagement';
@@ -16,7 +16,7 @@ import {
     deleteSecretariatTask,
     SaveSecretariatTaskDto,
 } from '../services/apisecretariat/apiSecretariat';
-import { getEmployees } from '../services/apihr/apiEmployees';
+import { getStaffDirectory, StaffDirectoryEntry } from '../services/apisecretariat/apiStaffDirectory';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
@@ -38,9 +38,9 @@ const Secretariat: React.FC = () => {
     // documents/meetings/tasks sont désormais chargés (et paginés) directement
     // par chaque composant enfant — seul `employees` reste ici, nécessaire
     // pour les selects participant/assigné dans MeetingManagement/TaskManagement.
-    const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
-        queryKey: queryKey('employees'),
-        queryFn: () => getEmployees(),
+    const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<StaffDirectoryEntry[]>({
+        queryKey: queryKey('staffDirectory'),
+        queryFn: getStaffDirectory,
         enabled: !!subsidiary,
     });
 

@@ -1,7 +1,8 @@
 import { completeMeeting, uploadMeetingReport } from '../../services/apisecretariat/apiSecretariat';
 import { downloadPrivateDocument } from '../../services/privateDocuments';
 import React, { useEffect, useId, useState } from 'react';
-import { Meeting, Employee } from '../../types';
+import { Meeting } from '../../types';
+import type { StaffDirectoryEntry } from '../../services/apisecretariat/apiStaffDirectory';
 import { useI18n } from '../../i18n';
 
 interface MeetingDetailsModalProps {
@@ -11,7 +12,7 @@ interface MeetingDetailsModalProps {
     onSaveMinutes: (meetingId: string, minutes: string) => void;
     onMeetingUpdated: (meeting: Meeting) => void;
     meeting: Meeting;
-    employees: Employee[];
+    employees: StaffDirectoryEntry[];
 }
 
 const MeetingDetailsModal: React.FC<MeetingDetailsModalProps> = ({ isOpen, canEdit, onClose, onSaveMinutes, onMeetingUpdated, meeting, employees }) => {

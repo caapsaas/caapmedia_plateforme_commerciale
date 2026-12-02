@@ -11,6 +11,7 @@ import {
   DocumentCategory,
   DocumentConfidentiality,
   DocumentStatus,
+  EmployeeStatus,
   MeetingAttendanceStatus,
   MeetingPvStatus,
   NotificationType,
@@ -62,6 +63,8 @@ type StaffActor = {
   subsidiaryId: string;
   userName?: string;
 };
+
+const STAFF_DIRECTORY_LIMIT = 500;
 
 // Les fiches RH (salaire, banque, CNPS) ne doivent jamais sortir d'ici.
 const EMPLOYEE_SUMMARY = {
@@ -1356,6 +1359,19 @@ export class SecretariatService {
 
     await this.prisma.secretariatTask.delete({ where: { id } });
     return { message: 'Secretariat task deleted successfully' };
+  }
+
+  /** Annuaire pour inviter ou assigner : aucune donnée RH au-delà du nom et du poste. */
+  getStaffDirectory(ctx: SubsidiaryScopeContext) {
+    return this.prisma.employee.findMany({
+      where: withSubsidiaryScope(
+        { status: { in: [EmployeeStatus.ACTIVE, EmployeeStatus.ON_LEAVE] } },
+        ctx,
+      ),
+      select: { id: true, firstName: true, lastName: true, positions: true },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      take: STAFF_DIRECTORY_LIMIT,
+    });
   }
 
   async getAllSecretariatTasks(

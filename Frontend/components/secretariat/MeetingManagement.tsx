@@ -1,6 +1,7 @@
+import type { StaffDirectoryEntry } from '../../services/apisecretariat/apiStaffDirectory';
 import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Subsidiary, Meeting, Employee } from '../../types';
+import { Subsidiary, Meeting } from '../../types';
 import { useI18n } from '../../i18n';
 import IconPlus from '../icons/IconPlus';
 import IconEdit from '../icons/IconEdit';
@@ -24,7 +25,7 @@ const MEETINGS_PAGE_SIZE = 10;
 interface MeetingManagementProps {
     subsidiary: Subsidiary;
     canEdit: boolean;
-    employees: Employee[];
+    employees: StaffDirectoryEntry[];
     onSave: (data: SaveMeetingDto) => void;
     onDelete: (id: string) => void;
 }

@@ -1,6 +1,7 @@
+import type { StaffDirectoryEntry } from '../../services/apisecretariat/apiStaffDirectory';
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Subsidiary, SecretariatTask, SecretariatTaskStatus, Employee } from '../../types';
+import { Subsidiary, SecretariatTask, SecretariatTaskStatus } from '../../types';
 import { useI18n } from '../../i18n';
 import IconPlus from '../icons/IconPlus';
 import IconEdit from '../icons/IconEdit';
@@ -30,7 +31,7 @@ const fmtDate = (date?: string | null, language = 'fr') => {
 interface TaskManagementProps {
     subsidiary: Subsidiary;
     canEdit: boolean;
-    employees: Employee[];
+    employees: StaffDirectoryEntry[];
     onSave: (data: SaveSecretariatTaskDto) => void;
     onDelete: (id: string) => void;
 }

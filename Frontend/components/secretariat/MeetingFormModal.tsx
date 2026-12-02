@@ -1,7 +1,8 @@
+import type { StaffDirectoryEntry } from '../../services/apisecretariat/apiStaffDirectory';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext'; // 👈 pour récupérer la filiale (subsidiary)
-import { Meeting, Subsidiary, Employee } from '../../types';
+import { Meeting, Subsidiary } from '../../types';
 import { useI18n } from '../../i18n';
 import { SaveMeetingDto } from '../../services/apisecretariat/apiSecretariat';
 
@@ -11,7 +12,7 @@ interface MeetingFormModalProps {
     onSave: (data: SaveMeetingDto) => void;
     meeting: Meeting | null;
     subsidiary: Subsidiary;
-    employees: Employee[];
+    employees: StaffDirectoryEntry[];
 }
 
 const MeetingFormModal: React.FC<MeetingFormModalProps> = ({ isOpen, onClose, onSave, meeting, employees }) => {
@@ -65,7 +66,7 @@ const MeetingFormModal: React.FC<MeetingFormModalProps> = ({ isOpen, onClose, on
         setFormData(prev => ({ ...prev, [name]: value }));
     };
     
-    const employeeFullName = (emp: Employee) => `${emp.firstName} ${emp.lastName}`;
+    const employeeFullName = (emp: StaffDirectoryEntry) => `${emp.firstName} ${emp.lastName}`;
 
     const filteredEmployees = useMemo(() => {
         const query = participantSearch.trim().toLowerCase();
