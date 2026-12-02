@@ -103,6 +103,9 @@ describe('SavService (Lot 4 — SAV & Réimpression)', () => {
         }),
       },
       orderProductionHistory: { create: jest.fn() },
+      recordSequence: {
+        upsert: jest.fn().mockResolvedValue({ lastSequence: 7 }),
+      },
     };
 
     const prismaMock = {

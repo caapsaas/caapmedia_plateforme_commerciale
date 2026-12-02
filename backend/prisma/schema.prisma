@@ -93,6 +93,7 @@ model Subsidiary {
   taxSettings             SubsidiaryTaxSetting[]
   productPricingTiers     ProductPricingTier[]
   fiscalDocumentSequences FiscalDocumentSequence[]
+  recordSequences         RecordSequence[]
   customerInvoices        CustomerInvoice[]
   customerCreditNotes     CustomerCreditNote[]
   quoteRequests           QuoteRequest[]
@@ -3511,6 +3512,24 @@ model FiscalDocumentSequence {
 
   @@unique([subsidiaryId, docType, year])
   @@map("fiscal_document_sequences")
+}
+
+enum RecordSequenceKind {
+  SAV
+  PROJECT
+}
+
+/// Compteur annuel par filiale des numéros SAV- et PRJ-.
+model RecordSequence {
+  id           String             @id @default(uuid()) @map("id")
+  subsidiaryId String             @map("subsidiary_id")
+  kind         RecordSequenceKind @map("kind")
+  year         Int                @map("year")
+  lastSequence Int                @default(0) @map("last_sequence")
+  subsidiary   Subsidiary         @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+
+  @@unique([subsidiaryId, kind, year])
+  @@map("record_sequences")
 }
 
 model CustomerInvoice {

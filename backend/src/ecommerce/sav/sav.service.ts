@@ -11,6 +11,7 @@ import {
   PaymentStatus,
   Prisma,
   ProductionStatus,
+  RecordSequenceKind,
   SavResolutionType,
   SavTicketStatus,
   UserRole,
@@ -20,6 +21,7 @@ import type { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import { getActiveRole } from '../../common/auth/role/role-identity';
 import { ID_PREFIXES } from '../../common/constants/id-prefixes.const';
 import { deriveSubsidiaryCode } from '../../common/subsidiaries/subsidiaries/subsidiary-code';
+import { nextRecordNumber } from '../../common/utils/record-number';
 import { generateId } from '../../common/utils/generate-id.util';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import {
@@ -151,11 +153,12 @@ export class SavService {
       });
       const subCode =
         sub?.code || deriveSubsidiaryCode(sub?.subsidiaryName ?? 'HQ', []);
-      const year = new Date().getFullYear();
-      const existingCount = await tx.afterSalesTicket.count({
-        where: { subsidiaryId: order.subsidiaryId },
-      });
-      const ticketNumber = `SAV-${subCode}-${year}-${String(existingCount + 1).padStart(4, '0')}`;
+      const ticketNumber = await nextRecordNumber(
+        tx,
+        { id: order.subsidiaryId, code: subCode },
+        RecordSequenceKind.SAV,
+        new Date(),
+      );
 
       const resolutionType =
         dto.resolutionType ?? SavResolutionType.FREE_REPRINT;

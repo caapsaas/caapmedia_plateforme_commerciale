@@ -14,6 +14,7 @@ import {
   RaciProjectStatus,
   RaciRole,
   RaciStepStatus,
+  RecordSequenceKind,
   UserRole,
 } from '@prisma/client';
 import { SystemAuditService } from '../common/audit/system-audit.service';
@@ -21,6 +22,7 @@ import type { JwtUser } from '../common/auth/jwt/jwt-user.interface';
 import { getActiveRole, isSuperAdmin } from '../common/auth/role/role-identity';
 import { ID_PREFIXES } from '../common/constants/id-prefixes.const';
 import { deriveSubsidiaryCode } from '../common/subsidiaries/subsidiaries/subsidiary-code';
+import { nextRecordNumber } from '../common/utils/record-number';
 import { generateId } from '../common/utils/generate-id.util';
 import { PrismaService } from '../common/utils/prisma/prisma.service';
 import {
@@ -539,11 +541,12 @@ export class RaciService {
       });
       const subCode =
         sub?.code || deriveSubsidiaryCode(sub?.subsidiaryName ?? 'HQ', []);
-      const year = new Date().getFullYear();
-      const existingCount = await tx.raciProject.count({
-        where: { subsidiaryId },
-      });
-      const code = `PRJ-${subCode}-${year}-${String(existingCount + 1).padStart(4, '0')}`;
+      const code = await nextRecordNumber(
+        tx,
+        { id: subsidiaryId, code: subCode },
+        RecordSequenceKind.PROJECT,
+        new Date(),
+      );
       const projectId = generateId(ID_PREFIXES.RACIPROJECT);
 
       const createdProject = await tx.raciProject.create({
