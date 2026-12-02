@@ -59,6 +59,11 @@ export const updateEquipment = async (id: string, data: Partial<CreateEquipmentD
     return normalizeEquipment(response.data);
 };
 
+export const archiveEquipment = async (id: string): Promise<Equipment> => {
+    const response = await api.patch<EquipmentResponse>(`/equipements/${id}/archive`);
+    return normalizeEquipment(response.data);
+};
+
 export const deleteEquipment = async (id: string): Promise<void> => {
     await api.delete(`/equipements/${id}`);
 };
