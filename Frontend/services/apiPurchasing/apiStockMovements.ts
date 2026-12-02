@@ -76,6 +76,17 @@ export interface CreateStockTransferData {
     reason?: string;
 }
 
+export interface StockTransferDestination {
+    id: string;
+    subsidiaryName: string;
+    code?: string | null;
+}
+
+export const getStockTransferDestinations = async (): Promise<StockTransferDestination[]> => {
+    const { data } = await api.get<StockTransferDestination[]>(`${TRANSFERS_URL}/destinations`);
+    return data;
+};
+
 export const getStockTransfers = async (params?: {
     subsidiaryId?: string;
     itemId?: string;

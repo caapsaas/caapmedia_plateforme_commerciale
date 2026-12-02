@@ -4,14 +4,15 @@ import { ArrowRight, CheckCircle2, Plus, Send, XCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../i18n';
-import { getSubsidiaries } from '../../services/apiCommon/apiSubsidiaries';
 import {
   cancelStockTransfer,
   dispatchStockTransfer,
+  getStockTransferDestinations,
   getStockTransfers,
   receiveStockTransfer,
+  StockTransferDestination,
 } from '../../services/apiPurchasing/apiStockMovements';
-import { StockItem, StockTransfer, StockTransferStatus, Subsidiary } from '../../types/models';
+import { StockItem, StockTransfer, StockTransferStatus } from '../../types/models';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { isSuperAdmin as hasSuperAdminRole } from '../../utils/isSuperAdmin';
 import { Badge, BadgeVariant, Button, ErpSelect } from '../ui';
@@ -42,9 +43,9 @@ const StockTransfersView: React.FC<StockTransfersViewProps> = ({ items, subsidia
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
 
-  const { data: subsidiaries = [] } = useQuery<Subsidiary[]>({
-    queryKey: ['subsidiaries-list'],
-    queryFn: getSubsidiaries,
+  const { data: subsidiaries = [] } = useQuery<StockTransferDestination[]>({
+    queryKey: ['stock-transfer-destinations', currentSid],
+    queryFn: getStockTransferDestinations,
   });
 
   const { data: transfers = [], isLoading } = useQuery<StockTransfer[]>({

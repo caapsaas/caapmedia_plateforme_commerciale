@@ -39,6 +39,12 @@ const WRITE_ROLES = [
 export class StockTransfersController {
   constructor(private readonly transfersService: StockTransfersService) {}
 
+  @Get('destinations')
+  @Roles(...READ_ROLES)
+  destinations(@Req() req: { user: JwtUser }) {
+    return this.transfersService.listDestinations(req.user);
+  }
+
   @Get()
   @Roles(...READ_ROLES)
   list(

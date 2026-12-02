@@ -48,6 +48,17 @@ export class StockTransfersService {
     @Optional() private readonly audit?: SystemAuditService,
   ) {}
 
+  async listDestinations(user: JwtUser) {
+    const scope = resolveScopeContext(user);
+    return this.prisma.subsidiary.findMany({
+      where: scope.hasGlobalScope
+        ? undefined
+        : { id: { not: scope.subsidiaryId } },
+      select: { id: true, subsidiaryName: true, code: true },
+      orderBy: { subsidiaryName: 'asc' },
+    });
+  }
+
   async list(user: JwtUser, query: FindStockTransfersDto) {
     const scope = resolveScopeContext(user);
     const sid = query.subsidiaryId || scope.subsidiaryId;
