@@ -22,13 +22,14 @@ import { useAuth } from '../context/AuthContext';
 import StockMovementsJournal from '../components/purchasing/StockMovementsJournal';
 import InventoryAdjustmentForm from '../components/purchasing/InventoryAdjustmentForm';
 import ProductOverviewPanel from '../components/stock/ProductOverviewPanel';
+import StockTransfersView from '../components/purchasing/StockTransfersView';
 import { useToast } from '../context/ToastContext';
 import Pagination from '../components/common/Pagination';
 import { useClientPagination } from '../hooks/useClientPagination';
 import { ErpKpiCard, ErpSelect, PageHeader, SegmentedProgressBar, TabBar, TabItem } from '../components/ui';
 import { AlertTriangle, Boxes, PackageCheck } from 'lucide-react';
 
-type StockView = 'levels' | 'movements' | 'inventory';
+type StockView = 'levels' | 'movements' | 'transfers' | 'inventory';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const isLowStock = (item: StockItem) => item.minThreshold != null && item.stock < item.minThreshold;
@@ -93,7 +94,14 @@ const Stock: React.FC = () => {
     }, [items, searchTerm]);
     const { pageItems: pageFilteredItems, meta: stockMeta, setPage } = useClientPagination(filteredItems);
 
-    const totalValue = useMemo(() => filteredItems.reduce((s, i) => s + i.stock * (i.costPrice ?? 0), 0), [filteredItems]);
+    const totalValue = useMemo(
+        () =>
+            filteredItems.reduce(
+                (s, i) => s + (i.stockValue ?? i.stock * (i.averageCost ?? i.costPrice ?? 0)),
+                0,
+            ),
+        [filteredItems],
+    );
     const lowStockCount = useMemo(() => filteredItems.filter(isLowStock).length, [filteredItems]);
     const totalRefsInStock = useMemo(() => filteredItems.filter(i => i.stock > 0).length, [filteredItems]);
 
@@ -104,21 +112,39 @@ const Stock: React.FC = () => {
             { key: 'category', label: t('stock.category') },
             { key: 'warehouse', label: t('stock.warehouse') },
             { key: 'stock', label: t('stock.currentStock') },
-            { key: 'costPrice', label: t('stock.costPrice') },
-        ], filteredItems.map(p => ({ ...p, category: t(categoryToKeyMap[p.category] || p.category) })));
+            { key: 'averageCost', label: t('stock.cmp') },
+            { key: 'costPrice', label: t('stock.lastPurchaseCost') },
+            { key: 'stockValue', label: t('stock.cmpValue') },
+        ], filteredItems.map(p => ({
+            ...p,
+            category: t(categoryToKeyMap[p.category] || p.category),
+            averageCost: p.averageCost ?? p.costPrice ?? 0,
+            stockValue: p.stockValue ?? p.stock * (p.averageCost ?? p.costPrice ?? 0),
+        })));
     };
     const handleExportPdf = () => {
         exportToPdf(t('stock.title'), [
             { key: 'name', label: t('stock.name') },
             { key: 'category', label: t('stock.category') },
             { key: 'stock', label: t('stock.currentStock') },
-            { key: 'costPrice', label: t('stock.costPrice') },
-        ], filteredItems.map(p => ({ ...p, category: t(categoryToKeyMap[p.category] || p.category), costPrice: p.costPrice != null ? formatCurrency(Number(p.costPrice)) : '—' })), 'stock');
+            { key: 'averageCost', label: t('stock.cmp') },
+            { key: 'stockValue', label: t('stock.cmpValue') },
+        ], filteredItems.map(p => {
+            const cmp = p.averageCost ?? p.costPrice;
+            const val = p.stockValue ?? p.stock * (cmp ?? 0);
+            return {
+                ...p,
+                category: t(categoryToKeyMap[p.category] || p.category),
+                averageCost: cmp != null ? formatCurrency(Number(cmp)) : '—',
+                stockValue: formatCurrency(Number(val)),
+            };
+        }), 'stock');
     };
 
     const stockTabs: TabItem<StockView>[] = [
         { value: 'levels', label: t('stockMovements.tabs.levels') },
         { value: 'movements', label: t('stockMovements.tabs.movements') },
+        { value: 'transfers', label: t('stockMovements.tabs.transfers') },
         ...(!isSuperAdmin ? [{ value: 'inventory' as StockView, label: t('stockMovements.tabs.inventory') }] : []),
     ];
 
@@ -156,6 +182,11 @@ const Stock: React.FC = () => {
             {/* Onglet Mouvements */}
             {activeTab === 'movements' && (
                 <StockMovementsJournal subsidiaryId={effectiveSid} readOnly={isSuperAdmin} />
+            )}
+
+            {/* Onglet Transferts inter-filiales */}
+            {activeTab === 'transfers' && (
+                <StockTransfersView items={items} subsidiaryId={effectiveSid} />
             )}
 
             {/* Onglet Inventaire */}
@@ -279,7 +310,9 @@ const Stock: React.FC = () => {
                                                 <th className="px-5 py-3 text-right font-semibold">{t('stock.currentStock')}</th>
                                                 <th className="px-5 py-3 text-left font-semibold">Unité</th>
                                                 <th className="px-5 py-3 text-right font-semibold">Seuil min.</th>
-                                                <th className="px-5 py-3 text-right font-semibold">{t('stock.costPrice')}</th>
+                                                <th className="px-5 py-3 text-right font-semibold">{t('stock.cmp')}</th>
+                                                <th className="px-5 py-3 text-right font-semibold">{t('stock.lastPurchaseCost')}</th>
+                                                <th className="px-5 py-3 text-right font-semibold">{t('stock.cmpValue')}</th>
                                                 {!isSuperAdmin && <th className="px-5 py-3 no-print"></th>}
                                             </tr>
                                         </thead>
@@ -287,20 +320,20 @@ const Stock: React.FC = () => {
                                             {isLoading ? (
                                                 Array.from({ length: 6 }).map((_, i) => (
                                                     <tr key={i}>
-                                                        <td colSpan={isSuperAdmin ? 7 : 8} className="px-5 py-3">
+                                                        <td colSpan={isSuperAdmin ? 9 : 10} className="px-5 py-3">
                                                             <div className="h-3 bg-slate-100 rounded animate-pulse" style={{ width: `${55 + i * 7}%`, opacity: 1 - i * 0.12 }} />
                                                         </td>
                                                     </tr>
                                                 ))
                                             ) : isError ? (
                                                 <tr>
-                                                    <td colSpan={isSuperAdmin ? 7 : 8} className="py-16 text-center text-red-500 text-sm">
+                                                    <td colSpan={isSuperAdmin ? 9 : 10} className="py-16 text-center text-red-500 text-sm">
                                                         Erreur lors du chargement des produits de stock.
                                                     </td>
                                                 </tr>
                                             ) : filteredItems.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={isSuperAdmin ? 7 : 8} className="py-20 text-center">
+                                                    <td colSpan={isSuperAdmin ? 9 : 10} className="py-20 text-center">
                                                         <IconStock className="h-12 w-12 mx-auto mb-3 text-slate-200" />
                                                         <p className="font-medium text-slate-500">
                                                             {searchTerm ? 'Aucun résultat pour cette recherche.' : 'Aucune référence de stock enregistrée.'}
@@ -339,13 +372,26 @@ const Stock: React.FC = () => {
                                                             {item.minThreshold != null ? item.minThreshold : '—'}
                                                         </td>
                                                         <td className="px-5 py-3 text-right">
-                                                            {/* Prix de revient = dernier prix d'achat réel (voir
-                                                                stock-items.service.ts::getLatestCostPrices) — plus
-                                                                éditable manuellement depuis que `price` a été retiré
-                                                                du schéma Item ; il vient désormais des Achats. */}
-                                                            <span className={`font-semibold ${item.costPrice != null ? 'text-slate-700' : 'text-slate-300'}`} title={t('stock.costPriceHint')}>
+                                                            <span className={`font-semibold ${item.averageCost != null && item.averageCost > 0 ? 'text-slate-800' : 'text-slate-300'}`}>
+                                                                {item.averageCost != null && item.averageCost > 0
+                                                                    ? formatCurrency(Number(item.averageCost))
+                                                                    : item.costPrice != null
+                                                                        ? formatCurrency(Number(item.costPrice))
+                                                                        : '—'}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-5 py-3 text-right">
+                                                            <span className={`text-xs ${item.costPrice != null ? 'text-slate-600' : 'text-slate-300'}`} title={t('stock.costPriceHint')}>
                                                                 {item.costPrice != null ? formatCurrency(Number(item.costPrice)) : '—'}
                                                             </span>
+                                                        </td>
+                                                        <td className="px-5 py-3 text-right font-semibold tabular-nums text-slate-900">
+                                                            {formatCurrency(
+                                                                Number(
+                                                                    item.stockValue ??
+                                                                        item.stock * (item.averageCost ?? item.costPrice ?? 0),
+                                                                ),
+                                                            )}
                                                         </td>
                                                         {!isSuperAdmin && (
                                                             <td className="px-5 py-3 no-print" onClick={(e) => e.stopPropagation()}>

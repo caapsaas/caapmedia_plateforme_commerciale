@@ -1,9 +1,22 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
+import { SystemAuditService } from 'src/common/audit/system-audit.service';
+import {
+  assertSubsidiaryAccess,
+  resolveScopeContext,
+} from 'src/common/utils/subsidiary-scope';
+import {
+  getActiveRole,
+  isSuperAdmin as checkSuperAdmin,
+} from 'src/common/auth/role/role-identity';
+import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
+import { applyValuedEntry } from '../stock-movements/stock-valuation';
 import {
   CreatePurchaseOrderDto,
   UpdatePurchaseOrderStatusDto,
@@ -13,7 +26,9 @@ import {
   ItemType,
   PaymentStatus,
   Prisma,
+  PurchaseNonConformityAction,
   PurchaseOrderStatus,
+  SupplierCreditNoteStatus,
   User,
 } from '@prisma/client';
 import { paginate } from 'src/common/pagination/pagination';
@@ -30,7 +45,7 @@ import {
   endOfYear,
   subMonths,
 } from 'date-fns';
-import { ReceiveItemsDto } from './dto/receive-items.dto';
+import { CloseRemainderDto, ReceiveItemsDto } from './dto/receive-items.dto';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
 
@@ -47,6 +62,8 @@ const purchaseOrderInclude = {
     },
   },
   purchaseOrderHistory: { orderBy: { eventDate: 'desc' as const } },
+  nonConformities: { orderBy: { createdAt: 'desc' as const } },
+  needRequest: { select: { id: true, title: true } },
   // Nécessaire côté frontend pour retrouver la dette liée (paiement via
   // DebtsService.paySupplierDebt, voir Purchasing.tsx).
   supplierDebts: true,
@@ -58,7 +75,10 @@ type PurchaseOrderWithRelations = Prisma.PurchaseOrderGetPayload<{
 
 @Injectable()
 export class PurchaseOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly audit?: SystemAuditService,
+  ) {}
 
   /**
    * Créer un bon de commande fournisseur
@@ -193,12 +213,18 @@ export class PurchaseOrdersService {
       startDate,
       endDate,
     } = query;
-    const isSuperAdmin = user.userRole === 'SUPER_ADMIN';
+    const isSuperAdmin =
+      (user as unknown as JwtUser).userRole === 'SUPER_ADMIN' ||
+      checkSuperAdmin(user as unknown as JwtUser);
+    const scope = resolveScopeContext(user as unknown as JwtUser);
+    const allowedIds = scope.allowedSubsidiaryIds?.length
+      ? scope.allowedSubsidiaryIds
+      : [scope.subsidiaryId];
     const where: Prisma.PurchaseOrderWhereInput = isSuperAdmin
       ? filterSubsidiaryId
         ? { subsidiaryId: filterSubsidiaryId }
         : {}
-      : { subsidiaryId: user.subsidiaryId };
+      : { subsidiaryId: { in: allowedIds } };
 
     if (supplierId) where.supplierId = supplierId;
     if (status) where.status = status;
@@ -266,10 +292,16 @@ export class PurchaseOrdersService {
 
     // Un SUPER_ADMIN (vue consolidée) doit pouvoir consulter un bon de
     // commande de n'importe quelle filiale, pas seulement la sienne.
-    const isSuperAdmin = user.userRole === 'SUPER_ADMIN';
+    const isSuperAdmin =
+      user.userRole === 'SUPER_ADMIN' ||
+      checkSuperAdmin(user as unknown as JwtUser);
+    const scope = resolveScopeContext(user as unknown as JwtUser);
+    const allowedIds = scope.allowedSubsidiaryIds?.length
+      ? scope.allowedSubsidiaryIds
+      : [scope.subsidiaryId];
     if (
       !purchaseOrder ||
-      (!isSuperAdmin && purchaseOrder.subsidiaryId !== user.subsidiaryId)
+      (!isSuperAdmin && !allowedIds.includes(purchaseOrder.subsidiaryId))
     ) {
       throw new NotFoundException(
         `Bon de commande avec l'ID "${id}" non trouvé.`,
@@ -281,10 +313,6 @@ export class PurchaseOrdersService {
   /**
    * Convertit un PurchaseOrder Prisma (Decimal, purchaseOrderItems/History,
    * relations) vers le format attendu par le frontend (nombres, items/history)
-   * — sans cette conversion, les champs Decimal arrivent en JSON sous forme
-   * de chaînes (formatCurrency les traite alors comme 0) et purchaseOrderItems/
-   * purchaseOrderHistory n'existent pas sous les noms items/history attendus
-   * (Purchasing.tsx, PurchaseOrderDetailsModal.tsx plantent sur .map/.length).
    */
   private mapToResponse(po: PurchaseOrderWithRelations) {
     return {
@@ -310,22 +338,30 @@ export class PurchaseOrdersService {
   }
 
   /**
-   * Recevoir des articles pour un bon de commande
-   * @param id ID du bon de commande
-   * @param receiveItemsDto Dto de réception des articles
-   * @param user Utilisateur connecté
-   * @returns Bon de commande mis à jour
+   * Recevoir des articles (avec valorisation CMP) et déclarer d'éventuelles
+   * non-conformités / retours fournisseur sur un bon de commande.
    */
   async receiveItems(
     id: string,
     receiveItemsDto: ReceiveItemsDto,
     authenticatedUser: User,
   ) {
-    const { subsidiaryId } = authenticatedUser;
+    const itemsInput = receiveItemsDto.items ?? [];
+    const nonConformitiesInput = receiveItemsDto.nonConformities ?? [];
+    if (itemsInput.length === 0 && nonConformitiesInput.length === 0) {
+      throw new BadRequestException(
+        'Aucune quantité reçue ni non-conformité fournie.',
+      );
+    }
+
+    const scope = resolveScopeContext(authenticatedUser as unknown as JwtUser);
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.purchaseOrder.findUnique({
         where: { id },
-        include: { purchaseOrderItems: true },
+        include: {
+          purchaseOrderItems: true,
+          supplierDebts: { orderBy: { dueDate: 'asc' } },
+        },
       });
 
       const fullUser = await tx.user.findUnique({
@@ -337,13 +373,24 @@ export class PurchaseOrdersService {
       }
       const userNameForHistory = fullUser.userName;
 
-      if (!order || order.subsidiaryId !== subsidiaryId) {
+      if (!order) {
         throw new NotFoundException(
           `Bon de commande avec l'ID "${id}" non trouvé.`,
         );
       }
+      assertSubsidiaryAccess(order.subsidiaryId, scope);
 
-      for (const item of receiveItemsDto.items) {
+      if (
+        order.status !== PurchaseOrderStatus.ORDERED &&
+        order.status !== PurchaseOrderStatus.PARTIALLY_RECEIVED
+      ) {
+        throw new ConflictException(
+          `Réception impossible sur un bon de commande au statut ${order.status}.`,
+        );
+      }
+
+      for (const item of itemsInput) {
+        if (item.quantityReceived <= 0) continue;
         const orderItem = order.purchaseOrderItems.find(
           (oi) => oi.id === item.purchaseOrderItemId,
         );
@@ -353,24 +400,23 @@ export class PurchaseOrdersService {
           );
         }
 
-        const newQuantityReceived =
-          orderItem.quantityReceived + item.quantityReceived;
-        if (newQuantityReceived > orderItem.quantity) {
+        const totalAfter =
+          orderItem.quantityReceived +
+          orderItem.quantityReturned +
+          item.quantityReceived;
+        if (totalAfter > orderItem.quantity) {
           throw new BadRequestException(
-            `La quantité reçue pour "${orderItem.productName}" dépasse la quantité commandée.`,
+            `La quantité reçue pour "${orderItem.productName}" dépasse le reliquat disponible.`,
           );
         }
 
-        // Mettre à jour la quantité reçue pour l'article
         await tx.purchaseOrderItem.update({
           where: { id: orderItem.id },
           data: { quantityReceived: { increment: item.quantityReceived } },
         });
+        orderItem.quantityReceived += item.quantityReceived;
 
-        // Conversion automatique vers l'unité de base (Chantier 2) : la
-        // quantité reçue est saisie dans l'unité d'achat de la ligne (ex.
-        // "2 rames") — jamais convertie à la main par le magasinier.
-        let baseQuantityReceived = new Decimal(item.quantityReceived);
+        let conversionFactor = new Decimal(1);
         if (orderItem.purchaseUnitId) {
           const packagingUnit = await tx.itemPackagingUnit.findUnique({
             where: {
@@ -380,15 +426,31 @@ export class PurchaseOrdersService {
               },
             },
           });
-          if (packagingUnit) {
-            baseQuantityReceived = baseQuantityReceived.mul(
-              packagingUnit.conversionFactor,
-            );
+          if (packagingUnit && packagingUnit.conversionFactor.gt(0)) {
+            conversionFactor = packagingUnit.conversionFactor;
           }
         }
+        const baseQuantityReceived = new Decimal(item.quantityReceived).mul(
+          conversionFactor,
+        );
+        const entryUnitCostBase =
+          Number(orderItem.purchasePrice) / Number(conversionFactor);
 
-        // Le stock reçu est crédité sur la filiale de CE bon de commande —
-        // l'Item est global, seul son niveau de stock est propre à une filiale.
+        const currentLevel = await tx.itemStock.findUnique({
+          where: {
+            itemId_subsidiaryId: {
+              itemId: orderItem.productId,
+              subsidiaryId: order.subsidiaryId,
+            },
+          },
+        });
+        const valuation = applyValuedEntry(
+          currentLevel ? Number(currentLevel.stock) : 0,
+          currentLevel ? Number(currentLevel.averageCost ?? 0) : 0,
+          Number(baseQuantityReceived),
+          entryUnitCostBase,
+        );
+
         await tx.itemStock.upsert({
           where: {
             itemId_subsidiaryId: {
@@ -396,17 +458,23 @@ export class PurchaseOrdersService {
               subsidiaryId: order.subsidiaryId,
             },
           },
-          update: { stock: { increment: baseQuantityReceived } },
+          update: {
+            stock: valuation.newStock,
+            averageCost: valuation.newAverageCost,
+            lastPurchasePrice: valuation.movementUnitCost,
+            totalValue: valuation.newTotalValue,
+          },
           create: {
             id: generateId(ID_PREFIXES.ITEMSTOCK),
             itemId: orderItem.productId,
             subsidiaryId: order.subsidiaryId,
-            stock: baseQuantityReceived,
+            stock: valuation.newStock,
+            averageCost: valuation.newAverageCost,
+            lastPurchasePrice: valuation.movementUnitCost,
+            totalValue: valuation.newTotalValue,
           },
         });
 
-        // Journal des mouvements de stock (Chantier 3) — chaque réception
-        // génère automatiquement une entrée, en unité de base.
         await tx.stockMovement.create({
           data: {
             id: generateId(ID_PREFIXES.STOCKMOVEMENT),
@@ -414,48 +482,254 @@ export class PurchaseOrdersService {
             subsidiaryId: order.subsidiaryId,
             type: 'PURCHASE_RECEIPT',
             quantity: baseQuantityReceived,
+            unitCost: valuation.movementUnitCost,
+            totalCost: valuation.movementTotalCost,
+            stockAfter: valuation.newStock,
+            cmpAfter: valuation.newAverageCost,
             purchaseOrderId: order.id,
             createdById: authenticatedUser.id,
           },
         });
-
-        // Note : le champ `price` a été supprimé du schéma Item.
-        // Le prix d'achat est désormais uniquement stocké sur PurchaseOrderItem.purchasePrice.
       }
 
-      // Mettre à jour le statut global de la commande
+      // Traitement des non-conformités / retours sur livraison
+      for (const nc of nonConformitiesInput) {
+        const orderItem = order.purchaseOrderItems.find(
+          (oi) => oi.id === nc.purchaseOrderItemId,
+        );
+        if (!orderItem) {
+          throw new BadRequestException(
+            `Article de commande avec l'ID "${nc.purchaseOrderItemId}" non trouvé.`,
+          );
+        }
+        const totalAfterNc =
+          orderItem.quantityReceived +
+          orderItem.quantityReturned +
+          nc.quantityRejected;
+        if (totalAfterNc > orderItem.quantity) {
+          throw new BadRequestException(
+            `La quantité rejetée pour "${orderItem.productName}" dépasse la quantité restant à recevoir.`,
+          );
+        }
+
+        await tx.purchaseOrderItem.update({
+          where: { id: orderItem.id },
+          data: {
+            quantityReturned: { increment: nc.quantityRejected },
+            nonConformityReason: nc.reason.trim(),
+          },
+        });
+        orderItem.quantityReturned += nc.quantityRejected;
+
+        let supplierCreditNoteId: string | undefined;
+        const primaryDebt = order.supplierDebts.find(
+          (d) => d.status !== DebtStatus.PAYER,
+        );
+        const creditAmount =
+          Number(orderItem.purchasePrice) * nc.quantityRejected;
+        if (
+          nc.createCreditNote &&
+          nc.actionTaken !== PurchaseNonConformityAction.ACCEPTED_WITH_DISCOUNT &&
+          primaryDebt &&
+          creditAmount > 0
+        ) {
+          const note = await tx.supplierCreditNote.create({
+            data: {
+              creditNoteNumber: `AVF-${order.id.slice(0, 6).toUpperCase()}-${Date.now().toString().slice(-4)}`,
+              supplierName: order.supplierName,
+              supplierDebtId: primaryDebt.id,
+              purchaseOrderId: order.id,
+              amount: creditAmount,
+              appliedAmount: 0,
+              reason: `Non-conformité ${orderItem.productName} (${nc.quantityRejected}) : ${nc.reason.trim()}`,
+              status: SupplierCreditNoteStatus.ACTIVE,
+              subsidiaryId: order.subsidiaryId,
+              createdById: authenticatedUser.id,
+            },
+          });
+          supplierCreditNoteId = note.id;
+        }
+
+        await tx.purchaseNonConformity.create({
+          data: {
+            id: generateId(ID_PREFIXES.PURCHASENONCONFORMITY),
+            purchaseOrderId: order.id,
+            purchaseOrderItemId: orderItem.id,
+            subsidiaryId: order.subsidiaryId,
+            quantityRejected: nc.quantityRejected,
+            issueType: nc.issueType,
+            reason: nc.reason.trim(),
+            actionTaken: nc.actionTaken,
+            supplierCreditNoteId,
+            createdById: authenticatedUser.id,
+          },
+        });
+      }
+
       const updatedOrderItems = await tx.purchaseOrderItem.findMany({
         where: { purchaseOrderId: id },
       });
 
-      const allReceived = updatedOrderItems.every(
+      const allReceivedClean = updatedOrderItems.every(
         (item) => item.quantityReceived >= item.quantity,
       );
-      const someReceived = updatedOrderItems.some(
-        (item) => item.quantityReceived > 0,
+      const allResolved = updatedOrderItems.every(
+        (item) => item.quantityReceived + item.quantityReturned >= item.quantity,
+      );
+      const someActivity = updatedOrderItems.some(
+        (item) => item.quantityReceived > 0 || item.quantityReturned > 0,
       );
 
-      let newStatus = order.status;
-      if (allReceived) {
+      let newStatus: PurchaseOrderStatus = order.status;
+      if (allReceivedClean) {
         newStatus = PurchaseOrderStatus.RECEIVED;
-      } else if (someReceived) {
+      } else if (allResolved && someActivity) {
+        newStatus = PurchaseOrderStatus.PARTIALLY_RECEIVED;
+      } else if (someActivity) {
         newStatus = PurchaseOrderStatus.PARTIALLY_RECEIVED;
       }
 
       const updatedOrder = await tx.purchaseOrder.update({
         where: { id },
         data: { status: newStatus },
+        include: purchaseOrderInclude,
       });
 
-      // Ajouter à l'historique
+      const parts: string[] = [];
+      const receivedLines = itemsInput.filter((i) => i.quantityReceived > 0).length;
+      if (receivedLines > 0) parts.push(`Réception de ${receivedLines} ligne(s)`);
+      if (nonConformitiesInput.length > 0) {
+        parts.push(`${nonConformitiesInput.length} non-conformité(s)`);
+      }
+
       await tx.purchaseOrderHistory.create({
         data: {
           purchaseOrderId: id,
-          eventName: `Réception de ${receiveItemsDto.items.length} article(s) par ${userNameForHistory}`,
+          eventName: `${parts.join(' · ')} par ${userNameForHistory}`,
         },
       });
 
-      return updatedOrder;
+      if (this.audit) {
+        await this.audit.log(
+          {
+            actorId: authenticatedUser.id,
+            actorEmail: authenticatedUser.email,
+            actorRole: getActiveRole(authenticatedUser as unknown as JwtUser),
+            subsidiaryId: order.subsidiaryId,
+            action: 'PURCHASE_ORDER_RECEIVED',
+            entityType: 'PurchaseOrder',
+            entityId: id,
+            summary: `${parts.join(' · ')} sur BC ${id}`,
+          },
+          tx,
+        );
+      }
+
+      return this.mapToResponse(updatedOrder);
+    });
+  }
+
+  /**
+   * Clôture le reliquat d'un bon de commande partiellement reçu (ou en attente),
+   * recale le total du BC et sa dette fournisseur impayée sur le livré réel.
+   */
+  async closeRemainder(
+    id: string,
+    dto: CloseRemainderDto,
+    authenticatedUser: User,
+  ) {
+    const scope = resolveScopeContext(authenticatedUser as unknown as JwtUser);
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.purchaseOrder.findUnique({
+        where: { id },
+        include: { purchaseOrderItems: true, supplierDebts: true },
+      });
+      if (!order) {
+        throw new NotFoundException(`Bon de commande "${id}" introuvable.`);
+      }
+      assertSubsidiaryAccess(order.subsidiaryId, scope);
+
+      if (
+        order.status !== PurchaseOrderStatus.PARTIALLY_RECEIVED &&
+        order.status !== PurchaseOrderStatus.ORDERED
+      ) {
+        throw new ConflictException(
+          `Clôture de reliquat impossible sur un BC au statut ${order.status}.`,
+        );
+      }
+
+      const fullUser = await tx.user.findUnique({
+        where: { id: authenticatedUser.id },
+        select: { userName: true },
+      });
+      const actorName = fullUser?.userName ?? authenticatedUser.email;
+
+      const deliveredTotal = order.purchaseOrderItems.reduce(
+        (sum, item) =>
+          sum.add(new Decimal(item.purchasePrice).mul(item.quantityReceived)),
+        new Decimal(0),
+      );
+      const paid = new Decimal(order.amountPaid);
+      const nextPaymentStatus = paid.gte(deliveredTotal)
+        ? PaymentStatus.PAID
+        : paid.gt(0)
+          ? PaymentStatus.PARTIALLY_PAID
+          : PaymentStatus.UNPAID;
+
+      // Recale la dette fournisseur non encore soldée sur le nouveau reliquat réel.
+      const remainingDue = Decimal.max(0, deliveredTotal.sub(paid));
+      for (const debt of order.supplierDebts) {
+        if (debt.status !== DebtStatus.PAYER) {
+          await tx.supplierDebt.update({
+            where: { id: debt.id },
+            data: {
+              amount: remainingDue,
+              status: remainingDue.eq(0)
+                ? DebtStatus.PAYER
+                : paid.gt(0)
+                  ? DebtStatus.PARTIELLEMENT_PAYE
+                  : DebtStatus.A_PAYER,
+            },
+          });
+        }
+      }
+
+      const updated = await tx.purchaseOrder.update({
+        where: { id },
+        data: {
+          status: PurchaseOrderStatus.CLOSED,
+          totalAmount: deliveredTotal,
+          paymentStatus: nextPaymentStatus,
+          remainderClosedAt: new Date(),
+          remainderCloseReason: dto.reason.trim(),
+        },
+        include: purchaseOrderInclude,
+      });
+
+      await tx.purchaseOrderHistory.create({
+        data: {
+          purchaseOrderId: id,
+          eventName: `Reliquat clôturé par ${actorName} (montant recalé à ${Number(deliveredTotal)} FCFA) : ${dto.reason.trim()}`,
+        },
+      });
+
+      if (this.audit) {
+        await this.audit.log(
+          {
+            actorId: authenticatedUser.id,
+            actorEmail: authenticatedUser.email,
+            actorRole: getActiveRole(authenticatedUser as unknown as JwtUser),
+            subsidiaryId: order.subsidiaryId,
+            action: 'PURCHASE_ORDER_REMAINDER_CLOSED',
+            entityType: 'PurchaseOrder',
+            entityId: id,
+            summary: `Reliquat BC ${id} clôturé à ${Number(deliveredTotal)} FCFA (${dto.reason.trim()})`,
+          },
+          tx,
+        );
+      }
+
+      return this.mapToResponse(updated);
     });
   }
 

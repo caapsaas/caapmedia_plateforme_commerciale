@@ -59,7 +59,11 @@ describe('Cash-box-only need payments', () => {
     payment: null,
   };
   const prisma = {
-    needRequest: { findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
+    needRequest: {
+      findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
+      update: jest.fn(),
+    },
     treasuryAccount: {
       findMany: jest.fn(),
       updateMany: jest.fn(),
@@ -85,7 +89,12 @@ describe('Cash-box-only need payments', () => {
     prisma.needRequest.findUnique.mockResolvedValue(request);
     prisma.needRequest.findUniqueOrThrow.mockResolvedValue({
       ...request,
+      status: 'PAID',
       payment: { id: 'payment' },
+    });
+    prisma.needRequest.update.mockResolvedValue({
+      ...request,
+      status: 'PAID',
     });
     prisma.treasuryAccount.findMany.mockResolvedValue([account]);
     prisma.treasuryAccount.updateMany.mockResolvedValue({ count: 1 });

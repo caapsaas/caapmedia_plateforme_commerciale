@@ -103,6 +103,9 @@ model Subsidiary {
   raciTemplates           RaciTemplate[]
   raciProjects            RaciProject[]
   raciMatrices            RaciMatrix[]
+  stockTransfersOut       StockTransfer[]          @relation("StockTransferSourceSub")
+  stockTransfersIn        StockTransfer[]          @relation("StockTransferDestSub")
+  purchaseNonConformities PurchaseNonConformity[]
 
   @@index([subsidiaryName]) // Ajout de cet index
   @@index([latitude, longitude])
@@ -194,6 +197,10 @@ model User {
   delegatedRaciAssignments      RaciAssignment[]               @relation("RaciDelegatedTo")
   raciDelegationsGranted        RaciAssignment[]               @relation("RaciDelegatedBy")
   raciConsultations             RaciConsultation[]             @relation("RaciConsultant")
+  dispatchedStockTransfers      StockTransfer[]                @relation("StockTransferDispatchedBy")
+  receivedStockTransfers        StockTransfer[]                @relation("StockTransferReceivedBy")
+  cancelledStockTransfers       StockTransfer[]                @relation("StockTransferCancelledBy")
+  createdPurchaseNonConformities PurchaseNonConformity[]       @relation("PurchaseNonConformityCreatedBy")
 
   @@map("users")
 }
@@ -414,6 +421,7 @@ model Item {
   customerInvoiceItems    CustomerInvoiceItem[]
   customerCreditNoteItems CustomerCreditNoteItem[]
   quoteRequestItems       QuoteRequestItem[]
+  stockTransfers          StockTransfer[]
 
   @@unique([name, type])
   @@index([type])
@@ -455,13 +463,16 @@ model ItemPackagingUnit {
 // une filiale — l'Item lui-même est global (catalogue partagé), seule cette
 // table distingue "combien chaque filiale en a, et où".
 model ItemStock {
-  id           String     @id @map("id")
-  itemId       String     @map("item_id")
-  subsidiaryId String     @map("subsidiary_id")
-  stock        Decimal    @default(0) @map("stock")
-  warehouse    String?    @map("warehouse") @db.VarChar(255)
-  item         Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  subsidiary   Subsidiary @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  id                String     @id @map("id")
+  itemId            String     @map("item_id")
+  subsidiaryId      String     @map("subsidiary_id")
+  stock             Decimal    @default(0) @map("stock")
+  averageCost       Decimal    @default(0) @map("average_cost") @db.Decimal(15, 4)
+  lastPurchasePrice Decimal    @default(0) @map("last_purchase_price") @db.Decimal(15, 4)
+  totalValue        Decimal    @default(0) @map("total_value") @db.Decimal(15, 2)
+  warehouse         String?    @map("warehouse") @db.VarChar(255)
+  item              Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  subsidiary        Subsidiary @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
 
   @@unique([itemId, subsidiaryId])
   @@index([subsidiaryId])
@@ -493,6 +504,10 @@ model StockMovement {
   type            StockMovementType @map("type")
   // Toujours positif, en unité de base — le sens (entrée/sortie) se déduit du type.
   quantity        Decimal           @map("quantity") @db.Decimal(15, 4)
+  unitCost        Decimal?          @map("unit_cost") @db.Decimal(15, 4)
+  totalCost       Decimal?          @map("total_cost") @db.Decimal(15, 2)
+  stockAfter      Decimal?          @map("stock_after") @db.Decimal(15, 4)
+  cmpAfter        Decimal?          @map("cmp_after") @db.Decimal(15, 4)
   reason          String?           @map("reason")
   // Lien facultatif, traçabilité uniquement (jamais utilisé pour calculer quoi que ce soit).
   orderId         String?           @map("order_id")
@@ -1186,13 +1201,18 @@ model PurchaseOrder {
   amountPaid           Decimal                @map("amount_paid") @db.Decimal(15, 2)
   supplierId           String                 @map("supplier_id")
   subsidiaryId         String                 @map("subsidiary_id")
+  needRequestId        String?                @unique @map("need_request_id")
+  remainderClosedAt    DateTime?              @map("remainder_closed_at")
+  remainderCloseReason String?                @map("remainder_close_reason") @db.Text
   status               PurchaseOrderStatus    @map("status")
   paymentTerms         PaymentTerms           @map("payment_terms")
   paymentStatus        PaymentStatus          @map("payment_status")
   purchaseOrderHistory PurchaseOrderHistory[]
   purchaseOrderItems   PurchaseOrderItem[]
+  nonConformities      PurchaseNonConformity[]
   subsidiary           Subsidiary             @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
   supplier             Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  needRequest          NeedRequest?           @relation(fields: [needRequestId], references: [id], onDelete: SetNull)
   supplierDebts        SupplierDebt[]
   // Entrées de stock générées automatiquement à la réception (Chantier 3).
   stockMovements       StockMovement[]
@@ -1205,20 +1225,23 @@ model PurchaseOrder {
 }
 
 model PurchaseOrderItem {
-  id               String        @id @default(uuid()) @map("id") @db.Text
-  productName      String        @map("product_name") @db.VarChar(255)
-  quantity         Int           @map("quantity")
-  quantityReceived Int           @map("quantity_received")
-  purchasePrice    Decimal       @map("purchase_price") @db.Decimal(15, 2)
-  purchaseOrderId  String        @map("purchase_order_id")
-  productId        String        @map("product_id")
+  id                  String                  @id @default(uuid()) @map("id") @db.Text
+  productName         String                  @map("product_name") @db.VarChar(255)
+  quantity            Int                     @map("quantity")
+  quantityReceived    Int                     @map("quantity_received")
+  quantityReturned    Int                     @default(0) @map("quantity_returned")
+  nonConformityReason String?                 @map("non_conformity_reason") @db.Text
+  purchasePrice       Decimal                 @map("purchase_price") @db.Decimal(15, 2)
+  purchaseOrderId     String                  @map("purchase_order_id")
+  productId           String                  @map("product_id")
   // Unité dans laquelle "quantity"/"quantityReceived" sont exprimées (Chantier
   // 2) — null = unité de base du produit. La conversion vers l'unité de base
   // (ItemStock) se fait automatiquement à la réception, jamais saisie à la main.
-  purchaseUnitId   String?       @map("purchase_unit_id")
-  product          Item          @relation(fields: [productId], references: [id], onDelete: Cascade)
-  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  purchaseUnit     Unit?         @relation(fields: [purchaseUnitId], references: [id])
+  purchaseUnitId      String?                 @map("purchase_unit_id")
+  product             Item                    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  purchaseOrder       PurchaseOrder           @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseUnit        Unit?                   @relation(fields: [purchaseUnitId], references: [id])
+  nonConformities     PurchaseNonConformity[]
 
   @@index([productId])
   @@map("purchase_order_items")
@@ -2085,6 +2108,7 @@ model ExpenseRecord {
   paymentTransaction   FinancialTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict)
   subsidiary           Subsidiary            @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
   maintenanceRecords   MaintenanceRecord[]
+  needRequest          NeedRequest?
 
   @@index([subsidiaryId, expenseDate])
   @@index([status])
@@ -2665,6 +2689,7 @@ enum PurchaseOrderStatus {
   ORDERED
   PARTIALLY_RECEIVED
   RECEIVED
+  CLOSED
   CANCELLED
 }
 
@@ -3380,6 +3405,9 @@ enum NeedRequestStatus {
   PENDING
   APPROVED
   REJECTED
+  PAID
+  CONVERTED_TO_PO
+  CONVERTED_TO_EXPENSE
 }
 
 model NeedRequest {
@@ -3395,11 +3423,14 @@ model NeedRequest {
   subsidiaryId    String
   requesterId     String
   reviewerId      String?
+  expenseRecordId String?           @unique @map("expense_record_id")
   subsidiary      Subsidiary        @relation(fields: [subsidiaryId], references: [id])
   requester       User              @relation("NeedRequester", fields: [requesterId], references: [id])
   reviewer        User?             @relation("NeedReviewer", fields: [reviewerId], references: [id])
+  expenseRecord   ExpenseRecord?    @relation(fields: [expenseRecordId], references: [id], onDelete: SetNull)
 
   payment            NeedRequestPayment?
+  purchaseOrder      PurchaseOrder?
   maintenanceRecords MaintenanceRecord[]
 
   @@index([subsidiaryId, requesterId, createdAt])
@@ -3976,4 +4007,82 @@ model RaciConsultation {
   @@unique([stepId, consultantId])
   @@index([consultantId])
   @@map("raci_consultations")
+}
+
+// ─── Lot 5 : Achats non-conformités & Transferts inter-filiales ─────────────
+
+enum PurchaseNonConformityIssue {
+  DAMAGED
+  WRONG_ITEM
+  MISSING
+  QUALITY_DEFECT
+  OTHER
+}
+
+enum PurchaseNonConformityAction {
+  RETURN_TO_SUPPLIER
+  CREDIT_NOTE_REQUESTED
+  ACCEPTED_WITH_DISCOUNT
+}
+
+model PurchaseNonConformity {
+  id                   String                      @id @map("id")
+  purchaseOrderId      String                      @map("purchase_order_id")
+  purchaseOrderItemId  String                      @map("purchase_order_item_id")
+  subsidiaryId         String                      @map("subsidiary_id")
+  quantityRejected     Int                         @map("quantity_rejected")
+  issueType            PurchaseNonConformityIssue  @map("issue_type")
+  reason               String                      @db.Text
+  actionTaken          PurchaseNonConformityAction @map("action_taken")
+  supplierCreditNoteId String?                     @map("supplier_credit_note_id")
+  createdById          String                      @map("created_by_id")
+  createdAt            DateTime                    @default(now()) @map("created_at")
+
+  purchaseOrder     PurchaseOrder     @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Cascade)
+  subsidiary        Subsidiary        @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  createdBy         User              @relation("PurchaseNonConformityCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([purchaseOrderId])
+  @@index([subsidiaryId, createdAt])
+  @@map("purchase_non_conformities")
+}
+
+enum StockTransferStatus {
+  IN_TRANSIT
+  RECEIVED
+  CANCELLED
+}
+
+model StockTransfer {
+  id                      String              @id @map("id")
+  transferNumber          String              @unique @map("transfer_number") @db.VarChar(40)
+  itemId                  String              @map("item_id")
+  sourceSubsidiaryId      String              @map("source_subsidiary_id")
+  destinationSubsidiaryId String              @map("destination_subsidiary_id")
+  quantity                Decimal             @db.Decimal(15, 4)
+  unitCost                Decimal             @default(0) @map("unit_cost") @db.Decimal(15, 4)
+  totalCost               Decimal             @default(0) @map("total_cost") @db.Decimal(15, 2)
+  status                  StockTransferStatus @default(IN_TRANSIT) @map("status")
+  reason                  String?             @db.Text
+  dispatchedById          String              @map("dispatched_by_id")
+  dispatchedAt            DateTime            @default(now()) @map("dispatched_at")
+  receivedById            String?             @map("received_by_id")
+  receivedAt              DateTime?           @map("received_at")
+  cancelledById           String?             @map("cancelled_by_id")
+  cancelledAt             DateTime?           @map("cancelled_at")
+  outMovementId           String?             @map("out_movement_id")
+  inMovementId            String?             @map("in_movement_id")
+
+  item                  Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  sourceSubsidiary      Subsidiary @relation("StockTransferSourceSub", fields: [sourceSubsidiaryId], references: [id], onDelete: Cascade)
+  destinationSubsidiary Subsidiary @relation("StockTransferDestSub", fields: [destinationSubsidiaryId], references: [id], onDelete: Cascade)
+  dispatchedBy          User       @relation("StockTransferDispatchedBy", fields: [dispatchedById], references: [id], onDelete: Restrict)
+  receivedBy            User?      @relation("StockTransferReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+  cancelledBy           User?      @relation("StockTransferCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+
+  @@index([sourceSubsidiaryId, status])
+  @@index([destinationSubsidiaryId, status])
+  @@index([itemId])
+  @@map("stock_transfers")
 }

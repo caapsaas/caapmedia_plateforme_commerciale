@@ -719,6 +719,9 @@
   },
   "stock": {
     "costPrice": "Prix de Revient",
+    "cmp": "CMP (Coût Moyen)",
+    "cmpValue": "Valeur CMP",
+    "lastPurchaseCost": "Dernier P.A.",
     "range": "Gamme",
     "title": "Gestion de Stock",
     "searchPlaceholder": "Rechercher par nom, ID...",
@@ -3239,7 +3242,33 @@
     "status_ORDERED": "Commandé",
     "status_PARTIALLY_RECEIVED": "Partiellement Reçu",
     "status_RECEIVED": "Reçu",
+    "status_CLOSED": "Reliquat clôturé",
     "status_CANCELLED": "Annulé",
+    "closeRemainder": "Clôturer le reliquat",
+    "closeRemainderConfirm": "Voulez-vous clôturer le reliquat de ce bon de commande ? Le montant total et la dette fournisseur non payée seront recalibrés sur les quantités effectivement réceptionnées.",
+    "closeRemainderReason": "Motif de clôture du reliquat",
+    "closeRemainderSuccess": "Reliquat du bon de commande clôturé.",
+    "nonConformity": {
+      "title": "Non-conformités / Retours",
+      "add": "Signaler une non-conformité",
+      "qty": "Qté refusée",
+      "issueType": "Type d'anomalie",
+      "actionTaken": "Décision",
+      "reason": "Motif détaillé",
+      "createCreditNote": "Générer un avoir fournisseur",
+      "issues": {
+        "DAMAGED": "Endommagé",
+        "WRONG_ITEM": "Erreur de référence",
+        "MISSING": "Manquant à la livraison",
+        "QUALITY_DEFECT": "Défaut qualité",
+        "OTHER": "Autre anomalie"
+      },
+      "actions": {
+        "RETURN_TO_SUPPLIER": "Retour fournisseur",
+        "CREDIT_NOTE_REQUESTED": "Avoir fournisseur demandé",
+        "ACCEPTED_WITH_DISCOUNT": "Accepté avec remise"
+      }
+    },
     "paymentTerms": "Termes de paiement",
     "terms_IMMEDIATE": "Paiement immédiat",
     "terms_CREDIT": "Crédit",
@@ -3320,8 +3349,12 @@
     "tabs": {
       "levels": "Niveau de stock",
       "movements": "Mouvements",
+      "transfers": "Transferts inter-filiales",
       "inventory": "Inventaire"
     },
+    "unitCost": "Coût unit.",
+    "totalCost": "Valeur mvt",
+    "cmpAfter": "CMP après",
     "types": {
       "PURCHASE_RECEIPT": "Réception d'achat",
       "CUSTOMER_RETURN": "Retour client",
@@ -3369,6 +3402,22 @@
       "submit": "Enregistrer le mouvement",
       "successTitle": "Mouvement enregistré",
       "successMessage": "Le stock a été mis à jour."
+    }
+  },
+  "stockTransfers": {
+    "new": "Nouveau transfert inter-filiales",
+    "number": "N° Transfert",
+    "route": "Trajet",
+    "quantity": "Quantité",
+    "status": "Statut",
+    "receive": "Réceptionner",
+    "dispatch": "Expédier",
+    "destination": "Filiale destinataire",
+    "empty": "Aucun transfert inter-filiales enregistré.",
+    "statuses": {
+      "IN_TRANSIT": "En transit",
+      "RECEIVED": "Réceptionné",
+      "CANCELLED": "Annulé"
     }
   },
   "documentHeader": {
@@ -4151,6 +4200,16 @@
     "PENDING": "En attente",
     "APPROVED": "Validée",
     "REJECTED": "Rejetée",
+    "PAID": "Réglée",
+    "CONVERTED_TO_PO": "Convertie en BC",
+    "CONVERTED_TO_EXPENSE": "Convertie en dépense",
+    "convertExpense": "Convertir en dépense",
+    "convertExpenseHint": "Crée une fiche de dépense (hors caisse) liée à cette demande et clôture son traitement.",
+    "convertExpenseSuccess": "Demande convertie en dépense.",
+    "convertPo": "Convertir en bon de commande",
+    "convertPoSuccess": "Bon de commande créé depuis l'expression de besoin.",
+    "linkedPo": "Bon de commande lié",
+    "linkedExpense": "Dépense liée",
     "loading": "Chargement…",
     "empty": "Aucune expression de besoin.",
     "retry": "Réessayer",

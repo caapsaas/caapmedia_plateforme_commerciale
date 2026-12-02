@@ -1,5 +1,11 @@
 import { api } from '../api';
-import { PaymentStatus, PurchaseOrderStatus, PaymentTerms } from '../../types';
+import {
+  PaymentStatus,
+  PurchaseOrderStatus,
+  PaymentTerms,
+  PurchaseNonConformityIssue,
+  PurchaseNonConformityAction,
+} from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 import type { PurchaseOrder } from '../../types';
 
@@ -53,11 +59,21 @@ export interface UpdatePurchaseOrderStatusDto {
 /**
  * DTO pour la réception d'articles d'un bon de commande.
  */
+export interface ReceiveNonConformityDto {
+    purchaseOrderItemId: string;
+    quantityRejected: number;
+    issueType: PurchaseNonConformityIssue;
+    reason: string;
+    actionTaken: PurchaseNonConformityAction;
+    createCreditNote?: boolean;
+}
+
 export interface ReceiveItemsDto {
-    items: {
+    items?: {
         purchaseOrderItemId: string;
         quantityReceived: number;
     }[];
+    nonConformities?: ReceiveNonConformityDto[];
 }
 
 // Pas de DTO/fonction de paiement ici : le paiement d'un bon de commande
@@ -122,5 +138,10 @@ export const updatePurchaseOrderStatus = async (id: string, data: UpdatePurchase
  */
 export const receivePurchaseOrderItems = async (id: string, data: ReceiveItemsDto) => {
     const response = await api.post(`/purchasing/purchase-orders/${id}/receive`, data);
+    return response.data;
+};
+
+export const closePurchaseOrderRemainder = async (id: string, reason: string): Promise<PurchaseOrder> => {
+    const response = await api.post<PurchaseOrder>(`/purchasing/purchase-orders/${id}/close-remainder`, { reason });
     return response.data;
 };

@@ -33,7 +33,7 @@ export class SuppliersController {
    * Exemple d'url: /purchasing/suppliers
    */
   @Post()
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.PURCHASING_MANAGER)
   create(
     @Body() createSupplierDto: CreateSupplierDto,
     @Req() req: { user: ScopableUser },
@@ -47,7 +47,12 @@ export class SuppliersController {
    * Exemple d'url: /purchasing/suppliers
    */
   @Get()
-  @Roles(UserRole.ADMIN)
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.PURCHASING_MANAGER,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   findAll(
     @Req() req: { user: ScopableUser },
     @Query() paginationQuery: PaginationQueryDto,
@@ -67,7 +72,12 @@ export class SuppliersController {
    * Exemple d'url: /purchasing/suppliers/:id
    */
   @Get(':id')
-  @Roles(UserRole.ADMIN)
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.PURCHASING_MANAGER,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   findOne(
     @Param('id', SupplierIdPipe) id: string,
     @Req() req: { user: ScopableUser },
@@ -80,7 +90,7 @@ export class SuppliersController {
    * Exemple d'url: /purchasing/suppliers/:id
    */
   @Patch(':id')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.PURCHASING_MANAGER)
   update(
     @Param('id', SupplierIdPipe) id: string,
     @Body() updateSupplierDto: UpdateSupplierDto,

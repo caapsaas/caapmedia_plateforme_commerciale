@@ -86,8 +86,13 @@ export class BalancesheetController {
    * GET /finances-stats/inventory?subsidiaryId=xxx
    */
   @Get('inventory')
-  getInventoryValue(): number {
-    return this.balancesheetService.getInventoryValue();
+  async getInventoryValue(
+    @Req() req: { user: ScopableUser },
+    @Query('subsidiaryId') subsidiaryId?: string,
+  ): Promise<number> {
+    return this.balancesheetService.getInventoryValue(
+      this.resolveSubsidiaryId(req, subsidiaryId),
+    );
   }
 
   /**

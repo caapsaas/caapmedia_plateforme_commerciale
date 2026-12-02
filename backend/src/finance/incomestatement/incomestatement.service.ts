@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { StockMovementType } from '@prisma/client';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { IncomeStatementDto } from './dto/income-statement.dto';
 import { endOfDateInput } from '../../common/utils/date-period.util';
@@ -49,15 +50,32 @@ export class IncomestatementService {
   }
 
   /**
-   * COGS: non applicable car les coûts d'achat ne sont plus stockés sur les produits.
-   * Le champ `price` a été supprimé du schéma — retourne 0.
+   * COGS réel : valorisation au CMP des sorties matières (consommation
+   * production/interne, pertes et casses) sur la période.
    */
   private async getCostOfGoodsSold(
-    _subsidiaryId?: string,
-    _startDate?: string,
-    _endDate?: string,
+    subsidiaryId?: string,
+    startDate?: string,
+    endDate?: string,
   ): Promise<number> {
-    return 0;
+    if (!this.prisma.stockMovement?.aggregate) return 0;
+    const createdAt = this.buildDateRange(startDate, endDate);
+    const agg = await this.prisma.stockMovement.aggregate({
+      where: {
+        ...(subsidiaryId ? { subsidiaryId } : {}),
+        type: {
+          in: [
+            StockMovementType.PRODUCTION_CONSUMPTION,
+            StockMovementType.INTERNAL_CONSUMPTION,
+            StockMovementType.LOSS,
+            StockMovementType.BREAKAGE,
+          ],
+        },
+        ...(createdAt ? { createdAt } : {}),
+      },
+      _sum: { totalCost: true },
+    });
+    return Number(agg._sum.totalCost ?? 0);
   }
 
   private async getOperatingExpenses(

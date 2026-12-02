@@ -1,17 +1,33 @@
 import React, { useState } from 'react';
-import { PurchaseOrder } from '../../types';
+import {
+    PurchaseNonConformityAction,
+    PurchaseNonConformityIssue,
+    PurchaseOrder,
+} from '../../types';
+import { ReceiveItemsDto, ReceiveNonConformityDto } from '../../services/apiPurchasing/apiPurchase_order';
 import { useI18n } from '../../i18n';
+import { ErpSelect } from '../ui';
 
 interface ReceiveItemsModalProps {
     isOpen: boolean;
     onClose: () => void;
     purchaseOrder: PurchaseOrder;
-    onReceive: (poId: string, receivedItems: { purchaseOrderItemId: string, quantityReceived: number }[]) => void;
+    onReceive: (poId: string, payload: ReceiveItemsDto) => void;
+}
+
+interface NonConformityDraft {
+    enabled: boolean;
+    quantityRejected: number;
+    issueType: PurchaseNonConformityIssue;
+    actionTaken: PurchaseNonConformityAction;
+    reason: string;
+    createCreditNote: boolean;
 }
 
 const ReceiveItemsModal: React.FC<ReceiveItemsModalProps> = ({ isOpen, onClose, purchaseOrder, onReceive }) => {
     const { t } = useI18n();
     const [receivedQuantities, setReceivedQuantities] = useState<Record<string, number>>({});
+    const [nonConformities, setNonConformities] = useState<Record<string, NonConformityDraft>>({});
     
     const handleQuantityChange = (purchaseOrderItemId: string, value: string) => {
         const quantity = parseInt(value, 10);
@@ -20,10 +36,46 @@ const ReceiveItemsModal: React.FC<ReceiveItemsModalProps> = ({ isOpen, onClose, 
         const item = purchaseOrder.items.find(i => i.id === purchaseOrderItemId);
         if (!item) return;
         
-        const maxReceivable = item.quantity - item.quantityReceived;
+        const maxReceivable = item.quantity - item.quantityReceived - (item.quantityReturned ?? 0);
         const newQuantity = isNaN(quantity) ? 0 : Math.max(0, Math.min(quantity, maxReceivable));
 
         setReceivedQuantities(prev => ({ ...prev, [purchaseOrderItemId]: newQuantity }));
+    };
+
+    const toggleNc = (itemId: string) => {
+        setNonConformities(prev => {
+            const current = prev[itemId];
+            return {
+                ...prev,
+                [itemId]: current
+                    ? { ...current, enabled: !current.enabled }
+                    : {
+                        enabled: true,
+                        quantityRejected: 1,
+                        issueType: 'DAMAGED',
+                        actionTaken: 'RETURN_TO_SUPPLIER',
+                        reason: '',
+                        createCreditNote: false,
+                    },
+            };
+        });
+    };
+
+    const updateNc = (itemId: string, patch: Partial<NonConformityDraft>) => {
+        setNonConformities(prev => {
+            const current: NonConformityDraft = prev[itemId] ?? {
+                enabled: true,
+                quantityRejected: 1,
+                issueType: 'DAMAGED',
+                actionTaken: 'RETURN_TO_SUPPLIER',
+                reason: '',
+                createCreditNote: false,
+            };
+            return {
+                ...prev,
+                [itemId]: { ...current, ...patch },
+            };
+        });
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -31,9 +83,22 @@ const ReceiveItemsModal: React.FC<ReceiveItemsModalProps> = ({ isOpen, onClose, 
         const itemsToReceive = Object.entries(receivedQuantities)
             .map(([purchaseOrderItemId, quantityReceived]) => ({ purchaseOrderItemId, quantityReceived }))
             .filter(item => item.quantityReceived > 0);
+        const ncList: ReceiveNonConformityDto[] = Object.entries(nonConformities)
+            .filter(([, nc]) => nc.enabled && nc.quantityRejected > 0 && nc.reason.trim().length > 0)
+            .map(([purchaseOrderItemId, nc]) => ({
+                purchaseOrderItemId,
+                quantityRejected: nc.quantityRejected,
+                issueType: nc.issueType,
+                actionTaken: nc.actionTaken,
+                reason: nc.reason.trim(),
+                createCreditNote: nc.createCreditNote || undefined,
+            }));
         
-        if (itemsToReceive.length > 0) {
-            onReceive(purchaseOrder.id, itemsToReceive);
+        if (itemsToReceive.length > 0 || ncList.length > 0) {
+            onReceive(purchaseOrder.id, {
+                ...(itemsToReceive.length > 0 ? { items: itemsToReceive } : {}),
+                ...(ncList.length > 0 ? { nonConformities: ncList } : {}),
+            });
         }
         onClose();
     };
@@ -62,28 +127,106 @@ const ReceiveItemsModal: React.FC<ReceiveItemsModalProps> = ({ isOpen, onClose, 
                                 </thead>
                                 <tbody>
                                     {purchaseOrder.items.map(item => {
-                                        const remaining = item.quantity - item.quantityReceived;
+                                        const remaining = Math.max(0, item.quantity - item.quantityReceived - (item.quantityReturned ?? 0));
                                         const unit = item.purchaseUnit ?? item.product?.baseUnit;
                                         const unitLabel = unit ? (unit.symbol || unit.name) : null;
+                                        const nc = nonConformities[item.id];
                                         return (
-                                            <tr key={item.id} className="border-b">
-                                                <td className="px-4 py-3 font-medium">{item.productName}</td>
-                                                <td className="px-4 py-3 text-center text-slate-500">{unitLabel ?? '—'}</td>
-                                                <td className="px-4 py-3 text-center">{item.quantity}</td>
-                                                <td className="px-4 py-3 text-center">{item.quantityReceived}</td>
-                                                <td className="px-4 py-3">
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        max={remaining}
-                                                        value={receivedQuantities[item.id] || ''}
-                                                        onChange={e => handleQuantityChange(item.id, e.target.value)}
-                                                        className="w-24 p-1 text-center border border-slate-300 rounded-md"
-                                                        placeholder="0"
-                                                        disabled={remaining === 0}
-                                                    />
-                                                </td>
-                                            </tr>
+                                            <React.Fragment key={item.id}>
+                                                <tr className="border-b">
+                                                    <td className="px-4 py-3 font-medium">
+                                                        <div>{item.productName}</div>
+                                                        {remaining > 0 && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => toggleNc(item.id)}
+                                                                className="mt-1 text-[11px] font-semibold text-amber-700 hover:underline"
+                                                            >
+                                                                {nc?.enabled ? `− ${t('purchasing.nonConformity.title')}` : `+ ${t('purchasing.nonConformity.add')}`}
+                                                            </button>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-center text-slate-500">{unitLabel ?? '—'}</td>
+                                                    <td className="px-4 py-3 text-center">{item.quantity}</td>
+                                                    <td className="px-4 py-3 text-center">{item.quantityReceived}</td>
+                                                    <td className="px-4 py-3">
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max={remaining}
+                                                            value={receivedQuantities[item.id] || ''}
+                                                            onChange={e => handleQuantityChange(item.id, e.target.value)}
+                                                            className="w-24 p-1 text-center border border-slate-300 rounded-md"
+                                                            placeholder="0"
+                                                            disabled={remaining === 0}
+                                                        />
+                                                    </td>
+                                                </tr>
+                                                {nc?.enabled && (
+                                                    <tr className="bg-amber-50/70 border-b">
+                                                        <td colSpan={5} className="px-4 py-3">
+                                                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end text-xs">
+                                                                <div>
+                                                                    <label className="block text-slate-600 mb-1">{t('purchasing.nonConformity.qty')}</label>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="1"
+                                                                        max={remaining}
+                                                                        value={nc.quantityRejected}
+                                                                        onChange={e => updateNc(item.id, { quantityRejected: Math.max(1, Number(e.target.value) || 1) })}
+                                                                        className="w-full p-1.5 border border-amber-300 rounded bg-white"
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <label className="block text-slate-600 mb-1">{t('purchasing.nonConformity.issueType')}</label>
+                                                                    <ErpSelect<PurchaseNonConformityIssue>
+                                                                        value={nc.issueType}
+                                                                        onChange={val => updateNc(item.id, { issueType: val })}
+                                                                        options={[
+                                                                            { value: 'DAMAGED', label: t('purchasing.nonConformity.issues.DAMAGED') },
+                                                                            { value: 'WRONG_ITEM', label: t('purchasing.nonConformity.issues.WRONG_ITEM') },
+                                                                            { value: 'MISSING', label: t('purchasing.nonConformity.issues.MISSING') },
+                                                                            { value: 'QUALITY_DEFECT', label: t('purchasing.nonConformity.issues.QUALITY_DEFECT') },
+                                                                            { value: 'OTHER', label: t('purchasing.nonConformity.issues.OTHER') },
+                                                                        ]}
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <label className="block text-slate-600 mb-1">{t('purchasing.nonConformity.actionTaken')}</label>
+                                                                    <ErpSelect<PurchaseNonConformityAction>
+                                                                        value={nc.actionTaken}
+                                                                        onChange={val => updateNc(item.id, { actionTaken: val })}
+                                                                        options={[
+                                                                            { value: 'RETURN_TO_SUPPLIER', label: t('purchasing.nonConformity.actions.RETURN_TO_SUPPLIER') },
+                                                                            { value: 'CREDIT_NOTE_REQUESTED', label: t('purchasing.nonConformity.actions.CREDIT_NOTE_REQUESTED') },
+                                                                            { value: 'ACCEPTED_WITH_DISCOUNT', label: t('purchasing.nonConformity.actions.ACCEPTED_WITH_DISCOUNT') },
+                                                                        ]}
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <label className="block text-slate-600 mb-1">{t('purchasing.nonConformity.reason')}</label>
+                                                                    <input
+                                                                        type="text"
+                                                                        required
+                                                                        value={nc.reason}
+                                                                        onChange={e => updateNc(item.id, { reason: e.target.value })}
+                                                                        placeholder="Ex: Colis abîmé"
+                                                                        className="w-full p-1.5 border border-amber-300 rounded bg-white"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                            <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={nc.createCreditNote}
+                                                                    onChange={e => updateNc(item.id, { createCreditNote: e.target.checked })}
+                                                                />
+                                                                {t('purchasing.nonConformity.createCreditNote')}
+                                                            </label>
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                            </React.Fragment>
                                         );
                                     })}
                                 </tbody>

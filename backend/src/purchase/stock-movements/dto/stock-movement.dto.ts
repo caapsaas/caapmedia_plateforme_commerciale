@@ -111,3 +111,45 @@ export class FindStockMovementsDto extends PaginationQueryDto {
   @IsOptional()
   endDate?: string;
 }
+
+export class CreateStockTransferDto {
+  @IsString()
+  @IsNotEmpty()
+  itemId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  destinationSubsidiaryId: string;
+
+  @IsOptional()
+  @IsString()
+  sourceSubsidiaryId?: string;
+
+  @IsNumber()
+  @IsPositive()
+  quantity: number;
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
+export class CancelStockTransferDto {
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
+export class FindStockTransfersDto {
+  @IsOptional()
+  @IsString()
+  subsidiaryId?: string;
+
+  @IsOptional()
+  @IsString()
+  itemId?: string;
+
+  @IsOptional()
+  @IsEnum(['IN_TRANSIT', 'RECEIVED', 'CANCELLED'])
+  status?: 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
+}
