@@ -65,10 +65,7 @@ export class EquipementController {
   }
 
   @Patch(':id/archive')
-  archive(
-    @Param('id') id: string,
-    @CurrentUser() user: JwtUser,
-  ) {
+  archive(@Param('id') id: string, @CurrentUser() user: JwtUser) {
     return this.equipementService.archive(id, user);
   }
 

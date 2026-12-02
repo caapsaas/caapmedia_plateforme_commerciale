@@ -12,7 +12,6 @@ import {
   NotificationType,
   OrderStatus,
   Prisma,
-  ProductionPauseReason,
   ProductionStatus,
   UserRole,
 } from '@prisma/client';
@@ -269,7 +268,12 @@ export class OrderControlsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { ...scope, status: { in: BEFORE_PRODUCTION } },
-        select: { id: true, subsidiaryId: true, productionStatus: true, salesRepId: true },
+        select: {
+          id: true,
+          subsidiaryId: true,
+          productionStatus: true,
+          salesRepId: true,
+        },
       });
       if (!order) await this.throwNotApplicable(scope);
 
@@ -473,7 +477,9 @@ export class OrderControlsService {
       const order = await tx.order.findFirst({
         where: {
           ...scope,
-          status: { in: [OrderStatus.IN_PRODUCTION, OrderStatus.PENDING_DELIVERY] },
+          status: {
+            in: [OrderStatus.IN_PRODUCTION, OrderStatus.PENDING_DELIVERY],
+          },
           isPaused: false,
         },
         select: {
@@ -702,7 +708,7 @@ export class OrderControlsService {
     try {
       await Promise.all(
         roles.map((role) =>
-          this.notifications!.notifyUsersByRole(
+          this.notifications.notifyUsersByRole(
             subsidiaryId,
             role,
             {
@@ -807,7 +813,7 @@ export class OrderControlsService {
             : [UserRole.PRODUCTION_DIRECTOR, UserRole.COMMERCIAL];
         await Promise.all(
           staffRoles.map((role) =>
-            this.notifications!.notifyUsersByRole(
+            this.notifications.notifyUsersByRole(
               order.subsidiaryId,
               role,
               {

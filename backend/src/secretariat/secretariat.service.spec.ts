@@ -286,9 +286,11 @@ describe('SecretariatService', () => {
 
       await service.createMeeting(data, mockUser);
 
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- simulation Jest, sans `this`
       expect(emailService.deliverMeetingInvitationEmail).toHaveBeenCalledTimes(
         2,
       );
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- simulation Jest, sans `this`
       expect(emailService.deliverMeetingInvitationEmail).toHaveBeenCalledWith(
         'a@caapmedia.com',
         'Awa Ndiaye',
@@ -317,6 +319,7 @@ describe('SecretariatService', () => {
 
       await service.createMeeting(data, mockUser);
 
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- simulation Jest, sans `this`
       expect(emailService.deliverMeetingInvitationEmail).not.toHaveBeenCalled();
     });
 

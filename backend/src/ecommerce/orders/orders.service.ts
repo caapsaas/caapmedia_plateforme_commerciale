@@ -131,6 +131,22 @@ export class OrdersService {
     order: any,
     audience: 'staff' | 'customer' = 'staff',
   ) {
+    const workshop = order as Partial<
+      Pick<
+        Order,
+        | 'revisionReason'
+        | 'revisedAt'
+        | 'isPaused'
+        | 'pauseReasonType'
+        | 'pauseReason'
+        | 'pausedAt'
+        | 'resumedAt'
+      >
+    > & {
+      savTickets?: unknown[];
+      raciMatrix?: unknown;
+      productionHistory?: { status: ProductionStatus; changeDate: Date }[];
+    };
     return {
       id: order.id,
       date: order.orderDate,
@@ -161,15 +177,15 @@ export class OrdersService {
             marginStatus: order.marginStatus,
             marginApprovalReason: order.marginApprovalReason,
             marginAlertOverMax: order.marginAlertOverMax,
-            revisionReason: order.revisionReason ?? null,
-            revisedAt: order.revisedAt ?? null,
-            isPaused: Boolean(order.isPaused),
-            pauseReasonType: order.pauseReasonType ?? null,
-            pauseReason: order.pauseReason ?? null,
-            pausedAt: order.pausedAt ?? null,
-            resumedAt: order.resumedAt ?? null,
-            savTickets: order.savTickets ?? [],
-            raciMatrix: order.raciMatrix ?? null,
+            revisionReason: workshop.revisionReason ?? null,
+            revisedAt: workshop.revisedAt ?? null,
+            isPaused: Boolean(workshop.isPaused),
+            pauseReasonType: workshop.pauseReasonType ?? null,
+            pauseReason: workshop.pauseReason ?? null,
+            pausedAt: workshop.pausedAt ?? null,
+            resumedAt: workshop.resumedAt ?? null,
+            savTickets: workshop.savTickets ?? [],
+            raciMatrix: workshop.raciMatrix ?? null,
           }
         : {}),
       globalDiscount: Number(order.globalDiscount ?? 0),
@@ -200,13 +216,11 @@ export class OrdersService {
       // L'historique interne contient des motifs et l'identité du personnel.
       productionHistory:
         audience === 'staff'
-          ? (order.productionHistory ?? [])
-          : (order.productionHistory ?? []).map(
-              (entry: { status: ProductionStatus; changeDate: Date }) => ({
-                status: entry.status,
-                changeDate: entry.changeDate,
-              }),
-            ),
+          ? (workshop.productionHistory ?? [])
+          : (workshop.productionHistory ?? []).map((entry) => ({
+              status: entry.status,
+              changeDate: entry.changeDate,
+            })),
       deliveries:
         (order as { deliveries?: RecordedDelivery[] }).deliveries ?? [],
       orderItems: (order.orderItems ?? []).map((item: any) => ({
@@ -491,7 +505,7 @@ export class OrdersService {
           productionStatus: ProductionStatus.PREPRESS,
           paymentStatus: PaymentStatus.UNPAID,
           amountPaid: 0,
-          customerId: effectiveCustomerId!,
+          customerId: effectiveCustomerId,
           subsidiaryId: salesRepSubsidiaryId, // Filiale du commercial connecté
           taxRateId,
           salesRepId,
@@ -638,7 +652,7 @@ export class OrdersService {
     }
 
     if (paymentStatus && paymentStatus.trim()) {
-      where.paymentStatus = paymentStatus as PaymentStatus;
+      where.paymentStatus = paymentStatus;
       if (!orderStatus?.trim()) where.status = { not: OrderStatus.CANCELLED };
     }
 
@@ -1153,7 +1167,7 @@ export class OrdersService {
   async updateProductionStatus(
     id: string,
     updateDto: updateProductionStatusDto,
-    user: any,
+    user: JwtUser,
   ) {
     if (!user.subsidiaryId) throw new ForbiddenException('Filiale requise.');
     const order = await this.prisma.order.findUnique({
@@ -1462,7 +1476,7 @@ export class OrdersService {
       settled.map((order) =>
         this.orderNotifications.paymentReceived({
           id: order.id,
-          subsidiaryId: user.subsidiaryId!,
+          subsidiaryId: user.subsidiaryId,
           ...(order.salesRep?.id ? { salesRepId: order.salesRep.id } : {}),
         }),
       ),

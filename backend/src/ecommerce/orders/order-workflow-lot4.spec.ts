@@ -30,7 +30,11 @@ describe('Order Production Workflow Extensions (Lot 4)', () => {
   it('blocks advancing stage while the order is paused', () => {
     expect(() =>
       nextOrderStatusForProduction(
-        { ...baseOrder, productionStatus: ProductionStatus.PREPRESS, isPaused: true },
+        {
+          ...baseOrder,
+          productionStatus: ProductionStatus.PREPRESS,
+          isPaused: true,
+        },
         ProductionStatus.PRINTING,
         prodDirector,
       ),

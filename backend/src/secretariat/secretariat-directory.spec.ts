@@ -30,7 +30,9 @@ describe('Staff directory for the secretariat', () => {
   it('keeps full HR records away from secretaries', () => {
     const reflector = new Reflector();
     for (const handler of [
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- méthodes lues par le Reflector, sans `this`
       EmployeeController.prototype.findAll,
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- méthodes lues par le Reflector, sans `this`
       EmployeeController.prototype.findOne,
     ]) {
       expect(reflector.get<UserRole[]>(ROLES_KEY, handler)).not.toContain(

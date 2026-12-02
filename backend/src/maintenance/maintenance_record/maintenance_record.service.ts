@@ -346,7 +346,7 @@ export class MaintenanceRecordService {
         });
         await Promise.all(
           superAdmins.map((admin) =>
-            this.notifications!.createNotification(admin.id, {
+            this.notifications.createNotification(admin.id, {
               title: `Besoin maintenance — ${equipName}`,
               message: `${title}${amount > 0 ? ` (${amount} FCFA)` : ''}`,
               type: NotificationType.SYSTEM_ALERT,

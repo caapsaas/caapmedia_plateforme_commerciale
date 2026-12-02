@@ -310,7 +310,7 @@ export class EquipementService {
       try {
         await Promise.all(
           [UserRole.PRODUCTION_DIRECTOR, UserRole.ADMIN].map((role) =>
-            this.notifications!.notifyUsersByRole(subsidiaryId, role, {
+            this.notifications.notifyUsersByRole(subsidiaryId, role, {
               title: `Panne machine — ${equipmentName}`,
               message: `${pausedOrderIds.length} commande(s) en production ont été mises en pause automatiquement (${pausedOrderIds.join(', ')}). Réaffectez vers une machine de secours.`,
               type: NotificationType.SYSTEM_ALERT,

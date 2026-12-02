@@ -837,7 +837,7 @@ export class RaciService {
     const updated = await this.prisma.$transaction(async (tx) => {
       for (const c of consultants) {
         const effectiveConsultantId = isDelegationActive(c)
-          ? c.delegatedToUserId!
+          ? c.delegatedToUserId
           : c.userId;
         await tx.raciConsultation.upsert({
           where: {
@@ -964,7 +964,7 @@ export class RaciService {
         const cHolders = step.assignments.filter((a) => a.role === RaciRole.C);
         const pendingC = cHolders.filter((c) => {
           const targetId = isDelegationActive(c)
-            ? c.delegatedToUserId!
+            ? c.delegatedToUserId
             : c.userId;
           const response = step.consultations.find(
             (co) =>
@@ -1037,7 +1037,7 @@ export class RaciService {
         where: { id: stepId },
         data: {
           status: RaciStepStatus.REWORK_REQUIRED,
-          reworkReason: dto.reworkReason!.trim(),
+          reworkReason: dto.reworkReason.trim(),
         },
         include: this.matrixInclude.steps.include,
       });
@@ -1318,7 +1318,7 @@ export class RaciService {
       );
       const isOverdue =
         Boolean(step.dueDate) &&
-        step.dueDate! < now &&
+        step.dueDate < now &&
         step.status !== RaciStepStatus.APPROVED;
       const hasLeaveConflict = step.assignments.some(
         (a) => leaveMap.has(a.userId) && !isDelegationActive(a, now),
@@ -1371,7 +1371,8 @@ export class RaciService {
     subsidiaryId?: string,
   ): Promise<string> {
     const matrices = await this.findMatrices(user, subsidiaryId);
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const esc = (v: string | number | null | undefined) =>
+      `"${String(v ?? '').replace(/"/g, '""')}"`;
 
     const headers = [
       'Matrice',
@@ -1473,7 +1474,7 @@ export class RaciService {
 
           await Promise.all(
             [...targets].map((uid) =>
-              this.notifications!.createNotification(uid, {
+              this.notifications.createNotification(uid, {
                 title: `Retard RACI — ${step.title}`,
                 message: `L'étape "${step.title}" (${step.matrix.title}) a dépassé son échéance (${step.dueDate?.toISOString().split('T')[0]}).`,
                 type: NotificationType.RACI_OVERDUE_ESCALATION,
@@ -1590,7 +1591,7 @@ export class RaciService {
         if (rConflict >= 0 && subUsers.some((u) => u.id !== aHolder)) {
           assignments[rConflict].userId = subUsers.find(
             (u) => u.id !== aHolder,
-          )!.id;
+          ).id;
         }
       }
 
@@ -1817,7 +1818,7 @@ export class RaciService {
       if (event === 'SUBMITTED') {
         await Promise.all([
           ...targetUserIds(RaciRole.A).map((uid) =>
-            this.notifications!.createNotification(uid, {
+            this.notifications.createNotification(uid, {
               title: `Approbation RACI requise (A) — ${step.title}`,
               message: `Le livrable de "${step.title}" (${step.matrix.title}) a été soumis pour validation.`,
               type: NotificationType.RACI_ACTION_REQUIRED,
@@ -1825,7 +1826,7 @@ export class RaciService {
             }),
           ),
           ...targetUserIds(RaciRole.C).map((uid) =>
-            this.notifications!.createNotification(uid, {
+            this.notifications.createNotification(uid, {
               title: `Avis consultatif demandé (C) — ${step.title}`,
               message: `Votre avis (Favorable / Avec réserve / Défavorable) est attendu sur "${step.title}".`,
               type: NotificationType.RACI_CONSULTATION_REQUESTED,
@@ -1838,7 +1839,7 @@ export class RaciService {
       if (event === 'REWORK') {
         await Promise.all(
           targetUserIds(RaciRole.R).map((uid) =>
-            this.notifications!.createNotification(uid, {
+            this.notifications.createNotification(uid, {
               title: `À reprendre (R) — ${step.title}`,
               message: `L'Approbateur (A) demande une reprise : ${updated.reworkReason ?? ''}`,
               type: NotificationType.RACI_ACTION_REQUIRED,
@@ -1856,7 +1857,7 @@ export class RaciService {
       };
       await Promise.all(
         targetUserIds(RaciRole.I).map((uid) =>
-          this.notifications!.createNotification(uid, {
+          this.notifications.createNotification(uid, {
             title: `Suivi RACI (I) — ${step.title}`,
             message: `${step.matrix.title} : ${iLabels[event]}`,
             type: NotificationType.RACI_INFO_UPDATE,

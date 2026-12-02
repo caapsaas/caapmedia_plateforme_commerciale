@@ -34,8 +34,11 @@ function setup(links: Record<string, string> = {}, attached = 1) {
       findUnique: jest.fn().mockResolvedValue({ subsidiaryId: 'B' }),
     },
     expenseRecord: { create: jest.fn().mockResolvedValue({ id: 'E' }) },
-    $transaction: jest.fn((run: (tx: unknown) => unknown) => run(prisma)),
+    $transaction: jest.fn(),
   };
+  prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
+    run(prisma),
+  );
   const service = new MaintenanceRecordService(
     prisma as unknown as PrismaService,
   );

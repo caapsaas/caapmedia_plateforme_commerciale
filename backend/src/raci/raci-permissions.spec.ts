@@ -67,8 +67,11 @@ function setup(step: Partial<typeof baseStep> = {}, usersFound = 1) {
         ]),
       update: jest.fn(),
     },
-    $transaction: jest.fn((run: (tx: unknown) => unknown) => run(prisma)),
+    $transaction: jest.fn(),
   };
+  prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
+    run(prisma),
+  );
   const service = new RaciService(
     prisma as unknown as PrismaService,
     { log: jest.fn() } as unknown as SystemAuditService,

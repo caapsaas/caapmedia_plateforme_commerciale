@@ -127,8 +127,11 @@ describe('RACI Rules & Workflow', () => {
           reworkReason: 'Couleur non conforme',
         }),
       },
-      $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
+      $transaction: jest.fn(),
     };
+    prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
+      run(prisma),
+    );
     const audit = { log: jest.fn() };
     const service = new RaciService(
       prisma as unknown as PrismaService,
