@@ -1640,6 +1640,13 @@ export enum NotificationType {
   INVOICE_ISSUED = 'INVOICE_ISSUED',
   CREDIT_NOTE_ISSUED = 'CREDIT_NOTE_ISSUED',
   QUOTE_REQUEST_RECEIVED = 'QUOTE_REQUEST_RECEIVED',
+  MEETING_INVITATION = 'MEETING_INVITATION',
+  TASK_ASSIGNED = 'TASK_ASSIGNED',
+  SAV_TICKET_CREATED = 'SAV_TICKET_CREATED',
+  RACI_ACTION_REQUIRED = 'RACI_ACTION_REQUIRED',
+  RACI_CONSULTATION_REQUESTED = 'RACI_CONSULTATION_REQUESTED',
+  RACI_INFO_UPDATE = 'RACI_INFO_UPDATE',
+  RACI_OVERDUE_ESCALATION = 'RACI_OVERDUE_ESCALATION',
 }
 
 export interface AppNotification {
@@ -1673,6 +1680,25 @@ export enum DocumentStatus {
   ARCHIVED = 'ARCHIVED',
 }
 
+export enum DocumentConfidentiality {
+  SUBSIDIARY = 'SUBSIDIARY',
+  DIRECTION = 'DIRECTION',
+  HR = 'HR',
+}
+
+export interface CompanyDocumentVersion {
+  id: string;
+  documentId: string;
+  versionNumber: number;
+  fileUrl: string;
+  fileName: string;
+  fileSize?: number | null;
+  changeNote?: string | null;
+  uploadedBy?: string | null;
+  uploader?: { id: string; userName: string } | null;
+  createdAt: string;
+}
+
 export interface CompanyDocument {
   id: string;
   documentName: string;
@@ -1681,6 +1707,10 @@ export interface CompanyDocument {
   subsidiaryId: string;
   category: DocumentCategory;
   status: DocumentStatus;
+  confidentiality?: DocumentConfidentiality;
+  currentVersion?: number;
+  isActive?: boolean;
+  versions?: CompanyDocumentVersion[];
   subsidiary?: Subsidiary;
 }
 
@@ -1698,6 +1728,10 @@ export interface SecretariatTask {
   status: SecretariatTaskStatus;
   subsidiaryId: string;
   assignedToId?: string;
+  meetingId?: string | null;
+  decisionKey?: string | null;
+  projectId?: string | null;
+  meeting?: { id: string; title: string } | null;
   assignedTo?: {
     id: string;
     firstName: string;
@@ -1706,28 +1740,62 @@ export interface SecretariatTask {
   subsidiary?: Subsidiary;
 }
 
+export type MeetingPvStatus = 'DRAFT' | 'LOCKED';
+export type MeetingAttendanceStatus = 'INVITED' | 'CONFIRMED' | 'PRESENT' | 'ABSENT' | 'EXCUSED';
+
+export interface MeetingAgendaItem {
+  id: string;
+  title: string;
+  durationMinutes?: number;
+  owner?: string;
+}
+
+export interface MeetingDecision {
+  id: string;
+  title: string;
+  description?: string;
+  assignedToId?: string;
+  dueDate?: string;
+  linkedTaskId?: string;
+}
+
 export interface Meeting {
   id: string;
   title: string;
   meetingDateTime: string | Date;
   meetingLocation?: string;
   agenda?: string;
+  agendaItems?: MeetingAgendaItem[] | null;
   minutes?: string;
+  decisionsJson?: MeetingDecision[] | null;
+  pvStatus?: MeetingPvStatus;
+  pvLockedAt?: string | null;
+  pvLockedBy?: string | null;
+  pvLocker?: { id: string; userName: string } | null;
+  lastInvitationSentAt?: string | null;
   completedAt?: string | null;
   minutesFileUrl?: string | null;
   minutesFileName?: string | null;
   subsidiaryId: string;
   participants?: MeetingParticipant[];
+  tasks?: SecretariatTask[];
+  raciMatrix?: { id: string; title: string } | null;
   subsidiary?: Subsidiary;
 }
 
 export interface MeetingParticipant {
   meetingId: string;
   employeeId: string;
+  attendanceStatus?: MeetingAttendanceStatus;
+  invitationStatus?: string;
+  invitedAt?: string | null;
+  signedAt?: string | null;
+  notes?: string | null;
   employee?: {
     id: string;
     firstName: string;
     lastName: string;
+    email?: string;
   };
   meeting?: Meeting;
 }

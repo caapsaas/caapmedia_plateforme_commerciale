@@ -33,7 +33,7 @@ import IconTrendingUp from '../components/icons/IconTrendingUp';
 import IconCurrency from '../components/icons/IconCurrency';
 import IconClipboardCheck from '../components/icons/IconClipboardCheck';
 import IconCash from '../components/icons/IconCash';
-import { Bell, Search, ShieldCheck, X } from 'lucide-react';
+import { Bell, FolderKanban, Search, ShieldCheck, X } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -238,6 +238,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <IconBriefcase className="h-5 w-5" />,
             items: [
               { to: '/dashboard/hr', label: t('sidebar.hrManagement'), icon: <IconBriefcase className="h-5 w-5" /> },
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
               { to: '/dashboard/secretariat', label: t('sidebar.secretariat'), icon: <IconClipboardList className="h-5 w-5" /> },
             ],
           },
@@ -276,6 +277,13 @@ const Sidebar: React.FC = () => {
             ],
           },
           {
+            groupLabel: t('navV3.hrProjectsAdmin'),
+            groupIcon: <FolderKanban className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
+            ],
+          },
+          {
             groupLabel: t('navV3.governanceSettings'),
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
@@ -298,6 +306,13 @@ const Sidebar: React.FC = () => {
             ],
           },
           {
+            groupLabel: t('navV3.hrProjectsAdmin'),
+            groupIcon: <FolderKanban className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
+            ],
+          },
+          {
             groupLabel: t('navV3.governanceSettings'),
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
@@ -314,6 +329,13 @@ const Sidebar: React.FC = () => {
             items: [
               { to: '/dashboard/purchasing', label: t('sidebar.purchasing'), icon: <IconTruck className="h-5 w-5" /> },
               { to: '/dashboard/stock', label: t('sidebar.stockManagement'), icon: <IconStock className="h-5 w-5" /> },
+            ],
+          },
+          {
+            groupLabel: t('navV3.hrProjectsAdmin'),
+            groupIcon: <FolderKanban className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
             ],
           },
           {
@@ -365,6 +387,13 @@ const Sidebar: React.FC = () => {
             ],
           },
           {
+            groupLabel: t('navV3.hrProjectsAdmin'),
+            groupIcon: <FolderKanban className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
+            ],
+          },
+          {
             groupLabel: t('navV3.governanceSettings'),
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
@@ -380,6 +409,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <IconClipboardList className="h-5 w-5" />,
             items: [
               { to: '/dashboard/secretariat', label: t('sidebar.secretariat'), icon: <IconClipboardList className="h-5 w-5" /> },
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
               { to: '/dashboard/crm', label: t('sidebar.crm'), icon: <IconCrm className="h-5 w-5" /> },
             ],
           },
@@ -399,6 +429,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <IconBriefcase className="h-5 w-5" />,
             items: [
               { to: '/dashboard/hr', label: t('sidebar.hrManagement'), icon: <IconBriefcase className="h-5 w-5" /> },
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
             ],
           },
           {
@@ -431,6 +462,13 @@ const Sidebar: React.FC = () => {
               { to: '/dashboard/sales', label: t('sidebar.orders'), icon: <IconSales className="h-5 w-5" /> },
               { to: '/dashboard/maintenance', label: t('sidebar.maintenance'), icon: <IconMaintenance className="h-5 w-5" /> },
               { to: '/dashboard/equipements', label: t('sidebar.equipements'), icon: <IconBuildingStorefront className="h-5 w-5" /> },
+            ],
+          },
+          {
+            groupLabel: t('navV3.hrProjectsAdmin'),
+            groupIcon: <FolderKanban className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/projects', label: t('navV3.projects'), icon: <FolderKanban className="h-5 w-5" /> },
             ],
           },
           {

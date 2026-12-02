@@ -1,5 +1,15 @@
 import { api } from '../api';
-import { CompanyDocument, Meeting, SecretariatTask, DocumentCategory, DocumentStatus, SecretariatTaskStatus } from '../../types';
+import {
+  CompanyDocument,
+  CompanyDocumentVersion,
+  DocumentCategory,
+  DocumentConfidentiality,
+  DocumentStatus,
+  Meeting,
+  MeetingAttendanceStatus,
+  SecretariatTask,
+  SecretariatTaskStatus,
+} from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 // --- Types ---
@@ -12,6 +22,7 @@ export interface CompanyDocumentSearchQuery {
   documentName?: string;
   category?: DocumentCategory;
   status?: DocumentStatus;
+  confidentiality?: DocumentConfidentiality;
 }
 
 export type MeetingCreationData = Omit<Meeting, 'id' | 'participants'> & { participantIds?: string[] };
@@ -92,6 +103,37 @@ export const deleteCompanyDocument = async (id: string): Promise<{ message: stri
   return data;
 };
 
+export const archiveCompanyDocument = async (id: string): Promise<CompanyDocument> => {
+  const { data } = await api.patch<CompanyDocument>(`/secretariat/documents/${id}/archive`);
+  return data;
+};
+
+export const getVaultDocuments = async (
+  query: CompanyDocumentSearchQuery & PaginationParams,
+): Promise<PaginatedResponse<CompanyDocument>> => {
+  const { data } = await api.get<PaginatedResponse<CompanyDocument>>('/secretariat/documents/vault', { params: query });
+  return data;
+};
+
+export const getDocumentVersions = async (id: string): Promise<CompanyDocumentVersion[]> => {
+  const { data } = await api.get<CompanyDocumentVersion[]>(`/secretariat/documents/${id}/versions`);
+  return data;
+};
+
+export const addDocumentVersion = async (
+  id: string,
+  file: File,
+  changeNote?: string,
+): Promise<CompanyDocument> => {
+  const form = new FormData();
+  form.append('file', file);
+  if (changeNote?.trim()) form.append('changeNote', changeNote.trim());
+  const { data } = await api.post<CompanyDocument>(`/secretariat/documents/${id}/versions`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+};
+
 // --- Meetings ---
 
 /**
@@ -151,6 +193,50 @@ export const uploadMeetingReport = async (id: string, file: File): Promise<Meeti
   const { data } = await api.post<Meeting>(`/secretariat/meetings/${id}/report`, form, {
     headers: { 'Content-Type': undefined },
   });
+  return data;
+};
+
+export const lockMeetingPv = async (id: string): Promise<Meeting> => {
+  const { data } = await api.post<Meeting>(`/secretariat/meetings/${id}/lock-pv`);
+  return data;
+};
+
+export const sendMeetingInvitations = async (
+  id: string,
+  employeeIds?: string[],
+): Promise<{ sent: number; failed: number; meeting: Meeting }> => {
+  const { data } = await api.post<{ sent: number; failed: number; meeting: Meeting }>(`/secretariat/meetings/${id}/invite`, {
+    employeeIds,
+  });
+  return data;
+};
+
+export const updateMeetingAttendance = async (
+  id: string,
+  entries: Array<{
+    employeeId: string;
+    attendanceStatus: MeetingAttendanceStatus;
+    notes?: string;
+  }>,
+): Promise<Meeting> => {
+  const { data } = await api.patch<Meeting>(`/secretariat/meetings/${id}/attendance`, { entries });
+  return data;
+};
+
+export const convertDecisionToTask = async (
+  meetingId: string,
+  decisionId: string,
+  payload?: {
+    title?: string;
+    description?: string;
+    assignedToId?: string;
+    dueDate?: string;
+  },
+): Promise<SecretariatTask> => {
+  const { data } = await api.post<SecretariatTask>(
+    `/secretariat/meetings/${meetingId}/decisions/${encodeURIComponent(decisionId)}/convert-task`,
+    payload ?? {},
+  );
   return data;
 };
 

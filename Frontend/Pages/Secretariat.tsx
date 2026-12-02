@@ -9,7 +9,6 @@ import {
     SaveMeetingDto,
     createCompanyDocument,
     updateCompanyDocument,
-    deleteCompanyDocument,
     saveMeeting,
     deleteMeeting,
     saveSecretariatTask,
@@ -19,6 +18,8 @@ import {
 import { getStaffDirectory, StaffDirectoryEntry } from '../services/apisecretariat/apiStaffDirectory';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { getApiErrorMessage } from '../utils/apiError';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { PageHeader, TabBar } from '../components/ui';
 
@@ -27,6 +28,8 @@ type SecretariatView = 'documents' | 'meetings' | 'tasks';
 const Secretariat: React.FC = () => {
     const { t } = useI18n();
     const queryClient = useQueryClient();
+    const toast = useToast();
+    const onError = (error: unknown) => toast.error(getApiErrorMessage(error, t('secretariat.saveError')));
     const { subsidiary, user } = useAuth();
     const role = user?.activeRole ?? user?.userRole;
     const canEdit = !isSuperAdmin(user) && (role === UserRole.ADMIN || role === UserRole.SECRETARY);
@@ -47,15 +50,16 @@ const Secretariat: React.FC = () => {
     // --- Mutations ---
     const { mutate: onSaveDocument } = useMutation({
         mutationFn: (data: FormData) => data.get('id') ? updateCompanyDocument(data.get('id') as string, data) : createCompanyDocument(data),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('companyDocuments') })
-    });
-    const { mutate: onDeleteDocument } = useMutation({
-        mutationFn: deleteCompanyDocument,
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('companyDocuments') })
+        onSuccess: () => {
+            toast.success(t('secretariat.documents.saved'));
+            void queryClient.invalidateQueries({ queryKey: queryKey('companyDocuments') });
+        },
+        onError,
     });
     const { mutate: onSaveMeeting } = useMutation({
         mutationFn: (data: SaveMeetingDto) => saveMeeting(data),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('meetings') })
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('meetings') }),
+        onError,
     });
     const { mutate: onDeleteMeeting } = useMutation({
         mutationFn: deleteMeeting,
@@ -63,7 +67,8 @@ const Secretariat: React.FC = () => {
     });
     const { mutate: onSaveTask } = useMutation({
         mutationFn: (data: SaveSecretariatTaskDto) => saveSecretariatTask(data),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('secretariatTasks') })
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKey('secretariatTasks') }),
+        onError,
     });
     const { mutate: onDeleteTask } = useMutation({
         mutationFn: deleteSecretariatTask,
@@ -83,7 +88,6 @@ const Secretariat: React.FC = () => {
                             subsidiary={subsidiary}
                             canEdit={canEdit}
                             onSave={onSaveDocument}
-                            onDelete={onDeleteDocument}
                         />;
             case 'meetings':
                 return <MeetingManagement
@@ -106,7 +110,6 @@ const Secretariat: React.FC = () => {
                             subsidiary={subsidiary}
                             canEdit={canEdit}
                             onSave={onSaveDocument}
-                            onDelete={onDeleteDocument}
                         />;
         }
     };

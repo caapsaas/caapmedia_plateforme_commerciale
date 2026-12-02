@@ -38,6 +38,7 @@ import IntegrationSettings from './Pages/IntegrationSettings';
 import AuditSystem from './Pages/AuditSystem';
 import HrManagement from './Pages/HrManagement';
 import Secretariat from './Pages/Secretariat';
+import ProjectsRaci from './Pages/ProjectsRaci';
 import Production from './Pages/Production';
 import Maintenance from './components/maintenance/Maintenance';
 import Equipements from './Pages/Equipements';
@@ -352,6 +353,7 @@ const creditHistoryRoute = createRoute({
   component: CreditHistoryPage,
 });
 const financialHistoryRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/financial-history', component: FinancialHistoryPage });
+const projectsRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/projects', component: ProjectsRaci });
 const notificationsRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/notifications', component: NotificationsPage });
 
 
@@ -398,6 +400,7 @@ const routeTree = rootRoute.addChildren([
     ]),
     
     secretariatRoute,
+    projectsRoute,
     productionRoute,
     maintenanceRoute,
     equipementsRoute,

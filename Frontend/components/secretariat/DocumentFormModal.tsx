@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { CompanyDocument, DocumentCategory, DocumentStatus } from '../../types';
+import { CompanyDocument, DocumentCategory, DocumentConfidentiality, DocumentStatus } from '../../types';
 import { useI18n } from '../../i18n';
 import ErpSelect from '../ui/ErpSelect';
 
@@ -17,6 +17,8 @@ const DocumentFormModal: React.FC<DocumentFormModalProps> = ({ isOpen, onClose, 
         documentName: '',
         category: DocumentCategory.OTHER,
         status: DocumentStatus.DRAFT,
+        confidentiality: DocumentConfidentiality.SUBSIDIARY,
+        changeNote: '',
     };
     
     const [formData, setFormData] = useState(initialFormState);
@@ -28,6 +30,8 @@ const DocumentFormModal: React.FC<DocumentFormModalProps> = ({ isOpen, onClose, 
                 documentName: document.documentName,
                 category: document.category,
                 status: document.status,
+                confidentiality: document.confidentiality ?? DocumentConfidentiality.SUBSIDIARY,
+                changeNote: '',
             });
         } else {
             setFormData(initialFormState);
@@ -59,6 +63,8 @@ const DocumentFormModal: React.FC<DocumentFormModalProps> = ({ isOpen, onClose, 
         data.append('documentName', formData.documentName);
         data.append('category', formData.category);
         data.append('status', formData.status);
+        data.append('confidentiality', formData.confidentiality);
+        if (formData.changeNote.trim()) data.append('changeNote', formData.changeNote.trim());
         if (file) data.append('file', file);
         if (subsidiary?.id) {
             data.append('subsidiaryId', subsidiary.id);
@@ -110,6 +116,33 @@ const DocumentFormModal: React.FC<DocumentFormModalProps> = ({ isOpen, onClose, 
                                             value: s,
                                             label: t(`secretariat.documents.statuses.${s}`),
                                         }))}
+                                    />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700">{t('secretariat.documents.confidentiality')}</label>
+                                    <ErpSelect<DocumentConfidentiality>
+                                        value={formData.confidentiality}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, confidentiality: val }))}
+                                        ariaLabel={t('secretariat.documents.confidentiality')}
+                                        className="mt-1 w-full"
+                                        options={Object.values(DocumentConfidentiality).map(c => ({
+                                            value: c,
+                                            label: t(`secretariat.documents.confidentialities.${c}`),
+                                        }))}
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="changeNote" className="block text-sm font-medium text-slate-700">{t('secretariat.documents.changeNote')}</label>
+                                    <input
+                                        type="text"
+                                        name="changeNote"
+                                        id="changeNote"
+                                        value={formData.changeNote}
+                                        onChange={handleChange}
+                                        placeholder="v1 / révision..."
+                                        className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
                                     />
                                 </div>
                             </div>
