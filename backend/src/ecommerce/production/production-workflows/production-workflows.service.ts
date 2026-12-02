@@ -1,28 +1,49 @@
 import {
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { CreateWorkflowDto, UpdateWorkflowDto } from './dto/workflow.dto';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
+import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
+import { isSuperAdmin } from 'src/common/auth/role/role-identity';
 
 @Injectable()
 export class ProductionWorkflowsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateWorkflowDto) {
+  async create(dto: CreateWorkflowDto, user?: JwtUser) {
+    if (user && !isSuperAdmin(user) && !user.subsidiaryId) {
+      throw new ForbiddenException('Aucune filiale associée à ce compte.');
+    }
+    const targetSubsidiaryId =
+      user && !isSuperAdmin(user)
+        ? user.subsidiaryId
+        : (dto.subsidiaryId ?? null);
+
     if (dto.itemId) {
-      const existing = await this.prisma.productionWorkflow.findUnique({
-        where: { itemId: dto.itemId },
+      const existing = await this.prisma.productionWorkflow.findFirst({
+        where: {
+          itemId: dto.itemId,
+          subsidiaryId: targetSubsidiaryId,
+        },
       });
       if (existing) {
         throw new ConflictException(
-          'Ce service a déjà un workflow de production associé.',
+          targetSubsidiaryId
+            ? 'Cette filiale possède déjà une surcharge workflow pour ce service.'
+            : 'Ce service a déjà un workflow global de production associé.',
         );
       }
     }
+
+    await this.assertStepMachines(
+      dto.steps.map((s) => s.equipmentId),
+      targetSubsidiaryId,
+    );
 
     return this.prisma.productionWorkflow.create({
       data: {
@@ -30,6 +51,7 @@ export class ProductionWorkflowsService {
         name: dto.name,
         description: dto.description,
         itemId: dto.itemId ?? null,
+        subsidiaryId: targetSubsidiaryId,
         isActive: dto.isActive ?? true,
         steps: {
           create: dto.steps.map((s) => ({
@@ -43,43 +65,62 @@ export class ProductionWorkflowsService {
     });
   }
 
-  async findAll(subsidiaryId?: string) {
-    const workflows = await this.prisma.productionWorkflow.findMany({
+  findAll(subsidiaryId: string | undefined, user: JwtUser) {
+    const scope = isSuperAdmin(user) ? subsidiaryId : user.subsidiaryId;
+    return this.prisma.productionWorkflow.findMany({
+      where:
+        isSuperAdmin(user) && !scope
+          ? {}
+          : {
+              OR: [
+                { subsidiaryId: null },
+                ...(scope ? [{ subsidiaryId: scope }] : []),
+              ],
+            },
       include: this.fullInclude(),
-      orderBy: { name: 'asc' },
+      orderBy: [{ subsidiaryId: 'asc' }, { name: 'asc' }],
     });
-
-    if (!subsidiaryId) return workflows;
-
-    // Filtre : retourne les workflows qui contiennent au moins une machine
-    // appartenant à la filiale sélectionnée.
-    return workflows.filter((wf) =>
-      wf.steps.some((s) => s.equipment.subsidiaryId === subsidiaryId),
-    );
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: JwtUser) {
     const wf = await this.prisma.productionWorkflow.findUnique({
       where: { id },
       include: this.fullInclude(),
     });
-    if (!wf) throw new NotFoundException(`Workflow ${id} introuvable.`);
+    const isHidden =
+      user &&
+      !isSuperAdmin(user) &&
+      wf?.subsidiaryId &&
+      wf.subsidiaryId !== user.subsidiaryId;
+    if (!wf || isHidden) {
+      throw new NotFoundException(`Workflow ${id} introuvable.`);
+    }
     return wf;
   }
 
-  // Endpoint clé : résout le workflow associé à un service et enrichit chaque
-  // étape avec le coût horaire actuel depuis EquipementCostConfig.
-  async resolve(itemId: string) {
-    const wf = await this.prisma.productionWorkflow.findUnique({
-      where: { itemId },
-      include: this.fullInclude(),
-    });
+  // Résout d'abord la surcharge filiale, sinon retombe sur le workflow global.
+  async resolve(itemId: string, subsidiaryId?: string | null) {
+    let wf = subsidiaryId
+      ? await this.prisma.productionWorkflow.findFirst({
+          where: { itemId, subsidiaryId, isActive: true },
+          include: this.fullInclude(),
+        })
+      : null;
+
+    if (!wf) {
+      wf = await this.prisma.productionWorkflow.findFirst({
+        where: { itemId, subsidiaryId: null, isActive: true },
+        include: this.fullInclude(),
+      });
+    }
 
     if (!wf || !wf.isActive) return null;
 
     return {
       workflowId: wf.id,
       workflowName: wf.name,
+      subsidiaryId: wf.subsidiaryId,
+      isOverride: Boolean(wf.subsidiaryId),
       steps: wf.steps.map((s) => ({
         equipmentId: s.equipment.id,
         equipmentName: s.equipment.equipmentName,
@@ -92,18 +133,38 @@ export class ProductionWorkflowsService {
     };
   }
 
-  async update(id: string, dto: UpdateWorkflowDto) {
-    await this.findOne(id);
+  async update(id: string, dto: UpdateWorkflowDto, user?: JwtUser) {
+    const existing = await this.findOne(id);
+    this.assertCanManageWorkflow(existing, user);
 
-    if (dto.itemId !== undefined && dto.itemId !== null) {
+    const nextItemId = dto.itemId !== undefined ? dto.itemId : existing.itemId;
+    const nextSubsidiaryId =
+      dto.subsidiaryId !== undefined && (!user || isSuperAdmin(user))
+        ? dto.subsidiaryId
+        : existing.subsidiaryId;
+
+    if (nextItemId) {
       const conflict = await this.prisma.productionWorkflow.findFirst({
-        where: { itemId: dto.itemId, NOT: { id } },
+        where: {
+          itemId: nextItemId,
+          subsidiaryId: nextSubsidiaryId ?? null,
+          NOT: { id },
+        },
       });
       if (conflict) {
         throw new ConflictException(
-          'Ce service a déjà un autre workflow de production associé.',
+          nextSubsidiaryId
+            ? 'Cette filiale possède déjà une surcharge workflow pour ce service.'
+            : 'Ce service a déjà un autre workflow global de production associé.',
         );
       }
+    }
+
+    if (dto.steps !== undefined || nextSubsidiaryId !== existing.subsidiaryId) {
+      await this.assertStepMachines(
+        (dto.steps ?? existing.steps).map((s) => s.equipmentId),
+        nextSubsidiaryId,
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -129,6 +190,10 @@ export class ProductionWorkflowsService {
             description: dto.description,
           }),
           ...(dto.itemId !== undefined && { itemId: dto.itemId }),
+          ...(dto.subsidiaryId !== undefined &&
+            (!user || isSuperAdmin(user)) && {
+              subsidiaryId: dto.subsidiaryId,
+            }),
           ...(dto.isActive !== undefined && { isActive: dto.isActive }),
         },
         include: this.fullInclude(),
@@ -136,14 +201,45 @@ export class ProductionWorkflowsService {
     });
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(id: string, user?: JwtUser) {
+    const existing = await this.findOne(id);
+    this.assertCanManageWorkflow(existing, user);
     return this.prisma.productionWorkflow.delete({ where: { id } });
+  }
+
+  // Les commandes d'une filiale n'acceptent que ses propres machines.
+  private async assertStepMachines(
+    equipmentIds: string[],
+    subsidiaryId: string | null | undefined,
+  ) {
+    if (!subsidiaryId) return;
+    const ids = [...new Set(equipmentIds)];
+    const count = await this.prisma.equipment.count({
+      where: { id: { in: ids }, subsidiaryId, isActive: true },
+    });
+    if (count !== ids.length) {
+      throw new ConflictException(
+        'Toutes les machines doivent être actives et appartenir à la filiale.',
+      );
+    }
+  }
+
+  private assertCanManageWorkflow(
+    wf: { subsidiaryId: string | null },
+    user?: JwtUser,
+  ) {
+    if (!user || isSuperAdmin(user)) return;
+    if (!wf.subsidiaryId || wf.subsidiaryId !== user.subsidiaryId) {
+      throw new ForbiddenException(
+        'Vous ne pouvez modifier ou supprimer que les surcharges de votre propre filiale.',
+      );
+    }
   }
 
   private fullInclude() {
     return {
       item: { select: { id: true, name: true, category: true } },
+      subsidiary: { select: { id: true, subsidiaryName: true } },
       steps: {
         include: {
           equipment: {

@@ -64,6 +64,11 @@ export class EquipementController {
     return this.equipementService.findOne(id, user);
   }
 
+  @Patch(':id/archive')
+  archive(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+    return this.equipementService.archive(id, user);
+  }
+
   @Patch(':id')
   update(
     @Param('id') id: string,

@@ -18,14 +18,13 @@ import {
 } from '../utils/subsidiary-scope';
 import { getActiveRole, isSuperAdmin } from '../auth/role/role-identity';
 import { UserRole } from '@prisma/client';
+import { canReadDocument, isDocumentEditor } from './document-access';
 
 @Injectable()
 export class PrivateDocumentsService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit() {
-    // Move legacy files before the HTTP server starts; DB URLs remain valid
-    // through the authenticated compatibility route, never through /public.
     for (const [oldFolder, category] of [
       ['employee-documents', 'employee-documents'],
       ['uploads/secretariat', 'secretariat'],
@@ -42,7 +41,6 @@ export class PrivateDocumentsService implements OnModuleInit {
       }
       for (const entry of entries) {
         const destination = join(target, entry);
-        // Fail closed on collisions: never overwrite an existing document.
         try {
           await fs.lstat(destination);
         } catch (error) {
@@ -78,13 +76,7 @@ export class PrivateDocumentsService implements OnModuleInit {
     ) {
       throw new NotFoundException();
     }
-    const permitted: UserRole[] =
-      category === 'employee-documents'
-        ? [UserRole.ADMIN, UserRole.HR_MANAGER]
-        : [UserRole.ADMIN, UserRole.SECRETARY];
-    if (!isSuperAdmin(user) && !permitted.includes(getActiveRole(user))) {
-      throw new ForbiddenException();
-    }
+
     const suffix = segments.join('/');
     const currentUrl = `${PRIVATE_DOCUMENT_PREFIX}${suffix}`;
     const legacyUrl =
@@ -92,51 +84,76 @@ export class PrivateDocumentsService implements OnModuleInit {
         ? `/public/uploads/secretariat/${filename}`
         : `/public/${suffix}`;
     const ctx = resolveScopeContext(user);
-    if (category === 'meeting-reports') {
+
+    if (category === 'secretariat') {
       if (subsidiaryId) throw new NotFoundException();
-      const meeting = await this.prisma.meeting.findFirst({
-        where: { minutesFileUrl: currentUrl },
-        select: { subsidiaryId: true },
-      });
-      if (!meeting) throw new NotFoundException();
-      assertSubsidiaryAccess(meeting.subsidiaryId, ctx);
-    } else if (category === 'secretariat') {
-      if (subsidiaryId) throw new NotFoundException();
-      const document = await this.prisma.companyDocument.findFirst({
-        where: { fileUrl: { in: [currentUrl, legacyUrl] } },
-        select: { subsidiaryId: true },
-      });
-      if (!document) throw new NotFoundException();
+      const select = {
+        subsidiaryId: true,
+        confidentiality: true,
+        status: true,
+        isActive: true,
+      } as const;
+      const where = { fileUrl: { in: [currentUrl, legacyUrl] } };
+      const document =
+        (await this.prisma.companyDocument.findFirst({ where, select })) ??
+        (
+          await this.prisma.companyDocumentVersion.findFirst({
+            where,
+            select: { document: { select } },
+          })
+        )?.document;
+      if (!document) {
+        if (!isDocumentEditor(user)) throw new ForbiddenException();
+        throw new NotFoundException();
+      }
+      if (!canReadDocument(user, document)) throw new ForbiddenException();
       assertSubsidiaryAccess(document.subsidiaryId, ctx);
     } else {
-      const documents = await this.prisma.employeeDocument.findMany({
-        where: { url: { in: [currentUrl, legacyUrl] } },
-        select: { employee: { select: { subsidiaryId: true } } },
-      });
-      if (documents.length) {
-        for (const document of documents)
-          assertSubsidiaryAccess(document.employee.subsidiaryId, ctx);
+      const permitted: UserRole[] =
+        category === 'employee-documents'
+          ? [UserRole.ADMIN, UserRole.HR_MANAGER]
+          : [UserRole.ADMIN, UserRole.SECRETARY];
+      if (!isSuperAdmin(user) && !permitted.includes(getActiveRole(user))) {
+        throw new ForbiddenException();
+      }
+
+      if (category === 'meeting-reports') {
+        if (subsidiaryId) throw new NotFoundException();
+        const meeting = await this.prisma.meeting.findFirst({
+          where: { minutesFileUrl: currentUrl },
+          select: { subsidiaryId: true },
+        });
+        if (!meeting) throw new NotFoundException();
+        assertSubsidiaryAccess(meeting.subsidiaryId, ctx);
       } else {
-        // Pending uploads are tenant-scoped even before an employee is saved.
-        if (!subsidiaryId) throw new NotFoundException();
-        assertSubsidiaryAccess(subsidiaryId, ctx);
+        const documents = await this.prisma.employeeDocument.findMany({
+          where: { url: { in: [currentUrl, legacyUrl] } },
+          select: { employee: { select: { subsidiaryId: true } } },
+        });
+        if (documents.length) {
+          for (const document of documents)
+            assertSubsidiaryAccess(document.employee.subsidiaryId, ctx);
+        } else {
+          if (!subsidiaryId) throw new NotFoundException();
+          assertSubsidiaryAccess(subsidiaryId, ctx);
+        }
       }
     }
-    try {
-      const root = await fs.realpath(PRIVATE_DOCUMENT_ROOT);
-      const path = await fs.realpath(resolve(root, ...segments));
-      const rel = relative(root, path);
-      if (
-        rel.startsWith('..') ||
-        isAbsolute(rel) ||
-        !(await fs.stat(path)).isFile()
-      )
-        throw new NotFoundException();
-      return path;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-        throw new NotFoundException();
-      throw error;
+
+    const root = resolve(PRIVATE_DOCUMENT_ROOT);
+    const filePath = resolve(root, ...segments);
+    const rel = relative(root, filePath);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+      throw new NotFoundException();
     }
+    const realRoot = await fs.realpath(root).catch(() => root);
+    const realFile = await fs.realpath(filePath).catch((): null => null);
+    if (realFile) {
+      const realRel = relative(realRoot, realFile);
+      if (!realRel || realRel.startsWith('..') || isAbsolute(realRel)) {
+        throw new NotFoundException();
+      }
+    }
+    return filePath;
   }
 }

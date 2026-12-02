@@ -288,6 +288,54 @@ export class EmailService {
     return { success: true, message: 'Convocation envoyée avec succès' };
   }
 
+  async deliverMeetingInvitationEmail(
+    email: string,
+    participantName: string,
+    meeting: {
+      title: string;
+      meetingDateTime: Date;
+      meetingLocation?: string | null;
+      agenda?: string | null;
+      organizerName?: string | null;
+    },
+  ): Promise<{ sent: boolean; error?: string }> {
+    const formattedDate = meeting.meetingDateTime.toLocaleString('fr-FR', {
+      dateStyle: 'full',
+      timeStyle: 'short',
+    });
+
+    const subject = `Convocation - ${meeting.title}`;
+    const text = [
+      `Cher/Chère ${participantName},`,
+      '',
+      'Vous êtes convié(e) à la réunion suivante :',
+      `- Objet : ${meeting.title}`,
+      `- Date et heure : ${formattedDate}`,
+      `- Lieu : ${meeting.meetingLocation || 'À préciser'}`,
+      `- Organisée par : ${meeting.organizerName || 'Le secrétariat'}`,
+      '',
+      'Ordre du jour :',
+      meeting.agenda || 'Communiqué ultérieurement.',
+      '',
+      `Lien de connexion : ${this.getFrontendUrl()}/dashboard/secretariat`,
+      '',
+      'Cordialement,',
+      "L'équipe CAAP Media",
+    ].join('\n');
+
+    try {
+      const result = await this.sendMail({ to: email, subject, text });
+      return result.sent
+        ? { sent: true }
+        : { sent: false, error: result.message };
+    } catch (error) {
+      return {
+        sent: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+
   sendAccountingAccessNotificationEmail(
     email: string,
     recipientName: string,

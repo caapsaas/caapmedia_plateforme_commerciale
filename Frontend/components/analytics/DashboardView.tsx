@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import {
   TrendingUp,
   ShoppingCart,
@@ -18,12 +19,15 @@ import {
   Wallet,
   Factory,
   Banknote,
+  CalendarOff,
+  FolderKanban,
 } from 'lucide-react';
-import { StockChartData, SalesChartData } from '../../types';
+import { RaciRole, StockChartData, SalesChartData } from '../../types';
 import { categoryToKeyMap } from '../../constants';
 import SalesChart from '../../Pages/SalesChart';
 import StockChart from '../../Pages/StockChart';
 import { useI18n } from '../../i18n';
+import { getMyRaciCockpit } from '../../services/apiRaci/apiRaci';
 import { DashboardStats } from '../../services/apiStatistic/apiAnalytics';
 import {
   AlertStackCard,
@@ -50,6 +54,12 @@ const PRODUCTION_STAGE_LABEL: Record<string, { label: string; variant: 'info' | 
 const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigateTab }) => {
   const { t, formatCurrency, formatNumber, language } = useI18n();
   const navigate = useNavigate();
+  const [raciFilter, setRaciFilter] = useState<'ALL' | RaciRole>('ALL');
+
+  const { data: raciCockpit } = useQuery({
+    queryKey: ['raci-cockpit', 'dashboard', raciFilter],
+    queryFn: () => getMyRaciCockpit({ role: raciFilter }),
+  });
 
   const stockChartData: StockChartData[] = data.stockByCategory.map((item) => ({
     key: item.category,
@@ -438,6 +448,94 @@ const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigateTab }) =>
             </div>
           )}
         </div>
+      </div>
+
+      {/* Mes actions RACI (R / A / C / I) */}
+      <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <FolderKanban className="w-4 h-4 text-slate-700" />
+            <h3 className="text-[13px] font-semibold text-slate-900">
+              {t('raci.cockpitTitle')}
+            </h3>
+            {raciCockpit && raciCockpit.counts.overdue > 0 && (
+              <Badge variant="danger" size="sm">
+                {raciCockpit.counts.overdue} {t('raci.overdue')}
+              </Badge>
+            )}
+            {raciCockpit && raciCockpit.counts.leaveConflicts > 0 && (
+              <Badge variant="warning" size="sm">
+                <CalendarOff className="w-3 h-3 mr-1 inline" />
+                {raciCockpit.counts.leaveConflicts} {t('raci.leaveWarning')}
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['ALL', 'R', 'A', 'C', 'I'] as const).map((rf) => {
+              const count =
+                rf === 'ALL'
+                  ? (raciCockpit?.counts.R ?? 0) +
+                    (raciCockpit?.counts.A ?? 0) +
+                    (raciCockpit?.counts.C ?? 0) +
+                    (raciCockpit?.counts.I ?? 0)
+                  : (raciCockpit?.counts[rf] ?? 0);
+              return (
+                <button
+                  key={rf}
+                  type="button"
+                  onClick={() => setRaciFilter(rf)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                    raciFilter === rf
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {rf === 'ALL' ? t('raci.allRoles') : rf} ({count})
+                </button>
+              );
+            })}
+            <Link
+              to="/dashboard/projects"
+              className="ml-2 text-xs font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
+            >
+              {t('raci.openProjects')}
+            </Link>
+          </div>
+        </div>
+
+        {!raciCockpit || raciCockpit.items.length === 0 ? (
+          <p className="py-3 text-center text-xs text-slate-400">
+            {t('raci.emptyCockpit')}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {raciCockpit.items.slice(0, 6).map((item) => (
+              <div
+                key={item.id}
+                className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs flex flex-col justify-between gap-1.5 hover:border-slate-300"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-semibold text-slate-800 line-clamp-1">{item.title}</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {item.myRoles.map((r) => (
+                      <Badge key={r} variant="info" size="sm">
+                        {r}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="truncate">{item.matrix.title}</span>
+                  {item.dueDate && (
+                    <span className={item.isOverdue ? 'text-rose-600 font-semibold' : ''}>
+                      {new Date(item.dueDate).toLocaleDateString(language)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Bandeau Actions rapides */}

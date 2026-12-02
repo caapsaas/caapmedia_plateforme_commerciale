@@ -15,6 +15,12 @@ import {
   FileText,
   FileMinus,
   Inbox,
+  CalendarClock,
+  ClipboardCheck,
+  ShieldAlert,
+  Users,
+  MessageSquare,
+  Info,
   LucideIcon,
 } from 'lucide-react';
 import { NotificationType } from '../types';
@@ -45,6 +51,13 @@ const NOTIFICATION_DISPLAY: Record<NotificationType, { icon: LucideIcon; colorCl
   [NotificationType.INVOICE_ISSUED]: { icon: FileText, colorClass: 'text-blue-700 bg-blue-100' },
   [NotificationType.CREDIT_NOTE_ISSUED]: { icon: FileMinus, colorClass: 'text-purple-700 bg-purple-100' },
   [NotificationType.QUOTE_REQUEST_RECEIVED]: { icon: Inbox, colorClass: 'text-cyan-700 bg-cyan-100' },
+  [NotificationType.MEETING_INVITATION]: { icon: CalendarClock, colorClass: 'text-indigo-700 bg-indigo-100' },
+  [NotificationType.TASK_ASSIGNED]: { icon: ClipboardCheck, colorClass: 'text-blue-700 bg-blue-100' },
+  [NotificationType.SAV_TICKET_CREATED]: { icon: ShieldAlert, colorClass: 'text-rose-700 bg-rose-100' },
+  [NotificationType.RACI_ACTION_REQUIRED]: { icon: Users, colorClass: 'text-amber-700 bg-amber-100' },
+  [NotificationType.RACI_CONSULTATION_REQUESTED]: { icon: MessageSquare, colorClass: 'text-indigo-700 bg-indigo-100' },
+  [NotificationType.RACI_INFO_UPDATE]: { icon: Info, colorClass: 'text-slate-700 bg-slate-100' },
+  [NotificationType.RACI_OVERDUE_ESCALATION]: { icon: AlertTriangle, colorClass: 'text-red-700 bg-red-100' },
 };
 
 const DEFAULT_DISPLAY = { icon: Bell, colorClass: 'text-slate-500 bg-slate-100' };

@@ -2188,6 +2188,8 @@
     "noTransactions": "Aucune transaction trouvée pour les filtres sélectionnés."
   },
   "order": {
+    "status_NEEDS_REVISION": "À corriger",
+    "status_SAV": "En SAV",
     "confirmDelivery": "Confirmer la livraison",
     "closeOrder": "Clôturer",
     "validationSuccess": "Commande validée pour la production.",
@@ -2604,7 +2606,23 @@
         "editTitle": "Modifier le document",
         "deleteTitle": "Supprimer le document"
       },
-      "downloadError": "Impossible de télécharger ce document."
+      "confidentiality": "Confidentialité",
+      "confidentialities": {
+        "SUBSIDIARY": "Filiale",
+        "DIRECTION": "Direction",
+        "HR": "RH"
+      },
+      "versions": "Historique des versions",
+      "version": "Version",
+      "addVersion": "Nouvelle version",
+      "changeNote": "Note de modification",
+      "vaultTab": "Coffre-fort",
+      "archive": "Archiver",
+      "downloadError": "Impossible de télécharger ce document.",
+      "saved": "Document enregistré.",
+      "archived": "Document archivé.",
+      "archiveConfirm": "Archiver « {{name}} » ? Il ne pourra plus être modifié.",
+      "archivedHint": "Archivé — lecture seule"
     },
     "meetings": {
       "default": "Réunions",
@@ -2643,7 +2661,36 @@
         "uploadError": "Impossible d’importer le rapport. Vérifiez le fichier et réessayez.",
         "completeError": "Impossible de terminer la réunion.",
         "downloadError": "Impossible de télécharger le rapport."
-      }
+      },
+      "pvStatuses": {
+        "DRAFT": "Brouillon",
+        "LOCKED": "PV verrouillé"
+      },
+      "lockPv": "Clôturer & Verrouiller le PV",
+      "pvLockedHint": "Ce PV est verrouillé : aucune modification du compte-rendu ou de la présence n'est autorisée.",
+      "invitations": "Convocations",
+      "resendInvites": "Renvoyer les convocations",
+      "invitesSent": "{{count}} convocation(s) envoyée(s)",
+      "attendance": "Feuille d'émargement",
+      "attendanceStatuses": {
+        "INVITED": "Convoqué",
+        "CONFIRMED": "Confirmé",
+        "PRESENT": "Présent",
+        "ABSENT": "Absent",
+        "EXCUSED": "Excusé"
+      },
+      "saveAttendance": "Enregistrer l'émargement",
+      "attendanceSaved": "Émargement mis à jour.",
+      "decisions": "Décisions actées",
+      "decisionTitle": "Intitulé de la décision",
+      "decisionAssignee": "Responsable",
+      "decisionDueDate": "Échéance",
+      "addDecision": "Ajouter une décision",
+      "convertToTask": "Convertir en tâche",
+      "convertedTask": "Tâche liée créée",
+      "raciTab": "Matrice RACI",
+      "invitesFailed": "{{count}} convocation(s) non envoyée(s) : vérifiez la configuration e-mail.",
+      "unassigned": "Non assigné"
     },
     "tasks": {
       "default": "Tâches",
@@ -2730,6 +2777,16 @@
       "documents": "Documents",
       "meetings": "Réunions",
       "tasks": "Tâches"
+    },
+    "saveError": "Enregistrement impossible.",
+    "empty": {
+      "documents": "Aucun document pour le moment. Ajoutez le premier avec « Ajouter un document ».",
+      "vault": "Aucun document accessible à votre niveau de confidentialité.",
+      "versions": "Aucune version enregistrée.",
+      "meetings": "Aucune réunion planifiée.",
+      "tasks": "Aucune tâche en cours.",
+      "participants": "Aucun participant convoqué à cette réunion.",
+      "decisions": "Aucune décision actée pour le moment."
     }
   },
   "expenses": {
@@ -4175,6 +4232,7 @@
     "operationsProduction": "Production & Opérations",
     "financeAccounting": "Argent & Comptabilité",
     "hrProjectsAdmin": "RH, Projets & Secrétariat",
+    "projects": "Projets & RACI",
     "governanceSettings": "Gouvernance & Paramètres",
     "auditSystem": "Audit & Santé Système"
   },
@@ -4397,6 +4455,208 @@
       "DRAFT": "Brouillon",
       "APPROVED": "Approuvé",
       "ISSUED": "Émis & Verrouillé"
+    }
+  },
+  "workshop": {
+    "saved": "Action enregistrée",
+    "error": "Action impossible. Réessayez.",
+    "paused": "En pause",
+    "toCorrect": "À corriger",
+    "step": "Étape à déplacer",
+    "reason": "Motif (obligatoire)",
+    "note": "Note (facultative)",
+    "actions": {
+      "revision": "Renvoyer au commercial",
+      "resubmit": "Resoumettre à l'atelier",
+      "pause": "Mettre en pause",
+      "resume": "Reprendre",
+      "demote": "Revenir à une étape",
+      "reassign": "Changer de machine",
+      "sav": "Ouvrir un dossier SAV"
+    },
+    "choices": {
+      "pause": "Cause de la pause",
+      "demote": "Étape de retour",
+      "reassign": "Machine de secours"
+    },
+    "pauseReasons": {
+      "BAT_WAITING": "Attente du BAT",
+      "MACHINE_BREAKDOWN": "Panne machine",
+      "MATERIAL_SHORTAGE": "Rupture de matière",
+      "OTHER": "Autre"
+    }
+  },
+  "sav": {
+    "title": "SAV & Réimpressions",
+    "number": "Dossier",
+    "order": "Commande",
+    "reason": "Motif",
+    "status": "Statut",
+    "empty": "Aucun dossier SAV",
+    "loadError": "Impossible de charger les dossiers SAV.",
+    "reject": "Rejeter",
+    "rejectReason": "Motif du rejet du dossier",
+    "statuses": {
+      "OPEN": "Ouvert",
+      "IN_REPRINT": "En réimpression",
+      "READY_FOR_DELIVERY": "Prêt à livrer",
+      "CLOSED": "Clôturé",
+      "REJECTED": "Rejeté"
+    },
+    "next": {
+      "IN_REPRINT": "Lancer la réimpression",
+      "READY_FOR_DELIVERY": "Marquer prêt",
+      "CLOSED": "Clôturer"
+    }
+  },
+  "workflowScope": {
+    "label": "S'applique à",
+    "global": "Toutes les filiales",
+    "createOverride": "Adapter à ma filiale",
+    "changeHint": "Changer ce choix vide les étapes."
+  },
+  "maintenanceTickets": {
+    "type": "Type d'intervention",
+    "title": "Maintenance",
+    "machine": "Machine",
+    "work": "Intervention",
+    "cost": "Coût",
+    "status": "Statut",
+    "machines": "Parc machines",
+    "newTicket": "Enregistrer une intervention",
+    "empty": "Aucun ticket de maintenance",
+    "loadError": "Impossible de charger les tickets de maintenance.",
+    "statuses": {
+      "ALL": "Tous",
+      "OPEN": "Ouvert",
+      "IN_PROGRESS": "En cours",
+      "CLOSED": "Clôturé"
+    },
+    "types": {
+      "PREVENTIVE": "Préventive",
+      "CORRECTIVE": "Corrective",
+      "CALIBRATION": "Calibrage",
+      "PART_REPLACEMENT": "Remplacement de pièce"
+    },
+    "create": {
+      "EXPENSE": "Créer la dépense",
+      "NEED_REQUEST": "Créer une expression de besoin"
+    },
+    "linked": {
+      "EXPENSE": "Dépense créée",
+      "NEED_REQUEST": "Expression de besoin créée",
+      "NONE": "Non lié aux dépenses"
+    }
+  },
+  "raci": {
+    "title": "Projets & Matrices RACI",
+    "subtitle": "Pilotage transversal des projets, responsabilités R/A/C/I, consultations et approbations.",
+    "tabs": {
+      "projects": "Projets",
+      "matrices": "Matrices transverses",
+      "templates": "Modèles RACI",
+      "cockpit": "Mon Cockpit RACI"
+    },
+    "roles": {
+      "R": "R — Réalise",
+      "A": "A — Approuve",
+      "C": "C — Consulté",
+      "I": "I — Informé"
+    },
+    "roleShort": {
+      "R": "R",
+      "A": "A",
+      "C": "C",
+      "I": "I"
+    },
+    "statuses": {
+      "DRAFT": "Brouillon",
+      "ACTIVE": "Actif",
+      "ON_HOLD": "En pause",
+      "COMPLETED": "Terminé",
+      "ARCHIVED": "Archivé",
+      "PENDING": "En attente",
+      "IN_PROGRESS": "En cours",
+      "CONSULTATION_OPEN": "Consultation ouverte",
+      "SUBMITTED_FOR_APPROVAL": "Soumis à A",
+      "REWORK_REQUIRED": "Reprise demandée",
+      "APPROVED": "Approuvé"
+    },
+    "advice": {
+      "FAVORABLE": "Favorable",
+      "WITH_RESERVATION": "Avec réserve",
+      "UNFAVORABLE": "Défavorable"
+    },
+    "newProject": "Nouveau projet",
+    "newTemplate": "Nouveau modèle RACI",
+    "createMatrix": "Initialiser la matrice RACI",
+    "fromTemplate": "Modèle (optionnel)",
+    "noTemplate": "Matrice libre (1 étape initiale)",
+    "addStep": "Ajouter une étape",
+    "saveMatrix": "Enregistrer la matrice",
+    "stepTitle": "Intitulé de l'étape",
+    "financialControl": "Contrôle financier (R ≠ A)",
+    "blockingConsultation": "Consultation (C) bloquante",
+    "dueDate": "Échéance",
+    "assignUser": "Utilisateur",
+    "assignRole": "Rôle RACI",
+    "addAssignment": "Affecter",
+    "submitWork": "Soumettre livrable (R)",
+    "giveAdvice": "Rendre mon avis (C)",
+    "approveStep": "Approuver (A)",
+    "rejectStep": "Demander reprise (A)",
+    "delegate": "Déléguer",
+    "delegationTitle": "Délégation temporaire",
+    "delegationTarget": "Remplaçant temporaire",
+    "delegationReason": "Motif de la délégation",
+    "reassignUser": "Réaffectation massive",
+    "reassignFrom": "Collaborateur sortant / muté",
+    "reassignTo": "Nouveau titulaire",
+    "reassignReason": "Motif (départ / mutation)",
+    "reassignSubmit": "Réaffecter les étapes actives",
+    "leaveWarning": "En congé",
+    "overdue": "En retard",
+    "exportPdf": "Exporter PDF",
+    "exportCsv": "Exporter CSV",
+    "noMatrix": "Aucune matrice RACI associée pour le moment.",
+    "emptyCockpit": "Aucune action RACI active pour ce filtre.",
+    "allRoles": "Tous mes rôles",
+    "cockpitTitle": "Mes actions RACI",
+    "openProjects": "Ouvrir Projets & RACI",
+    "stepsSummary": "{{count}} étape(s) · {{approved}} approuvée(s)",
+    "reworkLabel": "Reprise : {{reason}}",
+    "deliverableLabel": "Livrable : {{notes}}",
+    "blockingShort": "C bloquant",
+    "delegateFrom": "Du",
+    "delegateUntil": "Au",
+    "ruleOneA": "« {{title}} » : il faut exactement un (A) et au moins un (R).",
+    "ruleRNotA": "« {{title}} » : contrôle financier — R doit être différent de A.",
+    "editLocked": "La matrice ne se modifie plus une fois une étape engagée.",
+    "form": {
+      "title": "Titre",
+      "category": "Catégorie",
+      "description": "Description",
+      "templateName": "Nom du modèle"
+    },
+    "target": {
+      "project": "Projet {{code}} — {{title}}",
+      "order": "Commande {{id}} — {{customer}}",
+      "meeting": "Réunion — {{title}}",
+      "none": "Transverse"
+    },
+    "scope": {
+      "subsidiary": "Filiale",
+      "global": "Tout le groupe"
+    },
+    "reassigned": "{{count}} étape(s) réaffectée(s).",
+    "deleteTemplate": "Supprimer le modèle",
+    "deleteTemplateConfirm": "Supprimer le modèle « {{name}} » ? Les matrices déjà créées sont conservées.",
+    "showMatrix": "Afficher la matrice",
+    "hideMatrix": "Masquer la matrice",
+    "defaultStep": "Cadrage initial",
+    "empty": {
+      "projects": "Aucun projet pour le moment.",
+      "templates": "Aucun modèle RACI disponible."
     }
   }
 }

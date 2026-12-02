@@ -2188,6 +2188,8 @@
     "noTransactions": "No transactions found for the selected filters."
   },
   "order": {
+    "status_NEEDS_REVISION": "To correct",
+    "status_SAV": "After-sales",
     "confirmDelivery": "Confirm delivery",
     "closeOrder": "Close order",
     "validationSuccess": "Order approved for production.",
@@ -2604,7 +2606,23 @@
         "editTitle": "Edit Document",
         "deleteTitle": "Delete Document"
       },
-      "downloadError": "Unable to download this document."
+      "confidentiality": "Confidentiality",
+      "confidentialities": {
+        "SUBSIDIARY": "Subsidiary",
+        "DIRECTION": "Management",
+        "HR": "HR"
+      },
+      "versions": "Version history",
+      "version": "Version",
+      "addVersion": "Upload new version",
+      "changeNote": "Change note",
+      "vaultTab": "Secure vault",
+      "archive": "Archive",
+      "downloadError": "Unable to download this document.",
+      "saved": "Document saved.",
+      "archived": "Document archived.",
+      "archiveConfirm": "Archive “{{name}}”? It can no longer be edited.",
+      "archivedHint": "Archived — read only"
     },
     "meetings": {
       "default": "Meetings",
@@ -2643,7 +2661,36 @@
         "uploadError": "Unable to upload the report. Check the file and try again.",
         "completeError": "Unable to complete the meeting.",
         "downloadError": "Unable to download the report."
-      }
+      },
+      "pvStatuses": {
+        "DRAFT": "Draft",
+        "LOCKED": "Minutes locked"
+      },
+      "lockPv": "Close & Lock Minutes",
+      "pvLockedHint": "These minutes are locked: no further edits to minutes or attendance are allowed.",
+      "invitations": "Invitations",
+      "resendInvites": "Resend invitations",
+      "invitesSent": "{{count}} invitation(s) sent",
+      "attendance": "Attendance sheet",
+      "attendanceStatuses": {
+        "INVITED": "Invited",
+        "CONFIRMED": "Confirmed",
+        "PRESENT": "Present",
+        "ABSENT": "Absent",
+        "EXCUSED": "Excused"
+      },
+      "saveAttendance": "Save attendance",
+      "attendanceSaved": "Attendance updated.",
+      "decisions": "Recorded decisions",
+      "decisionTitle": "Decision title",
+      "decisionAssignee": "Assignee",
+      "decisionDueDate": "Due date",
+      "addDecision": "Add decision",
+      "convertToTask": "Convert to task",
+      "convertedTask": "Linked task created",
+      "raciTab": "RACI Matrix",
+      "invitesFailed": "{{count}} invitation(s) not sent: check the email settings.",
+      "unassigned": "Unassigned"
     },
     "tasks": {
       "default": "Tasks",
@@ -2730,6 +2777,16 @@
       "documents": "Documents",
       "meetings": "Meetings",
       "tasks": "Tasks"
+    },
+    "saveError": "Could not save.",
+    "empty": {
+      "documents": "No documents yet. Add the first one with “Add document”.",
+      "vault": "No documents available at your confidentiality level.",
+      "versions": "No versions recorded.",
+      "meetings": "No meetings scheduled.",
+      "tasks": "No open tasks.",
+      "participants": "No participants invited to this meeting.",
+      "decisions": "No decisions recorded yet."
     }
   },
   "expenses": {
@@ -4175,6 +4232,7 @@
     "operationsProduction": "Production & Operations",
     "financeAccounting": "Money & Accounting",
     "hrProjectsAdmin": "HR, Projects & Secretariat",
+    "projects": "Projects & RACI",
     "governanceSettings": "Governance & Settings",
     "auditSystem": "Audit & System Health"
   },
@@ -4397,6 +4455,208 @@
       "DRAFT": "Draft",
       "APPROVED": "Approved",
       "ISSUED": "Issued & Locked"
+    }
+  },
+  "workshop": {
+    "saved": "Action saved",
+    "error": "Action failed. Please try again.",
+    "paused": "Paused",
+    "toCorrect": "To correct",
+    "step": "Step to move",
+    "reason": "Reason (required)",
+    "note": "Note (optional)",
+    "actions": {
+      "revision": "Send back to sales",
+      "resubmit": "Resubmit to workshop",
+      "pause": "Pause",
+      "resume": "Resume",
+      "demote": "Go back a stage",
+      "reassign": "Change machine",
+      "sav": "Open after-sales case"
+    },
+    "choices": {
+      "pause": "Cause of the pause",
+      "demote": "Return stage",
+      "reassign": "Backup machine"
+    },
+    "pauseReasons": {
+      "BAT_WAITING": "Awaiting proof",
+      "MACHINE_BREAKDOWN": "Machine breakdown",
+      "MATERIAL_SHORTAGE": "Material shortage",
+      "OTHER": "Other"
+    }
+  },
+  "sav": {
+    "title": "After-sales & reprints",
+    "number": "Case",
+    "order": "Order",
+    "reason": "Reason",
+    "status": "Status",
+    "empty": "No after-sales cases",
+    "loadError": "Unable to load after-sales cases.",
+    "reject": "Reject",
+    "rejectReason": "Reason for rejecting case",
+    "statuses": {
+      "OPEN": "Open",
+      "IN_REPRINT": "Reprinting",
+      "READY_FOR_DELIVERY": "Ready for delivery",
+      "CLOSED": "Closed",
+      "REJECTED": "Rejected"
+    },
+    "next": {
+      "IN_REPRINT": "Start reprint",
+      "READY_FOR_DELIVERY": "Mark as ready",
+      "CLOSED": "Close"
+    }
+  },
+  "workflowScope": {
+    "label": "Applies to",
+    "global": "All subsidiaries",
+    "createOverride": "Adapt for my subsidiary",
+    "changeHint": "Changing this clears the steps."
+  },
+  "maintenanceTickets": {
+    "type": "Maintenance type",
+    "title": "Maintenance",
+    "machine": "Machine",
+    "work": "Work",
+    "cost": "Cost",
+    "status": "Status",
+    "machines": "Machines",
+    "newTicket": "Record maintenance",
+    "empty": "No maintenance tickets",
+    "loadError": "Unable to load maintenance tickets.",
+    "statuses": {
+      "ALL": "All",
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "CLOSED": "Closed"
+    },
+    "types": {
+      "PREVENTIVE": "Preventive",
+      "CORRECTIVE": "Corrective",
+      "CALIBRATION": "Calibration",
+      "PART_REPLACEMENT": "Part replacement"
+    },
+    "create": {
+      "EXPENSE": "Create expense",
+      "NEED_REQUEST": "Create need request"
+    },
+    "linked": {
+      "EXPENSE": "Expense created",
+      "NEED_REQUEST": "Need request created",
+      "NONE": "Not linked to expenses"
+    }
+  },
+  "raci": {
+    "title": "Projects & RACI Matrices",
+    "subtitle": "Cross-functional project tracking, R/A/C/I accountability, consultations and approvals.",
+    "tabs": {
+      "projects": "Projects",
+      "matrices": "Cross-entity Matrices",
+      "templates": "RACI Templates",
+      "cockpit": "My RACI Cockpit"
+    },
+    "roles": {
+      "R": "R — Responsible",
+      "A": "A — Accountable",
+      "C": "C — Consulted",
+      "I": "I — Informed"
+    },
+    "roleShort": {
+      "R": "R",
+      "A": "A",
+      "C": "C",
+      "I": "I"
+    },
+    "statuses": {
+      "DRAFT": "Draft",
+      "ACTIVE": "Active",
+      "ON_HOLD": "On hold",
+      "COMPLETED": "Completed",
+      "ARCHIVED": "Archived",
+      "PENDING": "Pending",
+      "IN_PROGRESS": "In progress",
+      "CONSULTATION_OPEN": "Consultation open",
+      "SUBMITTED_FOR_APPROVAL": "Submitted to A",
+      "REWORK_REQUIRED": "Rework required",
+      "APPROVED": "Approved"
+    },
+    "advice": {
+      "FAVORABLE": "Favorable",
+      "WITH_RESERVATION": "With reservation",
+      "UNFAVORABLE": "Unfavorable"
+    },
+    "newProject": "New project",
+    "newTemplate": "New RACI template",
+    "createMatrix": "Initialize RACI matrix",
+    "fromTemplate": "Template (optional)",
+    "noTemplate": "Custom matrix (1 initial step)",
+    "addStep": "Add step",
+    "saveMatrix": "Save matrix",
+    "stepTitle": "Step title",
+    "financialControl": "Financial control (R ≠ A)",
+    "blockingConsultation": "Blocking consultation (C)",
+    "dueDate": "Due date",
+    "assignUser": "User",
+    "assignRole": "RACI Role",
+    "addAssignment": "Assign",
+    "submitWork": "Submit deliverable (R)",
+    "giveAdvice": "Submit advice (C)",
+    "approveStep": "Approve (A)",
+    "rejectStep": "Request rework (A)",
+    "delegate": "Delegate",
+    "delegationTitle": "Temporary delegation",
+    "delegationTarget": "Temporary backup",
+    "delegationReason": "Delegation reason",
+    "reassignUser": "Bulk reassignment",
+    "reassignFrom": "Departing / transferred user",
+    "reassignTo": "New owner",
+    "reassignReason": "Reason (departure / transfer)",
+    "reassignSubmit": "Reassign active steps",
+    "leaveWarning": "On leave",
+    "overdue": "Overdue",
+    "exportPdf": "Export PDF",
+    "exportCsv": "Export CSV",
+    "noMatrix": "No RACI matrix linked yet.",
+    "emptyCockpit": "No active RACI actions for this filter.",
+    "allRoles": "All my roles",
+    "cockpitTitle": "My RACI Actions",
+    "openProjects": "Open Projects & RACI",
+    "stepsSummary": "{{count}} step(s) · {{approved}} approved",
+    "reworkLabel": "Rework: {{reason}}",
+    "deliverableLabel": "Deliverable: {{notes}}",
+    "blockingShort": "Blocking C",
+    "delegateFrom": "From",
+    "delegateUntil": "Until",
+    "ruleOneA": "“{{title}}”: exactly one (A) and at least one (R) are required.",
+    "ruleRNotA": "“{{title}}”: financial control — R must differ from A.",
+    "editLocked": "The matrix cannot be changed once a step has started.",
+    "form": {
+      "title": "Title",
+      "category": "Category",
+      "description": "Description",
+      "templateName": "Template name"
+    },
+    "target": {
+      "project": "Project {{code}} — {{title}}",
+      "order": "Order {{id}} — {{customer}}",
+      "meeting": "Meeting — {{title}}",
+      "none": "Cross-functional"
+    },
+    "scope": {
+      "subsidiary": "Subsidiary",
+      "global": "Whole group"
+    },
+    "reassigned": "{{count}} step(s) reassigned.",
+    "deleteTemplate": "Delete template",
+    "deleteTemplateConfirm": "Delete the “{{name}}” template? Existing matrices are kept.",
+    "showMatrix": "Show matrix",
+    "hideMatrix": "Hide matrix",
+    "defaultStep": "Initial scoping",
+    "empty": {
+      "projects": "No projects yet.",
+      "templates": "No RACI templates available."
     }
   }
 }

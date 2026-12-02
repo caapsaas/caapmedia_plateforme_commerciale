@@ -93,9 +93,16 @@ model Subsidiary {
   taxSettings             SubsidiaryTaxSetting[]
   productPricingTiers     ProductPricingTier[]
   fiscalDocumentSequences FiscalDocumentSequence[]
+  recordSequences         RecordSequence[]
   customerInvoices        CustomerInvoice[]
   customerCreditNotes     CustomerCreditNote[]
   quoteRequests           QuoteRequest[]
+  productionWorkflows     ProductionWorkflow[]
+  savTickets              AfterSalesTicket[]
+  maintenanceRecords      MaintenanceRecord[]
+  raciTemplates           RaciTemplate[]
+  raciProjects            RaciProject[]
+  raciMatrices            RaciMatrix[]
 
   @@index([subsidiaryName]) // Ajout de cet index
   @@index([latitude, longitude])
@@ -171,6 +178,22 @@ model User {
   issuedCustomerInvoices        CustomerInvoice[]              @relation("CustomerInvoiceIssuedBy")
   createdCustomerCreditNotes    CustomerCreditNote[]           @relation("CustomerCreditNoteCreatedBy")
   approvedCustomerCreditNotes   CustomerCreditNote[]           @relation("CustomerCreditNoteApprovedBy")
+  employeeProfile               Employee?
+  revisedOrders                 Order[]                        @relation("OrderRevisedBy")
+  pausedOrders                  Order[]                        @relation("OrderPausedBy")
+  createdSavTickets             AfterSalesTicket[]             @relation("SavCreatedBy")
+  handledSavTickets             AfterSalesTicket[]             @relation("SavHandledBy")
+  lockedMeetings                Meeting[]                      @relation("MeetingPvLockedBy")
+  uploadedDocumentVersions      CompanyDocumentVersion[]       @relation("DocVersionUploadedBy")
+  archivedCompanyDocuments      CompanyDocument[]              @relation("CompanyDocArchivedBy")
+  archivedEquipments            Equipment[]                    @relation("EquipmentArchivedBy")
+  ownedRaciProjects             RaciProject[]                  @relation("RaciProjectOwner")
+  submittedRaciSteps            RaciStep[]                     @relation("RaciStepSubmittedBy")
+  approvedRaciSteps             RaciStep[]                     @relation("RaciStepApprovedBy")
+  raciAssignments               RaciAssignment[]               @relation("RaciAssignedUser")
+  delegatedRaciAssignments      RaciAssignment[]               @relation("RaciDelegatedTo")
+  raciDelegationsGranted        RaciAssignment[]               @relation("RaciDelegatedBy")
+  raciConsultations             RaciConsultation[]             @relation("RaciConsultant")
 
   @@map("users")
 }
@@ -384,7 +407,7 @@ model Item {
   // Journal des mouvements de stock (Chantier 3) — voir StockMovement.
   stockMovements          StockMovement[]
   // Coût de production : workflow de fabrication par défaut associé à ce service.
-  productionWorkflow      ProductionWorkflow?
+  productionWorkflows     ProductionWorkflow[]
   // Proformas liées à cet article (carelle)
   proformaItems           ProformaItem[]
   pricingTiers            ProductPricingTier[]
@@ -642,10 +665,12 @@ model Employee {
 
   subsidiaryId         String                      @map("subsidiary_id")
   managerId            String?                     @map("manager_id")
+  userId               String?                     @unique @map("user_id")
   gender               Gender                      @map("gender")
   contractType         ContractType                @map("contract_type")
   status               EmployeeStatus              @map("status")
   paymentMethod        PaymentMethod               @map("payment_method")
+  user                 User?                       @relation(fields: [userId], references: [id], onDelete: SetNull)
   absenceRecords       AbsenceRecord[]
   attendanceRecords    AttendanceRecord[]
   documents            EmployeeDocument[]
@@ -1028,6 +1053,16 @@ model Order {
   batValidatedByContactId String?                  @map("bat_validated_by_contact_id")
   batValidatedByUserId    String?                  @map("bat_validated_by_user_id")
   promisedDeliveryDate    DateTime?                @map("promised_delivery_date")
+  // Lot 4 — Renvoi à corriger, Pauses typées & RACI/SAV
+  revisionReason          String?                  @map("revision_reason") @db.VarChar(500)
+  revisedAt               DateTime?                @map("revised_at")
+  revisedById             String?                  @map("revised_by_id")
+  isPaused                Boolean                  @default(false) @map("is_paused")
+  pauseReasonType         ProductionPauseReason?   @map("pause_reason_type")
+  pauseReason             String?                  @map("pause_reason") @db.VarChar(500)
+  pausedAt                DateTime?                @map("paused_at")
+  pausedById              String?                  @map("paused_by_id")
+  resumedAt               DateTime?                @map("resumed_at")
   customer                Contact                  @relation(fields: [customerId], references: [id])
   orderGroup              OrderGroup?              @relation(fields: [groupId], references: [id])
   opportunity             Opportunity?             @relation(fields: [opportunityId], references: [id])
@@ -1038,6 +1073,8 @@ model Order {
   marginApprovedBy        User?                    @relation("OrderMarginApprovedBy", fields: [marginApprovedById], references: [id])
   batValidatedByContact   Contact?                 @relation("OrderBatValidatedByContact", fields: [batValidatedByContactId], references: [id])
   batValidatedByUser      User?                    @relation("OrderBatValidatedByUser", fields: [batValidatedByUserId], references: [id])
+  revisedBy               User?                    @relation("OrderRevisedBy", fields: [revisedById], references: [id], onDelete: SetNull)
+  pausedBy                User?                    @relation("OrderPausedBy", fields: [pausedById], references: [id], onDelete: SetNull)
   sales                   Sale[]
   cashRemittanceOrders    CashRemittanceOrder[]
   // Sorties de stock liées à cette commande (Chantier 3, "Prélever les
@@ -1045,6 +1082,8 @@ model Order {
   stockMovements          StockMovement[]
   customerInvoice         CustomerInvoice?
   customerCreditNotes     CustomerCreditNote[]
+  savTickets              AfterSalesTicket[]
+  raciMatrix              RaciMatrix?
 
   @@index([subsidiaryId, customerId, orderDate(sort: Desc)])
   @@index([subsidiaryId, status])
@@ -1053,11 +1092,17 @@ model Order {
 }
 
 model OrderProductionHistory {
-  id         String           @id @map("id") @db.Text
-  changeDate DateTime         @default(now()) @map("change_date")
-  orderId    String           @map("order_id")
-  status     ProductionStatus @map("status")
-  order      Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id         String            @id @map("id") @db.Text
+  changeDate DateTime          @default(now()) @map("change_date")
+  orderId    String            @map("order_id")
+  status     ProductionStatus  @map("status")
+  fromStatus ProductionStatus? @map("from_status")
+  eventType  String            @default("STEP_ADVANCE") @map("event_type") @db.VarChar(50)
+  reason     String?           @map("reason") @db.VarChar(500)
+  actorId    String?           @map("actor_id")
+  actorName  String?           @map("actor_name") @db.VarChar(255)
+  metadata   Json?             @map("metadata")
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@map("order_production_history")
 }
@@ -1086,6 +1131,7 @@ model OrderItem {
   // Coût de production figé au moment de la commande (services uniquement).
   productionSteps   OrderItemProductionStep[]
   productionSummary OrderItemProductionSummary?
+  savTickets        AfterSalesTicket[]
 
   @@index([productId])
   @@index([orderId])
@@ -1433,53 +1479,93 @@ model ExternalFinancialTransaction {
 }
 
 model CompanyDocument {
-  id           String           @id @default(uuid()) @map("id")
-  documentName String           @map("document_name") @db.VarChar(255)
-  fileUrl      String           @map("file_url")
-  category     DocumentCategory @map("category")
-  status       DocumentStatus   @map("status")
-  createdAt    DateTime         @default(now()) @map("created_at")
-  createdBy    String?          @map("created_by")
-  updatedAt    DateTime?        @updatedAt @map("updated_at")
-  subsidiaryId String           @map("subsidiary_id")
-  subsidiary   Subsidiary       @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
-  creator      User?            @relation(fields: [createdBy], references: [id])
+  id              String                   @id @default(uuid()) @map("id")
+  documentName    String                   @map("document_name") @db.VarChar(255)
+  fileUrl         String                   @map("file_url")
+  category        DocumentCategory         @map("category")
+  status          DocumentStatus           @map("status")
+  confidentiality DocumentConfidentiality  @default(SUBSIDIARY) @map("confidentiality")
+  currentVersion  Int                      @default(1) @map("current_version")
+  isActive        Boolean                  @default(true) @map("is_active")
+  archivedAt      DateTime?                @map("archived_at")
+  archivedBy      String?                  @map("archived_by")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  createdBy       String?                  @map("created_by")
+  updatedAt       DateTime?                @updatedAt @map("updated_at")
+  subsidiaryId    String                   @map("subsidiary_id")
+  subsidiary      Subsidiary               @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  creator         User?                    @relation(fields: [createdBy], references: [id])
+  archiver        User?                    @relation("CompanyDocArchivedBy", fields: [archivedBy], references: [id], onDelete: SetNull)
+  versions        CompanyDocumentVersion[]
 
   @@index([subsidiaryId, createdAt])
   @@index([category])
   @@index([status])
+  @@index([confidentiality])
   @@map("company_documents")
 }
 
+model CompanyDocumentVersion {
+  id            String          @id @default(uuid()) @map("id")
+  documentId    String          @map("document_id")
+  versionNumber Int             @map("version_number")
+  fileUrl       String          @map("file_url")
+  fileName      String          @map("file_name") @db.VarChar(255)
+  fileSize      Int?            @map("file_size")
+  changeNote    String?         @map("change_note") @db.VarChar(500)
+  uploadedBy    String?         @map("uploaded_by")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  document      CompanyDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploader      User?           @relation("DocVersionUploadedBy", fields: [uploadedBy], references: [id], onDelete: SetNull)
+
+  @@unique([documentId, versionNumber])
+  @@index([documentId, createdAt(sort: Desc)])
+  @@map("company_document_versions")
+}
+
 model Meeting {
-  id               String               @id @default(uuid()) @map("id")
-  title            String               @db.VarChar(255)
-  meetingDateTime  DateTime             @map("meeting_date_time")
-  meetingLocation  String?              @map("meeting_location") @db.VarChar(255)
-  agenda           String?
-  minutes          String?
-  minutesUpdatedBy String?              @map("minutes_updated_by")
-  minutesUpdatedAt DateTime?            @map("minutes_updated_at")
-  completedAt      DateTime?            @map("completed_at")
-  minutesFileUrl   String?              @map("minutes_file_url")
-  minutesFileName  String?              @map("minutes_file_name")
-  createdAt        DateTime             @default(now()) @map("created_at")
-  createdBy        String?              @map("created_by")
-  updatedAt        DateTime             @updatedAt @map("updated_at")
-  subsidiaryId     String               @map("subsidiary_id")
-  participants     MeetingParticipant[]
-  subsidiary       Subsidiary           @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
-  creator          User?                @relation(fields: [createdBy], references: [id])
+  id                   String               @id @default(uuid()) @map("id")
+  title                String               @db.VarChar(255)
+  meetingDateTime      DateTime             @map("meeting_date_time")
+  meetingLocation      String?              @map("meeting_location") @db.VarChar(255)
+  agenda               String?
+  agendaItems          Json?                @map("agenda_items")
+  minutes              String?
+  decisionsJson        Json?                @map("decisions_json")
+  pvStatus             MeetingPvStatus      @default(DRAFT) @map("pv_status")
+  pvLockedAt           DateTime?            @map("pv_locked_at")
+  pvLockedBy           String?              @map("pv_locked_by")
+  lastInvitationSentAt DateTime?            @map("last_invitation_sent_at")
+  minutesUpdatedBy     String?              @map("minutes_updated_by")
+  minutesUpdatedAt     DateTime?            @map("minutes_updated_at")
+  completedAt          DateTime?            @map("completed_at")
+  minutesFileUrl       String?              @map("minutes_file_url")
+  minutesFileName      String?              @map("minutes_file_name")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  createdBy            String?              @map("created_by")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+  subsidiaryId         String               @map("subsidiary_id")
+  participants         MeetingParticipant[]
+  tasks                SecretariatTask[]
+  raciMatrix           RaciMatrix?
+  subsidiary           Subsidiary           @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  creator              User?                @relation(fields: [createdBy], references: [id])
+  pvLocker             User?                @relation("MeetingPvLockedBy", fields: [pvLockedBy], references: [id], onDelete: SetNull)
 
   @@index([subsidiaryId, meetingDateTime])
   @@map("meetings")
 }
 
 model MeetingParticipant {
-  meetingId  String   @map("meeting_id")
-  employeeId String   @map("employee_id")
-  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  meeting    Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId        String                  @map("meeting_id")
+  employeeId       String                  @map("employee_id")
+  attendanceStatus MeetingAttendanceStatus @default(INVITED) @map("attendance_status")
+  invitationStatus String                  @default("PENDING") @map("invitation_status") @db.VarChar(30)
+  invitedAt        DateTime?               @map("invited_at")
+  signedAt         DateTime?               @map("signed_at")
+  notes            String?                 @db.VarChar(500)
+  employee         Employee                @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  meeting          Meeting                 @relation(fields: [meetingId], references: [id], onDelete: Cascade)
 
   @@id([meetingId, employeeId])
   @@map("meeting_participants")
@@ -1492,17 +1578,23 @@ model SecretariatTask {
   dueDate      DateTime              @map("due_date")
   status       SecretariatTaskStatus @map("status")
   assignedToId String?               @map("assigned_to_id")
+  meetingId    String?               @map("meeting_id")
+  decisionKey  String?               @map("decision_key") @db.VarChar(100)
+  projectId    String?               @map("project_id")
   subsidiaryId String                @map("subsidiary_id")
   createdAt    DateTime              @default(now()) @map("created_at")
   createdBy    String?               @map("created_by")
   updatedAt    DateTime              @updatedAt @map("updated_at")
   assignedTo   Employee?             @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  meeting      Meeting?              @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  project      RaciProject?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
   subsidiary   Subsidiary            @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
   creator      User?                 @relation(fields: [createdBy], references: [id])
 
   @@index([subsidiaryId, dueDate])
   @@index([status])
   @@index([assignedToId])
+  @@index([meetingId])
   @@map("secretariat_tasks")
 }
 
@@ -1659,7 +1751,11 @@ model Equipment {
   acquisitionValue    Decimal                   @map("acquisition_value") @db.Decimal(15, 2)
   subsidiaryId        String                    @map("subsidiary_id")
   status              EquipmentStatus
+  isActive            Boolean                   @default(true) @map("is_active")
+  archivedAt          DateTime?                 @map("archived_at")
+  archivedBy          String?                   @map("archived_by")
   subsidiary          Subsidiary                @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  archivedByUser      User?                     @relation("EquipmentArchivedBy", fields: [archivedBy], references: [id], onDelete: SetNull)
   maintenanceRecords  MaintenanceRecord[]
   // Coût horaire d'utilisation (module coût de production) — table séparée.
   costConfig          EquipementCostConfig?
@@ -1674,16 +1770,27 @@ model Equipment {
 }
 
 model MaintenanceRecord {
-  id              String    @id @default(uuid()) @map("id")
-  maintenanceDate DateTime  @map("maintenance_date")
-  technician      String    @db.VarChar(255)
+  id              String                  @id @default(uuid()) @map("id")
+  title           String?                 @map("title") @db.VarChar(255)
+  type            MaintenanceType         @default(CORRECTIVE) @map("type")
+  status          MaintenanceTicketStatus @default(OPEN) @map("status")
+  maintenanceDate DateTime                @map("maintenance_date")
+  technician      String                  @db.VarChar(255)
   description     String
-  maintenanceCost Decimal   @map("maintenance_cost") @db.Decimal(10, 2)
-  equipmentId     String    @map("equipment_id")
-  equipment       Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  maintenanceCost Decimal                 @map("maintenance_cost") @db.Decimal(10, 2)
+  equipmentId     String                  @map("equipment_id")
+  subsidiaryId    String?                 @map("subsidiary_id")
+  expenseRecordId String?                 @map("expense_record_id")
+  needRequestId   String?                 @map("need_request_id")
+  updatedAt       DateTime                @default(now()) @updatedAt @map("updated_at")
+  equipment       Equipment               @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  subsidiary      Subsidiary?             @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  expenseRecord   ExpenseRecord?          @relation(fields: [expenseRecordId], references: [id], onDelete: SetNull)
+  needRequest     NeedRequest?            @relation(fields: [needRequestId], references: [id], onDelete: SetNull)
 
   @@index([equipmentId])
   @@index([equipmentId, maintenanceDate])
+  @@index([subsidiaryId, status])
   @@map("maintenance_records")
 }
 
@@ -1703,21 +1810,23 @@ model EquipementCostConfig {
   @@map("equipement_cost_config")
 }
 
-// Workflow de fabrication global associé à un service.
-// Représente la liste ordonnée des machines utilisées habituellement.
-// Global : pas de subsidiaryId — un workflow s'applique à toutes les filiales.
+// Workflow de fabrication global (subsidiaryId = null) ou surchargé par filiale.
+// Un index partiel SQL garantit au plus 1 workflow global par service.
 model ProductionWorkflow {
-  id          String                   @id @map("id")
-  name        String                   @map("name") @db.VarChar(255)
-  description String?                  @map("description")
-  // Un service peut avoir au plus un workflow par défaut (relation 1-1 optionnelle).
-  itemId      String?                  @unique @map("item_id")
-  isActive    Boolean                  @default(true) @map("is_active")
-  createdAt   DateTime                 @default(now()) @map("created_at")
-  updatedAt   DateTime                 @updatedAt @map("updated_at")
-  item        Item?                    @relation(fields: [itemId], references: [id], onDelete: SetNull)
-  steps       ProductionWorkflowStep[]
+  id           String                   @id @map("id")
+  name         String                   @map("name") @db.VarChar(255)
+  description  String?                  @map("description")
+  itemId       String?                  @map("item_id")
+  subsidiaryId String?                  @map("subsidiary_id")
+  isActive     Boolean                  @default(true) @map("is_active")
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+  item         Item?                    @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  subsidiary   Subsidiary?              @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  steps        ProductionWorkflowStep[]
 
+  @@unique([itemId, subsidiaryId])
+  @@index([subsidiaryId])
   @@map("production_workflows")
 }
 
@@ -1975,6 +2084,7 @@ model ExpenseRecord {
   paymentTransactionId String?               @unique @map("payment_transaction_id")
   paymentTransaction   FinancialTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict)
   subsidiary           Subsidiary            @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  maintenanceRecords   MaintenanceRecord[]
 
   @@index([subsidiaryId, expenseDate])
   @@index([status])
@@ -2521,10 +2631,12 @@ enum UserRole {
 
 enum OrderStatus {
   PENDING_VALIDATION
+  NEEDS_REVISION
   NEW
   IN_PRODUCTION
   PENDING_DELIVERY
   DELIVERED
+  SAV
   COMPLETED
   CANCELLED
 }
@@ -2883,6 +2995,13 @@ enum NotificationType {
   INVOICE_ISSUED
   CREDIT_NOTE_ISSUED
   QUOTE_REQUEST_RECEIVED
+  MEETING_INVITATION
+  TASK_ASSIGNED
+  SAV_TICKET_CREATED
+  RACI_ACTION_REQUIRED
+  RACI_CONSULTATION_REQUESTED
+  RACI_INFO_UPDATE
+  RACI_OVERDUE_ESCALATION
 }
 
 enum RecipientType {
@@ -3280,7 +3399,8 @@ model NeedRequest {
   requester       User              @relation("NeedRequester", fields: [requesterId], references: [id])
   reviewer        User?             @relation("NeedReviewer", fields: [reviewerId], references: [id])
 
-  payment NeedRequestPayment?
+  payment            NeedRequestPayment?
+  maintenanceRecords MaintenanceRecord[]
 
   @@index([subsidiaryId, requesterId, createdAt])
   @@index([status, createdAt])
@@ -3392,6 +3512,24 @@ model FiscalDocumentSequence {
 
   @@unique([subsidiaryId, docType, year])
   @@map("fiscal_document_sequences")
+}
+
+enum RecordSequenceKind {
+  SAV
+  PROJECT
+}
+
+/// Compteur annuel par filiale des numéros SAV- et PRJ-.
+model RecordSequence {
+  id           String             @id @default(uuid()) @map("id")
+  subsidiaryId String             @map("subsidiary_id")
+  kind         RecordSequenceKind @map("kind")
+  year         Int                @map("year")
+  lastSequence Int                @default(0) @map("last_sequence")
+  subsidiary   Subsidiary         @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+
+  @@unique([subsidiaryId, kind, year])
+  @@map("record_sequences")
 }
 
 model CustomerInvoice {
@@ -3565,4 +3703,277 @@ model NotificationDeliveryLog {
 
   @@index([createdAt])
   @@map("notification_delivery_logs")
+}
+
+
+// ─── Lot 4 : Production Pauses, SAV, Maintenance Tickets, Secrétariat & RACI ───
+
+enum ProductionPauseReason {
+  BAT_WAITING
+  MACHINE_BREAKDOWN
+  MATERIAL_SHORTAGE
+  OTHER
+}
+
+enum SavIssueType {
+  PRINT_DEFECT
+  COLOR_MISMATCH
+  DAMAGE
+  MISSING_QTY
+  OTHER
+}
+
+enum SavResolutionType {
+  FREE_REPRINT
+  PARTIAL_REDO
+  CREDIT_NOTE_RECOMMENDED
+  REJECTED
+}
+
+enum SavTicketStatus {
+  OPEN
+  IN_REPRINT
+  READY_FOR_DELIVERY
+  CLOSED
+  REJECTED
+}
+
+enum MaintenanceType {
+  PREVENTIVE
+  CORRECTIVE
+  CALIBRATION
+  PART_REPLACEMENT
+}
+
+enum MaintenanceTicketStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+enum DocumentConfidentiality {
+  SUBSIDIARY
+  DIRECTION
+  HR
+}
+
+enum MeetingPvStatus {
+  DRAFT
+  LOCKED
+}
+
+enum MeetingAttendanceStatus {
+  INVITED
+  CONFIRMED
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+enum RaciRole {
+  R
+  A
+  C
+  I
+}
+
+enum RaciStepStatus {
+  PENDING
+  IN_PROGRESS
+  CONSULTATION_OPEN
+  SUBMITTED_FOR_APPROVAL
+  REWORK_REQUIRED
+  APPROVED
+}
+
+enum RaciAdviceChoice {
+  FAVORABLE
+  WITH_RESERVATION
+  UNFAVORABLE
+}
+
+enum RaciProjectStatus {
+  DRAFT
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+model AfterSalesTicket {
+  id                      String             @id @map("id") @db.Text
+  ticketNumber            String             @unique @map("ticket_number") @db.VarChar(60)
+  orderId                 String             @map("order_id")
+  orderItemId             String?            @map("order_item_id")
+  subsidiaryId            String             @map("subsidiary_id")
+  issueType               SavIssueType       @default(PRINT_DEFECT) @map("issue_type")
+  resolutionType          SavResolutionType  @default(FREE_REPRINT) @map("resolution_type")
+  status                  SavTicketStatus    @default(OPEN) @map("status")
+  reprintProductionStatus ProductionStatus?  @map("reprint_production_status")
+  isFreeReprint           Boolean            @default(true) @map("is_free_reprint")
+  estimatedCost           Decimal?           @map("estimated_cost") @db.Decimal(15, 2)
+  reason                  String             @map("reason") @db.VarChar(500)
+  notes                   String?            @map("notes")
+  createdById             String             @map("created_by_id")
+  handledById             String?            @map("handled_by_id")
+  resolvedAt              DateTime?          @map("resolved_at")
+  closedAt                DateTime?          @map("closed_at")
+  createdAt               DateTime           @default(now()) @map("created_at")
+  updatedAt               DateTime           @updatedAt @map("updated_at")
+  order                   Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem               OrderItem?         @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  subsidiary              Subsidiary         @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  createdBy               User               @relation("SavCreatedBy", fields: [createdById], references: [id])
+  handledBy               User?              @relation("SavHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([subsidiaryId, status])
+  @@index([orderId])
+  @@map("sav_tickets")
+}
+
+model RaciTemplate {
+  id           String             @id @map("id") @db.Text
+  name         String             @map("name") @db.VarChar(200)
+  category     String             @default("PROJECT") @map("category") @db.VarChar(60)
+  description  String?            @map("description")
+  subsidiaryId String?            @map("subsidiary_id")
+  isActive     Boolean            @default(true) @map("is_active")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  subsidiary   Subsidiary?        @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  steps        RaciTemplateStep[]
+  projects     RaciProject[]
+  matrices     RaciMatrix[]
+
+  @@index([subsidiaryId, isActive])
+  @@map("raci_templates")
+}
+
+model RaciTemplateStep {
+  id                   String       @id @default(uuid()) @map("id")
+  templateId           String       @map("template_id")
+  stepOrder            Int          @map("step_order")
+  title                String       @map("title") @db.VarChar(200)
+  description          String?      @map("description")
+  isFinancialControl   Boolean      @default(false) @map("is_financial_control")
+  blockingConsultation Boolean      @default(false) @map("blocking_consultation")
+  defaultDurationDays  Int          @default(2) @map("default_duration_days")
+  suggestedRolesJson   Json?        @map("suggested_roles_json")
+  template             RaciTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, stepOrder])
+  @@map("raci_template_steps")
+}
+
+model RaciProject {
+  id               String            @id @map("id") @db.Text
+  code             String            @unique @map("code") @db.VarChar(60)
+  title            String            @map("title") @db.VarChar(255)
+  description      String?           @map("description")
+  category         String?           @map("category") @db.VarChar(80)
+  status           RaciProjectStatus @default(DRAFT) @map("status")
+  startDate        DateTime?         @map("start_date")
+  dueDate          DateTime?         @map("due_date")
+  subsidiaryId     String            @map("subsidiary_id")
+  templateId       String?           @map("template_id")
+  ownerId          String            @map("owner_id")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  subsidiary       Subsidiary        @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  template         RaciTemplate?     @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  owner            User              @relation("RaciProjectOwner", fields: [ownerId], references: [id])
+  raciMatrix       RaciMatrix?
+  secretariatTasks SecretariatTask[]
+
+  @@index([subsidiaryId, status])
+  @@map("raci_projects")
+}
+
+model RaciMatrix {
+  id           String        @id @map("id") @db.Text
+  title        String        @map("title") @db.VarChar(255)
+  subsidiaryId String        @map("subsidiary_id")
+  templateId   String?       @map("template_id")
+  projectId    String?       @unique @map("project_id")
+  orderId      String?       @unique @map("order_id")
+  meetingId    String?       @unique @map("meeting_id")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  subsidiary   Subsidiary    @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  template     RaciTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  project      RaciProject?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  order        Order?        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  meeting      Meeting?      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  steps        RaciStep[]
+
+  @@index([subsidiaryId])
+  @@map("raci_matrices")
+}
+
+model RaciStep {
+  id                   String             @id @map("id") @db.Text
+  matrixId             String             @map("matrix_id")
+  stepOrder            Int                @map("step_order")
+  title                String             @map("title") @db.VarChar(255)
+  description          String?            @map("description")
+  isFinancialControl   Boolean            @default(false) @map("is_financial_control")
+  blockingConsultation Boolean            @default(false) @map("blocking_consultation")
+  dueDate              DateTime?          @map("due_date")
+  status               RaciStepStatus     @default(PENDING) @map("status")
+  deliverableNotes     String?            @map("deliverable_notes")
+  submittedAt          DateTime?          @map("submitted_at")
+  submittedById        String?            @map("submitted_by_id")
+  approvedAt           DateTime?          @map("approved_at")
+  approvedById         String?            @map("approved_by_id")
+  reworkReason         String?            @map("rework_reason") @db.VarChar(500)
+  escalatedAt          DateTime?          @map("escalated_at")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+  matrix               RaciMatrix         @relation(fields: [matrixId], references: [id], onDelete: Cascade)
+  submittedBy          User?              @relation("RaciStepSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  approvedBy           User?              @relation("RaciStepApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  assignments          RaciAssignment[]
+  consultations        RaciConsultation[]
+
+  @@unique([matrixId, stepOrder])
+  @@index([status, dueDate])
+  @@map("raci_steps")
+}
+
+model RaciAssignment {
+  id               String    @id @default(uuid()) @map("id")
+  stepId           String    @map("step_id")
+  userId           String    @map("user_id")
+  role             RaciRole  @map("role")
+  delegatedToUserId String?  @map("delegated_to_user_id")
+  delegationReason String?   @map("delegation_reason") @db.VarChar(300)
+  delegatedFrom    DateTime? @map("delegated_from")
+  delegatedUntil   DateTime? @map("delegated_until")
+  delegatedById    String?   @map("delegated_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  step             RaciStep  @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  user             User      @relation("RaciAssignedUser", fields: [userId], references: [id], onDelete: Cascade)
+  delegatedToUser  User?     @relation("RaciDelegatedTo", fields: [delegatedToUserId], references: [id], onDelete: SetNull)
+  delegatedBy      User?     @relation("RaciDelegatedBy", fields: [delegatedById], references: [id], onDelete: SetNull)
+
+  @@unique([stepId, userId, role])
+  @@index([userId, role])
+  @@index([delegatedToUserId])
+  @@map("raci_assignments")
+}
+
+model RaciConsultation {
+  id           String            @id @default(uuid()) @map("id")
+  stepId       String            @map("step_id")
+  consultantId String            @map("consultant_id")
+  advice       RaciAdviceChoice? @map("advice")
+  comment      String?           @map("comment")
+  respondedAt  DateTime?         @map("responded_at")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  step         RaciStep          @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  consultant   User              @relation("RaciConsultant", fields: [consultantId], references: [id], onDelete: Cascade)
+
+  @@unique([stepId, consultantId])
+  @@index([consultantId])
+  @@map("raci_consultations")
 }

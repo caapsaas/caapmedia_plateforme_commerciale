@@ -33,7 +33,7 @@ type WorkflowOrder = Pick<
   Order,
   'status' | 'productionStatus' | 'paymentStatus' | 'amountPaid' | 'totalAmount'
 > &
-  Partial<Pick<Order, 'airAmount' | 'vatWithheldAmount'>>;
+  Partial<Pick<Order, 'airAmount' | 'vatWithheldAmount' | 'isPaused'>>;
 
 export function assertWorkflowRole(user: RoleIdentity, roles: UserRole[]) {
   const role = getActiveRole(user);
@@ -50,6 +50,20 @@ export function assertOrderTransition(
   user: RoleIdentity,
 ) {
   if (target === order.status) return;
+  if (
+    target === OrderStatus.NEEDS_REVISION &&
+    BEFORE_PRODUCTION.includes(order.status)
+  ) {
+    assertWorkflowRole(user, PRODUCTION_ROLES);
+    return;
+  }
+  if (
+    target === OrderStatus.PENDING_VALIDATION &&
+    order.status === OrderStatus.NEEDS_REVISION
+  ) {
+    assertWorkflowRole(user, DELIVERY_ROLES);
+    return;
+  }
   if (
     target === OrderStatus.IN_PRODUCTION &&
     BEFORE_PRODUCTION.includes(order.status)
@@ -103,6 +117,11 @@ export function nextOrderStatusForProduction(
   user: RoleIdentity,
 ): OrderStatus {
   assertWorkflowRole(user, PRODUCTION_ROLES);
+  if (order.isPaused) {
+    throw new ConflictException(
+      'La commande est en pause. Reprenez la production avant de changer d’étape.',
+    );
+  }
   if (order.status !== OrderStatus.IN_PRODUCTION) {
     throw new ConflictException(
       'Seule une commande validée et en production peut changer d’étape de fabrication.',
@@ -119,4 +138,39 @@ export function nextOrderStatusForProduction(
   return target === ProductionStatus.READY_FOR_DELIVERY
     ? OrderStatus.PENDING_DELIVERY
     : OrderStatus.IN_PRODUCTION;
+}
+
+export function demoteOrderStatusForProduction(
+  order: WorkflowOrder,
+  target: ProductionStatus,
+  user: RoleIdentity,
+  reason: string,
+): OrderStatus {
+  assertWorkflowRole(user, PRODUCTION_ROLES);
+  if (!reason?.trim()) {
+    throw new ConflictException(
+      'Un motif est obligatoire pour rétrograder une étape de fabrication.',
+    );
+  }
+  if (order.isPaused) {
+    throw new ConflictException(
+      'La commande est en pause. Reprenez la production avant de rétrograder une étape.',
+    );
+  }
+  if (
+    order.status !== OrderStatus.IN_PRODUCTION &&
+    order.status !== OrderStatus.PENDING_DELIVERY
+  ) {
+    throw new ConflictException(
+      'Seule une commande en production ou prête à livrer peut être rétrogradée.',
+    );
+  }
+  const currentIdx = PRODUCTION_STAGES.indexOf(order.productionStatus);
+  const targetIdx = PRODUCTION_STAGES.indexOf(target);
+  if (targetIdx < 0 || targetIdx >= currentIdx) {
+    throw new ConflictException(
+      'La rétrogradation doit cibler une étape antérieure de fabrication.',
+    );
+  }
+  return OrderStatus.IN_PRODUCTION;
 }

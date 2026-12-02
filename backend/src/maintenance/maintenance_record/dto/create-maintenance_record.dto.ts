@@ -1,16 +1,31 @@
 import {
-  IsString,
-  IsUUID,
   IsDateString,
+  IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
+  IsString,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { PartialType } from '@nestjs/mapped-types';
+import { MaintenanceTicketStatus, MaintenanceType } from '@prisma/client';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
-// DTO de création
 export class CreateMaintenanceRecordDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  title?: string;
+
+  @IsOptional()
+  @IsEnum(MaintenanceType)
+  type?: MaintenanceType;
+
+  @IsOptional()
+  @IsEnum(MaintenanceTicketStatus)
+  status?: MaintenanceTicketStatus;
+
   @IsDateString()
   maintenanceDate: string;
 
@@ -28,16 +43,45 @@ export class CreateMaintenanceRecordDto {
   equipmentId: string;
 }
 
-// DTO de mise à jour (hérite de Create et rend tout optionnel)
 export class UpdateMaintenanceRecordDto extends PartialType(
   CreateMaintenanceRecordDto,
 ) {}
 
-// DTO de recherche/filtre
+export class LinkMaintenanceFinanceDto {
+  @IsIn(['EXPENSE', 'NEED_REQUEST'])
+  kind: 'EXPENSE' | 'NEED_REQUEST';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  amount?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
 export class SearchMaintenanceRecordDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   equipmentId?: string;
+
+  @IsOptional()
+  @IsString()
+  subsidiaryId?: string;
+
+  @IsOptional()
+  @IsEnum(MaintenanceType)
+  type?: MaintenanceType;
+
+  @IsOptional()
+  @IsEnum(MaintenanceTicketStatus)
+  status?: MaintenanceTicketStatus;
 
   @IsOptional()
   @IsDateString()
@@ -52,8 +96,16 @@ export class SearchMaintenanceRecordDto extends PaginationQueryDto {
   technician?: string;
 }
 
-// DTO pour GET /maintenance-records (liste paginée d'un équipement)
 export class FindMaintenanceRecordsDto extends PaginationQueryDto {
-  @IsUUID()
-  equipmentId: string;
+  @IsOptional()
+  @IsString()
+  equipmentId?: string;
+
+  @IsOptional()
+  @IsString()
+  subsidiaryId?: string;
+
+  @IsOptional()
+  @IsEnum(MaintenanceTicketStatus)
+  status?: MaintenanceTicketStatus;
 }

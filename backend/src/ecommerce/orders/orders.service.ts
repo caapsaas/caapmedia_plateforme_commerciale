@@ -131,6 +131,22 @@ export class OrdersService {
     order: any,
     audience: 'staff' | 'customer' = 'staff',
   ) {
+    const workshop = order as Partial<
+      Pick<
+        Order,
+        | 'revisionReason'
+        | 'revisedAt'
+        | 'isPaused'
+        | 'pauseReasonType'
+        | 'pauseReason'
+        | 'pausedAt'
+        | 'resumedAt'
+      >
+    > & {
+      savTickets?: unknown[];
+      raciMatrix?: unknown;
+      productionHistory?: { status: ProductionStatus; changeDate: Date }[];
+    };
     return {
       id: order.id,
       date: order.orderDate,
@@ -161,6 +177,15 @@ export class OrdersService {
             marginStatus: order.marginStatus,
             marginApprovalReason: order.marginApprovalReason,
             marginAlertOverMax: order.marginAlertOverMax,
+            revisionReason: workshop.revisionReason ?? null,
+            revisedAt: workshop.revisedAt ?? null,
+            isPaused: Boolean(workshop.isPaused),
+            pauseReasonType: workshop.pauseReasonType ?? null,
+            pauseReason: workshop.pauseReason ?? null,
+            pausedAt: workshop.pausedAt ?? null,
+            resumedAt: workshop.resumedAt ?? null,
+            savTickets: workshop.savTickets ?? [],
+            raciMatrix: workshop.raciMatrix ?? null,
           }
         : {}),
       globalDiscount: Number(order.globalDiscount ?? 0),
@@ -172,8 +197,10 @@ export class OrdersService {
       promisedDeliveryDate: order.promisedDeliveryDate,
       creditedAmount: Array.isArray(order.customerCreditNotes)
         ? order.customerCreditNotes
-            .filter((cn: { status: string; settlementMode?: string }) =>
-              cn.status === 'ISSUED' && cn.settlementMode === 'REDUCE_RECEIVABLE',
+            .filter(
+              (cn: { status: string; settlementMode?: string }) =>
+                cn.status === 'ISSUED' &&
+                cn.settlementMode === 'REDUCE_RECEIVABLE',
             )
             .reduce(
               (sum: number, cn: { totalCredit: unknown }) =>
@@ -186,7 +213,14 @@ export class OrdersService {
       paymentMethod:
         (order as { paymentMethod?: CustomerPaymentMethod | null })
           .paymentMethod ?? null,
-      productionHistory: order.productionHistory ?? [],
+      // L'historique interne contient des motifs et l'identité du personnel.
+      productionHistory:
+        audience === 'staff'
+          ? (workshop.productionHistory ?? [])
+          : (workshop.productionHistory ?? []).map((entry) => ({
+              status: entry.status,
+              changeDate: entry.changeDate,
+            })),
       deliveries:
         (order as { deliveries?: RecordedDelivery[] }).deliveries ?? [],
       orderItems: (order.orderItems ?? []).map((item: any) => ({
@@ -471,7 +505,7 @@ export class OrdersService {
           productionStatus: ProductionStatus.PREPRESS,
           paymentStatus: PaymentStatus.UNPAID,
           amountPaid: 0,
-          customerId: effectiveCustomerId!,
+          customerId: effectiveCustomerId,
           subsidiaryId: salesRepSubsidiaryId, // Filiale du commercial connecté
           taxRateId,
           salesRepId,
@@ -618,7 +652,7 @@ export class OrdersService {
     }
 
     if (paymentStatus && paymentStatus.trim()) {
-      where.paymentStatus = paymentStatus as PaymentStatus;
+      where.paymentStatus = paymentStatus;
       if (!orderStatus?.trim()) where.status = { not: OrderStatus.CANCELLED };
     }
 
@@ -1133,7 +1167,7 @@ export class OrdersService {
   async updateProductionStatus(
     id: string,
     updateDto: updateProductionStatusDto,
-    user: any,
+    user: JwtUser,
   ) {
     if (!user.subsidiaryId) throw new ForbiddenException('Filiale requise.');
     const order = await this.prisma.order.findUnique({
@@ -1170,6 +1204,10 @@ export class OrdersService {
             id: generateId(ID_PREFIXES.ORDERPRODUCTIONHISTORY),
             orderId: id,
             status: updateDto.productionStatus,
+            fromStatus: order.productionStatus,
+            eventType: 'STEP_ADVANCE',
+            actorId: user.id,
+            actorName: user.email,
           },
         });
 
@@ -1438,7 +1476,7 @@ export class OrdersService {
       settled.map((order) =>
         this.orderNotifications.paymentReceived({
           id: order.id,
-          subsidiaryId: user.subsidiaryId!,
+          subsidiaryId: user.subsidiaryId,
           ...(order.salesRep?.id ? { salesRepId: order.salesRep.id } : {}),
         }),
       ),
@@ -1690,6 +1728,8 @@ export class OrdersService {
         },
       },
       productionHistory: { orderBy: { changeDate: 'asc' } as const },
+      savTickets: { orderBy: { createdAt: 'desc' } as const },
+      raciMatrix: { select: { id: true, title: true } },
       customerCreditNotes: {
         where: { status: 'ISSUED' as const },
         select: { totalCredit: true, status: true, settlementMode: true },

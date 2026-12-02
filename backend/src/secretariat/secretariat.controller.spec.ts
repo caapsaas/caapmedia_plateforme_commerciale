@@ -97,6 +97,7 @@ describe('SecretariatController', () => {
       expect(service.getAllCompanyDocuments).toHaveBeenCalledWith(
         mockScope,
         mockPaginationQuery,
+        mockUser,
       );
       expect(result).toEqual(mockResult);
     });
@@ -126,6 +127,7 @@ describe('SecretariatController', () => {
       expect(service.searchCompanyDocuments).toHaveBeenCalledWith(
         query,
         mockScope,
+        mockUser,
       );
       expect(result).toEqual(mockResult);
     });

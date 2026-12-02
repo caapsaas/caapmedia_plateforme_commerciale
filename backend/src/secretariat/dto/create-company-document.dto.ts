@@ -1,5 +1,15 @@
-import { IsString, IsEnum, IsNotEmpty, IsOptional } from 'class-validator';
-import { DocumentCategory, DocumentStatus } from '@prisma/client';
+import {
+  IsString,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  MaxLength,
+} from 'class-validator';
+import {
+  DocumentCategory,
+  DocumentConfidentiality,
+  DocumentStatus,
+} from '@prisma/client';
 
 export class CreateCompanyDocumentDto {
   @IsNotEmpty()
@@ -11,6 +21,15 @@ export class CreateCompanyDocumentDto {
 
   @IsEnum(DocumentStatus)
   status: DocumentStatus;
+
+  @IsOptional()
+  @IsEnum(DocumentConfidentiality)
+  confidentiality?: DocumentConfidentiality;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  changeNote?: string;
 
   @IsOptional()
   @IsString()

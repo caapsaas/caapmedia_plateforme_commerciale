@@ -1,11 +1,12 @@
 import React, { useState, useMemo } from 'react';
-import { Building2, CheckCircle2, LayoutGrid, List, Search, Wrench } from 'lucide-react';
+import { Archive, Building2, CheckCircle2, LayoutGrid, List, Search, Wrench } from 'lucide-react';
 import { Equipment, EquipmentStatus, Subsidiary, UserRole } from '../types';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getEquipments,
   createEquipment,
   updateEquipment,
+  archiveEquipment,
   deleteEquipment,
   CreateEquipmentDto,
 } from '../services/apiMaintenance/apiEquipment';
@@ -82,7 +83,7 @@ const Equipements: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => 
   const { pageItems: pageEquipment, meta: equipmentMeta, setPage } = useClientPagination(filteredEquipment, 9);
 
   const refreshEquipmentQueries = () => {
-    for (const key of ['equipment', 'equipment-costs', 'equipment-configured', 'workflows', 'workflow-resolve']) {
+    for (const key of ['equipment', 'equipment-costs', 'equipment-configured', 'workflows', 'workflow-resolve', 'orders', 'productionOrders']) {
       void queryClient.invalidateQueries({ queryKey: [key] });
     }
   };
@@ -98,11 +99,27 @@ const Equipements: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => 
 
   const { mutate: updateMutation } = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<CreateEquipmentDto> }) => updateEquipment(id, data),
-    onSuccess: () => {
+    onSuccess: (updated) => {
       refreshEquipmentQueries();
-      toast.success('Équipement mis à jour !', '');
+      if (updated.pausedOrdersCount && updated.pausedOrdersCount > 0) {
+        toast.warning(
+          'Machine hors service — commandes en pause',
+          `${updated.pausedOrdersCount} commande(s) en production ont été automatiquement mises en pause.`,
+        );
+      } else {
+        toast.success('Équipement mis à jour !', '');
+      }
     },
     onError: () => toast.error('Erreur', "Impossible de modifier l'équipement."),
+  });
+
+  const { mutate: archiveMutation } = useMutation({
+    mutationFn: archiveEquipment,
+    onSuccess: () => {
+      refreshEquipmentQueries();
+      toast.success('Équipement archivé', 'La machine reste conservée dans l’historique de maintenance.');
+    },
+    onError: () => toast.error('Erreur', "Impossible d'archiver l'équipement."),
   });
 
   const { mutate: deleteMutation } = useMutation({
@@ -368,6 +385,14 @@ const Equipements: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => 
                         title={t('common.edit')}
                       >
                         <IconEdit className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => archiveMutation(item.id)}
+                        className="p-1.5 text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+                        title={t('supplierGovernance.archiveAction')}
+                      >
+                        <Archive className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"

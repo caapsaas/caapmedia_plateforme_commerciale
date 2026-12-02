@@ -129,6 +129,7 @@ describe('Meeting report lifecycle and access', () => {
         id: meeting.id,
         subsidiaryId: 'branch-A',
         completedAt: { not: null },
+        pvStatus: 'DRAFT',
         minutesFileUrl: null,
       },
       data: {

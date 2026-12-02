@@ -1,7 +1,8 @@
+import type { StaffDirectoryEntry } from '../../services/apisecretariat/apiStaffDirectory';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext'; // 👈 pour récupérer la filiale (subsidiary)
-import { Meeting, Subsidiary, Employee } from '../../types';
+import { Meeting, Subsidiary } from '../../types';
 import { useI18n } from '../../i18n';
 import { SaveMeetingDto } from '../../services/apisecretariat/apiSecretariat';
 
@@ -11,7 +12,7 @@ interface MeetingFormModalProps {
     onSave: (data: SaveMeetingDto) => void;
     meeting: Meeting | null;
     subsidiary: Subsidiary;
-    employees: Employee[];
+    employees: StaffDirectoryEntry[];
 }
 
 const MeetingFormModal: React.FC<MeetingFormModalProps> = ({ isOpen, onClose, onSave, meeting, employees }) => {
@@ -65,7 +66,7 @@ const MeetingFormModal: React.FC<MeetingFormModalProps> = ({ isOpen, onClose, on
         setFormData(prev => ({ ...prev, [name]: value }));
     };
     
-    const employeeFullName = (emp: Employee) => `${emp.firstName} ${emp.lastName}`;
+    const employeeFullName = (emp: StaffDirectoryEntry) => `${emp.firstName} ${emp.lastName}`;
 
     const filteredEmployees = useMemo(() => {
         const query = participantSearch.trim().toLowerCase();
@@ -139,7 +140,7 @@ const MeetingFormModal: React.FC<MeetingFormModalProps> = ({ isOpen, onClose, on
                         </h3>
                         <div className="mt-4 space-y-4 max-h-[70vh] overflow-y-auto pr-2">
                             <div>
-                                <label htmlFor="title" className="block text-sm font-medium text-slate-700">{label('secretariat.title', 'Titre')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
+                                <label htmlFor="title" className="block text-sm font-medium text-slate-700">{label('secretariat.meetings.table.title', 'Titre')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
                                 <input type="text" name="title" id="title" value={formData.title} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm" />
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

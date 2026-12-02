@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { UpsertEquipmentCostDto } from './dto/upsert-equipment-cost.dto';
 import { Prisma, UserRole } from '@prisma/client';
@@ -111,13 +115,16 @@ export class EquipmentCostConfigService {
     if (includeUnpriced && (isCashier || role === UserRole.SUPER_ADMIN)) {
       costFilter = {};
     } else if (includeUnpriced && user?.subsidiaryId) {
-      costFilter = { OR: [configuredCost, { subsidiaryId: user.subsidiaryId }] };
+      costFilter = {
+        OR: [configuredCost, { subsidiaryId: user.subsidiaryId }],
+      };
     }
     const equipments = await this.prisma.equipment.findMany({
       where: {
         ...(scopedSubsidiaryId ? { subsidiaryId: scopedSubsidiaryId } : {}),
         ...costFilter,
         status: 'OPERATIONAL',
+        isActive: true,
       },
       include: {
         costConfig: true,

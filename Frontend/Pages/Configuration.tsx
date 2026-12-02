@@ -73,6 +73,11 @@ const Configuration: React.FC = () => {
   ];
   const canManageEquipment = !!user && equipmentRoles.includes(user.activeRole ?? user.userRole);
 
+  const canManageWorkflows =
+    isSuperAdmin ||
+    user?.activeRole === UserRole.ADMIN ||
+    user?.activeRole === UserRole.PRODUCTION_DIRECTOR;
+
   // Toutes les rubriques visibles directement dans le rail latéral (zéro onglet caché)
   const navGroups = useMemo<ModuleNavGroup<ConfigView>[]>(() => {
     const groups: ModuleNavGroup<ConfigView>[] = [
@@ -184,6 +189,10 @@ const Configuration: React.FC = () => {
               icon: <Sliders className="h-4 w-4" />,
               subtitle: 'Fourchettes de marge commerciale et simulation sur devis.',
             },
+          ]
+        : []),
+      ...(canManageWorkflows
+        ? [
             {
               value: 'productionWorkflows' as ConfigView,
               label: t('configuration.productionWorkflows'),
@@ -213,7 +222,7 @@ const Configuration: React.FC = () => {
     }
 
     return groups;
-  }, [canManageEquipment, isSuperAdmin, t]);
+  }, [canManageEquipment, canManageWorkflows, isSuperAdmin, t]);
 
   const renderActiveView = () => {
     if (!subsidiary && !(isSuperAdmin && activeView === 'subsidiaries')) {
@@ -250,7 +259,7 @@ const Configuration: React.FC = () => {
       case 'commercialParams':
         return <CommercialParamsManagement />;
       case 'productionWorkflows':
-        return <ProductionWorkflowManagement />;
+        return canManageWorkflows ? <ProductionWorkflowManagement /> : null;
       case 'subsidiaries':
         return isSuperAdmin ? <SubsidiaryManagement /> : null;
     }

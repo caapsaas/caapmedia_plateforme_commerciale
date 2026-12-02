@@ -44,12 +44,10 @@ describe('Meeting report HTTP endpoints', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate(context: ExecutionContext) {
-          const req = context
-            .switchToHttp()
-            .getRequest<{
-              headers: { authorization?: string };
-              user: typeof user;
-            }>();
+          const req = context.switchToHttp().getRequest<{
+            headers: { authorization?: string };
+            user: typeof user;
+          }>();
           if (!req.headers.authorization) throw new UnauthorizedException();
           req.user =
             req.headers.authorization === 'Bearer commercial'

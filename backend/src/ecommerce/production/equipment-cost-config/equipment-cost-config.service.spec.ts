@@ -8,7 +8,10 @@ describe('EquipmentCostConfigService production equipment', () => {
   const service = new EquipmentCostConfigService({
     equipment: { findMany },
   } as unknown as PrismaService);
-  const cashier = { role: UserRole.CAISSIER, subsidiaryId: 'branch' } as JwtUser;
+  const cashier = {
+    role: UserRole.CAISSIER,
+    subsidiaryId: 'branch',
+  } as JwtUser;
 
   beforeEach(() => {
     findMany.mockReset();
@@ -18,6 +21,7 @@ describe('EquipmentCostConfigService production equipment', () => {
     const equipment = {
       equipmentName: 'Presse',
       status: 'OPERATIONAL',
+      isActive: true,
       subsidiaryId: 'branch',
       subsidiary: { subsidiaryName: 'Agence' },
     };
@@ -35,7 +39,11 @@ describe('EquipmentCostConfigService production equipment', () => {
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { status: 'OPERATIONAL', subsidiaryId: 'branch' },
+        where: {
+          status: 'OPERATIONAL',
+          isActive: true,
+          subsidiaryId: 'branch',
+        },
       }),
     );
     expect(result.map(({ id, hourlyRate }) => [id, hourlyRate])).toEqual([
@@ -53,6 +61,7 @@ describe('EquipmentCostConfigService production equipment', () => {
       expect.objectContaining({
         where: {
           status: 'OPERATIONAL',
+          isActive: true,
           subsidiaryId: 'branch',
           costConfig: { isNot: null },
         },
@@ -70,6 +79,7 @@ describe('EquipmentCostConfigService production equipment', () => {
       expect.objectContaining({
         where: {
           status: 'OPERATIONAL',
+          isActive: true,
           OR: [{ costConfig: { isNot: null } }, { subsidiaryId: 'branch' }],
         },
       }),

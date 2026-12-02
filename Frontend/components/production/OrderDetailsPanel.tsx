@@ -7,7 +7,9 @@ import {
 } from '../../types';
 import OrderStatusUpdateModal from '../sales/OrderStatusUpdateModal';
 import OrderControlsSection from './OrderControlsSection';
+import WorkshopActionsSection from './WorkshopActionsSection';
 import CustomerInvoiceSection from './CustomerInvoiceSection';
+import RaciMatrixSection from '../raci/RaciMatrixSection';
 import { useI18n } from '../../i18n';
 import { BACKEND_ORIGIN as BACKEND_BASE } from '../../services/apiConfig';
 
@@ -352,6 +354,7 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
                         <SectionTitle>{t('orderControls.title')}</SectionTitle>
                         <OrderControlsSection key={order.id} order={order} />
                     </div>
+                    <WorkshopActionsSection key={`workshop-${order.id}`} order={order} onDone={onClose} />
                     <CustomerInvoiceSection key={`invoice-${order.id}`} order={order} />
 
                     {/* Lignes de commande */}
@@ -468,12 +471,23 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
                                     <div key={i} className="flex items-center gap-3 text-sm py-1">
                                         <span className="w-2 h-2 rounded-full bg-[#c6e911] shrink-0" />
                                         <span className="text-slate-700">{h.status}</span>
+                                        {h.reason && <span className="text-xs text-slate-500">— {h.reason}</span>}
                                         <span className="text-slate-400 text-xs ml-auto">{fmtDate(h.changeDate ?? h.date)}</span>
                                     </div>
                                 ))}
                             </div>
                         </div>
                     )}
+
+                    {/* Gouvernance RACI de la commande */}
+                    <section className="rounded-xl border border-slate-200 p-4 space-y-2">
+                        <SectionTitle>{t('raci.tabs.matrices')}</SectionTitle>
+                        <RaciMatrixSection
+                            targetType="ORDER"
+                            targetId={order.id}
+                            defaultTitle={`Commande ${order.id} — ${order.customerName}`}
+                        />
+                    </section>
                 </div>
 
                 {/* Footer — actions de validation, uniquement quand fournies par l'appelant */}

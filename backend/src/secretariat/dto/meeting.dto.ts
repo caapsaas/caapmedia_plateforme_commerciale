@@ -1,6 +1,62 @@
-import { IsString, IsDate, IsOptional, IsArray } from 'class-validator';
+import {
+  IsArray,
+  IsDate,
+  IsDateString,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
+import { MeetingAttendanceStatus } from '@prisma/client';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
+
+export class MeetingAgendaItemDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  @IsNotEmpty()
+  title: string;
+
+  @IsOptional()
+  durationMinutes?: number;
+
+  @IsOptional()
+  @IsString()
+  owner?: string;
+}
+
+export class MeetingDecisionDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  id: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  title: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  assignedToId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string;
+
+  @IsOptional()
+  @IsString()
+  linkedTaskId?: string;
+}
+
 export class CreateMeetingDto {
   @IsString()
   title: string;
@@ -16,6 +72,12 @@ export class CreateMeetingDto {
   @IsOptional()
   @IsString()
   agenda?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MeetingAgendaItemDto)
+  agendaItems?: MeetingAgendaItemDto[];
 
   @IsOptional()
   @IsString()
@@ -46,8 +108,20 @@ export class UpdateMeetingDto {
   agenda?: string;
 
   @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MeetingAgendaItemDto)
+  agendaItems?: MeetingAgendaItemDto[];
+
+  @IsOptional()
   @IsString()
   minutes?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MeetingDecisionDto)
+  decisionsJson?: MeetingDecisionDto[];
 
   @IsOptional()
   @IsArray()
@@ -64,4 +138,51 @@ export class SearchMeetingsDto extends PaginationQueryDto {
   @Type(() => Date)
   @IsDate()
   meetingDateTime?: Date;
+}
+
+export class AttendanceEntryDto {
+  @IsString()
+  @IsNotEmpty()
+  employeeId: string;
+
+  @IsEnum(MeetingAttendanceStatus)
+  attendanceStatus: MeetingAttendanceStatus;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string;
+}
+
+export class UpdateMeetingAttendanceDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AttendanceEntryDto)
+  entries: AttendanceEntryDto[];
+}
+
+export class SendMeetingInvitationsDto {
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  employeeIds?: string[];
+}
+
+export class ConvertDecisionToTaskDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  assignedToId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string;
 }

@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { Equipment } from '../../types';
+import { Equipment, MaintenanceType } from '../../types';
+import { ErpSelect } from '../ui';
 import { useI18n } from '../../i18n';
 import IconPlus from '../icons/IconPlus';
 import { CreateMaintenanceRecordDto } from '../../services/apiMaintenance/apiMaintenance_record';
+
+const MAINTENANCE_TYPES: MaintenanceType[] = ['CORRECTIVE', 'PREVENTIVE', 'CALIBRATION', 'PART_REPLACEMENT'];
 
 interface MaintenanceLogModalProps {
     isOpen: boolean;
@@ -15,6 +18,7 @@ const MaintenanceLogModal: React.FC<MaintenanceLogModalProps> = ({ isOpen, onClo
     const { t, formatCurrency } = useI18n();
     const [showAddForm, setShowAddForm] = useState(false);
     const initialFormState = {
+        type: 'CORRECTIVE' as MaintenanceType,
         maintenanceDate: new Date().toISOString().split('T')[0],
         technician: '',
         description: '',
@@ -56,6 +60,12 @@ const MaintenanceLogModal: React.FC<MaintenanceLogModalProps> = ({ isOpen, onClo
                     
                     {showAddForm ? (
                         <form onSubmit={handleAddSubmit} className="space-y-4 p-4 bg-slate-50 rounded-lg">
+                            <ErpSelect<MaintenanceType>
+                                label={t('maintenanceTickets.type')}
+                                value={newLog.type}
+                                onChange={type => setNewLog(prev => ({ ...prev, type }))}
+                                options={MAINTENANCE_TYPES.map(value => ({ value, label: t(`maintenanceTickets.types.${value}`) }))}
+                            />
                             <div>
                                 <label htmlFor="maintenanceDate" className="block text-sm font-medium text-slate-700">{t('maintenance.form.maintenanceDate')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
                                 <input type="date" name="maintenanceDate" value={newLog.maintenanceDate} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm" />

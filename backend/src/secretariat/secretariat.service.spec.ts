@@ -90,7 +90,9 @@ describe('SecretariatService', () => {
         {
           provide: EmailService,
           useValue: {
-            sendMeetingInvitationEmail: jest.fn(),
+            deliverMeetingInvitationEmail: jest
+              .fn()
+              .mockResolvedValue({ sent: true }),
           },
         },
       ],
@@ -284,8 +286,12 @@ describe('SecretariatService', () => {
 
       await service.createMeeting(data, mockUser);
 
-      expect(emailService.sendMeetingInvitationEmail).toHaveBeenCalledTimes(2);
-      expect(emailService.sendMeetingInvitationEmail).toHaveBeenCalledWith(
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- simulation Jest, sans `this`
+      expect(emailService.deliverMeetingInvitationEmail).toHaveBeenCalledTimes(
+        2,
+      );
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- simulation Jest, sans `this`
+      expect(emailService.deliverMeetingInvitationEmail).toHaveBeenCalledWith(
         'a@caapmedia.com',
         'Awa Ndiaye',
         expect.objectContaining({
@@ -313,7 +319,8 @@ describe('SecretariatService', () => {
 
       await service.createMeeting(data, mockUser);
 
-      expect(emailService.sendMeetingInvitationEmail).not.toHaveBeenCalled();
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- simulation Jest, sans `this`
+      expect(emailService.deliverMeetingInvitationEmail).not.toHaveBeenCalled();
     });
 
     it('should still create the meeting when sending invitations fails', async () => {
@@ -343,7 +350,7 @@ describe('SecretariatService', () => {
         .spyOn(prismaService.user, 'findUnique')
         .mockResolvedValue({ userName: 'Secrétaire' } as any);
       jest
-        .spyOn(emailService, 'sendMeetingInvitationEmail')
+        .spyOn(emailService, 'deliverMeetingInvitationEmail')
         .mockImplementation(() => {
           throw new Error('SMTP down');
         });

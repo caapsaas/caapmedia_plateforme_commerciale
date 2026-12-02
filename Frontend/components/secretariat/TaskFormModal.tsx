@@ -1,5 +1,6 @@
+import type { StaffDirectoryEntry } from '../../services/apisecretariat/apiStaffDirectory';
 import React, { useState, useEffect } from 'react';
-import { SecretariatTask, SecretariatTaskStatus, Subsidiary, Employee } from '../../types';
+import { SecretariatTask, SecretariatTaskStatus, Subsidiary } from '../../types';
 import { useI18n } from '../../i18n';
 import { SaveSecretariatTaskDto } from '../../services/apisecretariat/apiSecretariat';
 import ErpSelect from '../ui/ErpSelect';
@@ -10,7 +11,7 @@ interface TaskFormModalProps {
     onSave: (data: SaveSecretariatTaskDto) => void;
     task: SecretariatTask | null;
     subsidiary: Subsidiary; 
-    employees: Employee[];
+    employees: StaffDirectoryEntry[];
 }
 
 const TaskFormModal: React.FC<TaskFormModalProps> = ({ isOpen, onClose, onSave, task, subsidiary, employees }) => {

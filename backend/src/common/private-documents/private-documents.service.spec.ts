@@ -10,6 +10,7 @@ describe('Private document authorization', () => {
   const prisma = {
     meeting: { findFirst: jest.fn() },
     companyDocument: { findFirst: jest.fn() },
+    companyDocumentVersion: { findFirst: jest.fn() },
     employeeDocument: { findMany: jest.fn() },
   };
   const service = new PrivateDocumentsService(

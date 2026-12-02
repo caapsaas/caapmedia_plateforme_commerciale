@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { MeetingPvStatus, UserRole } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import { basename, extname, join } from 'path';
@@ -61,7 +61,6 @@ export function validateMeetingReport(file: Express.Multer.File): void {
 }
 
 function isWordArchive(buffer: Buffer): boolean {
-  // Check ZIP directory entries without extracting untrusted archives.
   if (buffer.length < 4 || buffer.readUInt32LE(0) !== 0x04034b50) return false;
   const end = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (end < 0 || end + 22 > buffer.length) return false;
@@ -125,12 +124,51 @@ export class MeetingReportsService {
     return this.prisma.meeting.findUniqueOrThrow({ where: { id } });
   }
 
+  async lockPv(id: string, user: ScopableUser & { id: string }) {
+    const meeting = await this.authorizedMeeting(id, user);
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException(
+        'Le procès-verbal est déjà clôturé et verrouillé.',
+      );
+    }
+    if (!meeting.minutes?.trim() && !meeting.minutesFileUrl) {
+      throw new BadRequestException(
+        'Rédigez le procès-verbal ou joignez son rapport avant de le verrouiller.',
+      );
+    }
+    // updatedAt garantit que la version verrouillée est celle qui a été contrôlée.
+    const { count } = await this.prisma.meeting.updateMany({
+      where: {
+        id,
+        pvStatus: MeetingPvStatus.DRAFT,
+        updatedAt: meeting.updatedAt,
+      },
+      data: {
+        pvStatus: MeetingPvStatus.LOCKED,
+        pvLockedAt: new Date(),
+        pvLockedBy: user.id,
+        completedAt: meeting.completedAt ?? new Date(),
+      },
+    });
+    if (!count) {
+      throw new ConflictException(
+        'Le procès-verbal vient d’être modifié. Rechargez-le avant de le verrouiller.',
+      );
+    }
+    return this.prisma.meeting.findUniqueOrThrow({ where: { id } });
+  }
+
   async upload(
     id: string,
     file: Express.Multer.File | undefined,
     user: ScopableUser & { id: string },
   ) {
     const meeting = await this.authorizedMeeting(id, user);
+    if (meeting.pvStatus === MeetingPvStatus.LOCKED) {
+      throw new ConflictException(
+        'Le procès-verbal est clôturé et verrouillé : impossible de modifier le rapport.',
+      );
+    }
     if (!meeting.completedAt)
       throw new BadRequestException(
         'Terminez la réunion avant de joindre son rapport.',
@@ -150,35 +188,35 @@ export class MeetingReportsService {
           id,
           subsidiaryId: meeting.subsidiaryId,
           completedAt: { not: null },
+          pvStatus: MeetingPvStatus.DRAFT,
           minutesFileUrl: meeting.minutesFileUrl,
         },
         data: {
           minutesFileUrl: `${PREFIX}${filename}`,
-          minutesFileName: basename(file.originalname.replace(/\\/g, '/'))
-            .replace(/\p{Cc}/gu, '')
-            .slice(0, 255),
+          minutesFileName: basename(file.originalname).slice(0, 255),
           minutesUpdatedBy: user.id,
           minutesUpdatedAt: new Date(),
         },
       });
-      if (updated.count !== 1)
+      if (!updated.count) {
         throw new ConflictException(
-          'Le rapport a changé. Actualisez la réunion avant de réessayer.',
+          'Impossible de joindre ce rapport dans l’état actuel du PV.',
         );
+      }
     } catch (error) {
-      await fs.unlink(path);
+      await fs.unlink(path).catch(() => undefined);
       throw error;
     }
     if (meeting.minutesFileUrl?.startsWith(PREFIX)) {
-      const oldFilename = meeting.minutesFileUrl.slice(PREFIX.length);
-      if (/^[a-f0-9-]{36}\.(pdf|doc|docx)$/.test(oldFilename)) {
-        try {
-          await fs.unlink(join(directory, oldFilename));
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-            this.logger.warn('Unable to clean up the previous meeting report.');
-        }
-      }
+      const previous = join(
+        directory,
+        meeting.minutesFileUrl.slice(PREFIX.length),
+      );
+      await fs
+        .unlink(previous)
+        .catch(() =>
+          this.logger.warn(`Ancien rapport non supprimé : ${previous}`),
+        );
     }
     return this.prisma.meeting.findUniqueOrThrow({ where: { id } });
   }

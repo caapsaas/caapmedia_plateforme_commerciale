@@ -1,11 +1,13 @@
 import { api } from '../api';
-import { MaintenanceRecord } from '../../types';
+import { Equipment, MaintenanceRecord, MaintenanceTicketStatus, MaintenanceType } from '../../types';
+import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 /**
  * DTO pour la création d'un nouvel équipement.
  * Correspond à CreateEquipmentDto du backend.
  */
 export interface CreateMaintenanceRecordDto {
+    type?: MaintenanceType;
     maintenanceDate: string;
     technician: string;
     description: string;
@@ -77,4 +79,21 @@ export const updateMaintenanceRecord = async (id: string, data: Partial<CreateMa
  */
 export const deleteMaintenanceRecord = async (id: string) => {
   await api.delete(`/maintenance-records/${id}`);
+};
+
+export type MaintenanceTicket = MaintenanceRecord & { equipment?: Pick<Equipment, 'id' | 'equipmentName'> };
+
+export const getMaintenanceTickets = async (
+  params: PaginationParams & { subsidiaryId?: string; status?: MaintenanceTicketStatus },
+): Promise<PaginatedResponse<MaintenanceTicket>> => {
+  const { data } = await api.get<PaginatedResponse<MaintenanceTicket>>('/maintenance-records', { params });
+  return data;
+};
+
+export const updateMaintenanceStatus = async (id: string, status: MaintenanceTicketStatus): Promise<void> => {
+  await api.patch(`/maintenance-records/${id}`, { status });
+};
+
+export const linkMaintenanceFinance = async (id: string, kind: 'EXPENSE' | 'NEED_REQUEST'): Promise<void> => {
+  await api.post(`/maintenance-records/${id}/link-finance`, { kind });
 };

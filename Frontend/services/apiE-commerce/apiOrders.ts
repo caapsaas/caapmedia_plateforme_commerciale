@@ -1,6 +1,6 @@
 import { getNetToPay } from '../../utils/netToPay';
 import { api } from '.././api';
-import { CustomerPaymentMethod, OrderStatus, PaymentStatus, ProductionStatus, Order, OrderControls, OrderDeliveryInput } from '../../types';
+import { CustomerPaymentMethod, ProductionPauseReason, OrderStatus, PaymentStatus, ProductionStatus, Order, OrderControls, OrderDeliveryInput } from '../../types';
 import { PaginatedResponse } from '../../types/pagination.types';
 
 export interface OccasionalOrderCustomer {
@@ -238,6 +238,18 @@ export const respondToOrderBat = async (
 ): Promise<OrderControls> => {
     const { data } = await api.post<OrderControls>(`/ecommerce/orders/${id}/bat/staff-response`, payload);
     return data;
+};
+
+export type WorkshopAction =
+    | { path: 'send-revision'; body: { reason: string } }
+    | { path: 'resubmit-revision'; body: Record<string, never> }
+    | { path: 'production-demote'; body: { productionStatus: ProductionStatus; reason: string } }
+    | { path: 'pause'; body: { pauseReasonType: ProductionPauseReason; reason: string } }
+    | { path: 'resume'; body: { note?: string } }
+    | { path: 'reassign-machine'; body: { orderItemStepId: string; newEquipmentId: string; reason: string } };
+
+export const runWorkshopAction = async (orderId: string, { path, body }: WorkshopAction): Promise<void> => {
+    await api.patch(`/ecommerce/orders/${orderId}/${path}`, body);
 };
 
 /** Staff-only detail route: tenant and commercial ownership are checked server-side. */

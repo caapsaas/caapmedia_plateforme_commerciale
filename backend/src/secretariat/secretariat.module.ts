@@ -4,9 +4,10 @@ import { SecretariatService } from './secretariat.service';
 import { SecretariatController } from './secretariat.controller';
 import { LoggerService } from '../common/utils/logger/logger.service';
 import { EmailService } from '../common/utils/email/email.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [],
+  imports: [NotificationsModule],
   controllers: [SecretariatController],
   providers: [
     SecretariatService,
