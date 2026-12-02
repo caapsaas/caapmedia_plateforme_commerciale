@@ -22,6 +22,8 @@ import {
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
 import { paginate } from 'src/common/pagination/pagination';
+import { isSuperAdmin as checkSuperAdmin } from 'src/common/auth/role/role-identity';
+import { applyValuedEntry, applyValuedExit, round2 } from './stock-valuation';
 
 // Types qui AJOUTENT au stock — tout le reste retire. Source unique de vérité
 // pour le sens d'un mouvement, jamais dupliquée/redéclarée ailleurs.
@@ -44,7 +46,8 @@ export class StockMovementsService {
   ) {}
 
   findAll(user: any, query: FindStockMovementsDto) {
-    const isSuperAdmin = user.userRole === 'SUPER_ADMIN';
+    const isSuperAdmin =
+      user.userRole === 'SUPER_ADMIN' || checkSuperAdmin(user);
     const subsidiaryWhere = isSuperAdmin
       ? query.subsidiaryId
         ? { subsidiaryId: query.subsidiaryId }
@@ -85,9 +88,24 @@ export class StockMovementsService {
     }
 
     const movement = await this.prisma.$transaction(async (tx) => {
-      const delta = IN_MOVEMENT_TYPES.has(dto.type)
-        ? dto.quantity
-        : -dto.quantity;
+      const level = await tx.itemStock.findUnique({
+        where: {
+          itemId_subsidiaryId: {
+            itemId: dto.itemId,
+            subsidiaryId: user.subsidiaryId,
+          },
+        },
+      });
+      const curStock = level ? Number(level.stock) : 0;
+      const curAvg = level ? Number(level.averageCost ?? 0) : 0;
+      const isIn = IN_MOVEMENT_TYPES.has(dto.type);
+      const valuation = isIn
+        ? applyValuedEntry(curStock, curAvg, dto.quantity, curAvg)
+        : applyValuedExit(curStock, curAvg, dto.quantity);
+      const newAvg = isIn
+        ? (valuation as ReturnType<typeof applyValuedEntry>).newAverageCost
+        : (valuation as ReturnType<typeof applyValuedExit>).averageCost;
+
       await tx.itemStock.upsert({
         where: {
           itemId_subsidiaryId: {
@@ -95,12 +113,17 @@ export class StockMovementsService {
             subsidiaryId: user.subsidiaryId,
           },
         },
-        update: { stock: { increment: delta } },
+        update: {
+          stock: valuation.newStock,
+          totalValue: valuation.newTotalValue,
+        },
         create: {
           id: generateId(ID_PREFIXES.ITEMSTOCK),
           itemId: dto.itemId,
           subsidiaryId: user.subsidiaryId,
-          stock: Math.max(delta, 0),
+          stock: Math.max(valuation.newStock, 0),
+          averageCost: newAvg,
+          totalValue: Math.max(valuation.newTotalValue, 0),
         },
       });
 
@@ -111,6 +134,10 @@ export class StockMovementsService {
           subsidiaryId: user.subsidiaryId,
           type: dto.type,
           quantity: dto.quantity,
+          unitCost: valuation.movementUnitCost,
+          totalCost: valuation.movementTotalCost,
+          stockAfter: valuation.newStock,
+          cmpAfter: newAvg,
           reason: dto.reason,
           createdById: user.id,
         },
@@ -133,7 +160,8 @@ export class StockMovementsService {
       );
     }
 
-    const isSuperAdmin = user.userRole === 'SUPER_ADMIN';
+    const isSuperAdmin =
+      user.userRole === 'SUPER_ADMIN' || checkSuperAdmin(user);
     const targetSubsidiaryId =
       isSuperAdmin && dto.subsidiaryId ? dto.subsidiaryId : user.subsidiaryId;
 
@@ -146,11 +174,15 @@ export class StockMovementsService {
       },
     });
     const currentStock = currentLevel ? Number(currentLevel.stock) : 0;
+    const currentAvg = currentLevel ? Number(currentLevel.averageCost ?? 0) : 0;
     const delta = dto.countedStock - currentStock;
 
     if (delta === 0) {
       return { adjusted: false, stock: currentStock };
     }
+
+    const absDelta = Math.abs(delta);
+    const newTotalValue = round2(Math.max(0, dto.countedStock) * currentAvg);
 
     const result = await this.prisma.$transaction(async (tx) => {
       await tx.itemStock.upsert({
@@ -160,12 +192,14 @@ export class StockMovementsService {
             subsidiaryId: targetSubsidiaryId,
           },
         },
-        update: { stock: dto.countedStock },
+        update: { stock: dto.countedStock, totalValue: newTotalValue },
         create: {
           id: generateId(ID_PREFIXES.ITEMSTOCK),
           itemId: dto.itemId,
           subsidiaryId: targetSubsidiaryId,
           stock: dto.countedStock,
+          averageCost: currentAvg,
+          totalValue: newTotalValue,
         },
       });
 
@@ -178,7 +212,11 @@ export class StockMovementsService {
             delta > 0
               ? StockMovementType.POSITIVE_ADJUSTMENT
               : StockMovementType.NEGATIVE_ADJUSTMENT,
-          quantity: Math.abs(delta),
+          quantity: absDelta,
+          unitCost: currentAvg,
+          totalCost: round2(absDelta * currentAvg),
+          stockAfter: dto.countedStock,
+          cmpAfter: currentAvg,
           reason: dto.reason,
           createdById: user.id,
         },
@@ -215,6 +253,18 @@ export class StockMovementsService {
     const movements = await this.prisma.$transaction(async (tx) => {
       const createdMovements: Prisma.StockMovementGetPayload<object>[] = [];
       for (const line of dto.items) {
+        const level = await tx.itemStock.findUnique({
+          where: {
+            itemId_subsidiaryId: {
+              itemId: line.itemId,
+              subsidiaryId: user.subsidiaryId,
+            },
+          },
+        });
+        const curStock = level ? Number(level.stock) : 0;
+        const curAvg = level ? Number(level.averageCost ?? 0) : 0;
+        const exit = applyValuedExit(curStock, curAvg, line.quantity);
+
         await tx.itemStock.upsert({
           where: {
             itemId_subsidiaryId: {
@@ -222,12 +272,14 @@ export class StockMovementsService {
               subsidiaryId: user.subsidiaryId,
             },
           },
-          update: { stock: { decrement: line.quantity } },
+          update: { stock: exit.newStock, totalValue: exit.newTotalValue },
           create: {
             id: generateId(ID_PREFIXES.ITEMSTOCK),
             itemId: line.itemId,
             subsidiaryId: user.subsidiaryId,
-            stock: -line.quantity,
+            stock: exit.newStock,
+            averageCost: exit.averageCost,
+            totalValue: exit.newTotalValue,
           },
         });
 
@@ -238,6 +290,10 @@ export class StockMovementsService {
             subsidiaryId: user.subsidiaryId,
             type: StockMovementType.PRODUCTION_CONSUMPTION,
             quantity: line.quantity,
+            unitCost: exit.movementUnitCost,
+            totalCost: exit.movementTotalCost,
+            stockAfter: exit.newStock,
+            cmpAfter: exit.averageCost,
             orderId: dto.orderId,
             createdById: user.id,
           },

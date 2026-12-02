@@ -8,17 +8,26 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AccountType,
+  DebtStatus,
+  ExpenseStatus,
+  ExpenseType,
+  ItemType,
   NeedRequestStatus,
   NotificationType,
+  PaymentStatus,
+  PaymentTerms,
   Prisma,
+  PurchaseOrderStatus,
   TransactionStatus,
   TransactionType,
   TreasuryTransactionType,
   UserRole,
 } from '@prisma/client';
+import { SystemAuditService } from '../../common/audit/system-audit.service';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import {
@@ -31,6 +40,8 @@ import {
   isSuperAdmin,
 } from '../../common/auth/role/role-identity';
 import {
+  ConvertNeedToExpenseDto,
+  ConvertNeedToPurchaseOrderDto,
   CreateNeedRequestDto,
   NeedDecision,
   ReviewNeedRequestDto,
@@ -47,6 +58,8 @@ const details = {
       },
     },
   },
+  expenseRecord: { select: { id: true, status: true, amount: true, description: true } },
+  purchaseOrder: { select: { id: true, status: true, totalAmount: true, supplierName: true } },
   requester: { select: { id: true, userName: true } },
   reviewer: { select: { id: true, userName: true } },
   subsidiary: { select: { id: true, subsidiaryName: true } },
@@ -58,26 +71,31 @@ export class NeedRequestsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly accountingOutbox: AccountingOutboxService,
+    @Optional() private readonly audit?: SystemAuditService,
   ) {}
 
   private assertAccess(user: JwtUser) {
+    const role = getActiveRole(user);
     if (
       !isSuperAdmin(user) &&
-      getActiveRole(user) !== UserRole.COMMERCIAL &&
-      getActiveRole(user) !== UserRole.FINANCIAL_DIRECTOR
+      role !== UserRole.COMMERCIAL &&
+      role !== UserRole.FINANCIAL_DIRECTOR &&
+      role !== UserRole.PURCHASING_MANAGER
     ) {
       throw new ForbiddenException(
-        'Accès réservé au commercial, au directeur financier et au super-admin.',
+        'Accès réservé au commercial, au responsable achats, au directeur financier et au super-admin.',
       );
     }
   }
 
   findAll(user: JwtUser) {
     this.assertAccess(user);
+    const role = getActiveRole(user);
     return this.prisma.needRequest.findMany({
       where: isSuperAdmin(user)
         ? {}
-        : getActiveRole(user) === UserRole.FINANCIAL_DIRECTOR
+        : role === UserRole.FINANCIAL_DIRECTOR ||
+            role === UserRole.PURCHASING_MANAGER
           ? { subsidiaryId: user.subsidiaryId }
           : { subsidiaryId: user.subsidiaryId, requesterId: user.id },
       include: details,
@@ -267,6 +285,10 @@ export class NeedRequestsService {
                 paidById: user.id,
               },
             });
+            await tx.needRequest.update({
+              where: { id: request.id },
+              data: { status: NeedRequestStatus.PAID },
+            });
             await this.accountingOutbox.enqueue(tx, {
               eventType: 'TREASURY_EXPENSE',
               subsidiaryId: request.subsidiaryId,
@@ -381,5 +403,271 @@ export class NeedRequestsService {
     });
     this.notifications.publish(reviewed.notification);
     return reviewed.request;
+  }
+
+  /**
+   * Convertit une expression de besoin approuvée en ExpenseRecord (Caisse Dépense / Charge)
+   */
+  async convertToExpense(
+    user: JwtUser,
+    id: string,
+    dto: ConvertNeedToExpenseDto,
+  ) {
+    const scope = this.assertPayer(user);
+    const converted = await this.prisma.$transaction(async (tx) => {
+      const request = await tx.needRequest.findUnique({
+        where: { id },
+        include: { payment: true, purchaseOrder: true },
+      });
+      if (!request)
+        throw new NotFoundException('Expression de besoin introuvable.');
+      assertSubsidiaryAccess(request.subsidiaryId, scope);
+      if (request.status !== NeedRequestStatus.APPROVED) {
+        throw new BadRequestException(
+          'Seule une expression de besoin validée peut être convertie en dépense.',
+        );
+      }
+      if (request.payment || request.expenseRecordId || request.purchaseOrder) {
+        throw new ConflictException(
+          'Cette expression de besoin a déjà été réglée ou convertie.',
+        );
+      }
+
+      const amount = Number(dto.amount ?? request.estimatedBudget ?? 0);
+      if (!(amount > 0)) {
+        throw new BadRequestException(
+          'Le montant de la dépense doit être strictement positif.',
+        );
+      }
+
+      const expense = await tx.expenseRecord.create({
+        data: {
+          expenseDate: new Date(),
+          description:
+            dto.description?.trim() || `${request.title} — ${request.description}`,
+          amount,
+          subsidiaryId: request.subsidiaryId,
+          category: dto.category,
+          expenseRecordType: dto.expenseRecordType ?? ExpenseType.VARIABLE,
+          status: ExpenseStatus.APPROVED,
+          createdById: user.id,
+          approvedById: user.id,
+          approvedAt: new Date(),
+        },
+      });
+
+      const cas = await tx.needRequest.updateMany({
+        where: { id, status: NeedRequestStatus.APPROVED, expenseRecordId: null },
+        data: {
+          status: NeedRequestStatus.CONVERTED_TO_EXPENSE,
+          expenseRecordId: expense.id,
+        },
+      });
+      if (cas.count === 0) {
+        throw new ConflictException('Cette demande a déjà été traitée.');
+      }
+
+      const updated = await tx.needRequest.findUniqueOrThrow({
+        where: { id },
+        include: details,
+      });
+
+      const notification = await this.notifications.createNotification(
+        request.requesterId,
+        {
+          title: 'Expression convertie en dépense',
+          message: `Votre besoin « ${request.title} » a été converti en fiche de dépense (${amount} FCFA).`,
+          type: NotificationType.SYSTEM_ALERT,
+          data: {
+            event: 'need.converted_expense',
+            requestId: id,
+            expenseRecordId: expense.id,
+            subsidiaryId: request.subsidiaryId,
+          },
+        },
+        tx,
+      );
+
+      if (this.audit) {
+        await this.audit.log(
+          {
+            actorId: user.id,
+            actorEmail: user.email,
+            actorRole: getActiveRole(user),
+            subsidiaryId: request.subsidiaryId,
+            action: 'NEED_CONVERTED_TO_EXPENSE',
+            entityType: 'NeedRequest',
+            entityId: id,
+            summary: `Besoin ${id} converti en dépense ${expense.id} (${amount} FCFA)`,
+          },
+          tx,
+        );
+      }
+
+      return { request: updated, notification };
+    });
+
+    this.notifications.publish(converted.notification);
+    return converted.request;
+  }
+
+  /**
+   * Convertit une expression de besoin approuvée en Bon de commande fournisseur (PurchaseOrder)
+   */
+  async convertToPurchaseOrder(
+    user: JwtUser,
+    id: string,
+    dto: ConvertNeedToPurchaseOrderDto,
+  ) {
+    const role = getActiveRole(user);
+    if (
+      isSuperAdmin(user) ||
+      (role !== UserRole.PURCHASING_MANAGER &&
+        role !== UserRole.FINANCIAL_DIRECTOR &&
+        role !== UserRole.ADMIN)
+    ) {
+      throw new ForbiddenException(
+        'Conversion en bon de commande réservée au responsable achats, DAF ou admin de filiale.',
+      );
+    }
+    const scope = resolveScopeContext(user);
+
+    const converted = await this.prisma.$transaction(async (tx) => {
+      const request = await tx.needRequest.findUnique({
+        where: { id },
+        include: { payment: true, purchaseOrder: true },
+      });
+      if (!request)
+        throw new NotFoundException('Expression de besoin introuvable.');
+      assertSubsidiaryAccess(request.subsidiaryId, scope);
+      if (request.status !== NeedRequestStatus.APPROVED) {
+        throw new BadRequestException(
+          'Seule une expression de besoin validée peut être convertie en bon de commande.',
+        );
+      }
+      if (request.payment || request.expenseRecordId || request.purchaseOrder) {
+        throw new ConflictException(
+          'Cette expression de besoin a déjà été réglée ou convertie.',
+        );
+      }
+
+      const supplier = await tx.supplier.findUnique({
+        where: { id: dto.supplierId },
+      });
+      if (!supplier || supplier.subsidiaryId !== request.subsidiaryId) {
+        throw new NotFoundException('Fournisseur introuvable dans cette filiale.');
+      }
+
+      const productIds = dto.items.map((i) => i.productId);
+      const products = await tx.item.findMany({
+        where: { id: { in: productIds }, type: ItemType.STOCK_PRODUCT },
+      });
+      if (products.length !== new Set(productIds).size) {
+        throw new NotFoundException(
+          'Un ou plusieurs articles de stock sont introuvables.',
+        );
+      }
+
+      const totalAmount = dto.items.reduce(
+        (sum, line) =>
+          sum.add(new Prisma.Decimal(line.purchasePrice).mul(line.quantity)),
+        new Prisma.Decimal(0),
+      );
+
+      const po = await tx.purchaseOrder.create({
+        data: {
+          supplierName: supplier.supplierName,
+          orderDate: new Date(),
+          expectedDeliveryDate: new Date(dto.expectedDeliveryDate),
+          totalAmount,
+          amountPaid: 0,
+          status: PurchaseOrderStatus.ORDERED,
+          paymentStatus: PaymentStatus.UNPAID,
+          paymentTerms: dto.paymentTerms ?? PaymentTerms.CREDIT,
+          needRequestId: request.id,
+          supplierId: supplier.id,
+          subsidiaryId: request.subsidiaryId,
+          purchaseOrderItems: {
+            create: dto.items.map((line) => ({
+              productName:
+                products.find((p) => p.id === line.productId)?.name ??
+                'Produit',
+              quantity: line.quantity,
+              quantityReceived: 0,
+              purchasePrice: line.purchasePrice,
+              productId: line.productId,
+              purchaseUnitId: line.purchaseUnitId,
+            })),
+          },
+          purchaseOrderHistory: {
+            create: {
+              eventName: `Bon de commande issu du besoin « ${request.title} »`,
+            },
+          },
+        },
+      });
+
+      await tx.supplierDebt.create({
+        data: {
+          supplierName: supplier.supplierName,
+          invoiceId: `PO-${po.id.substring(0, 8)}`,
+          dueDate: new Date(dto.expectedDeliveryDate),
+          amount: totalAmount,
+          status: DebtStatus.A_PAYER,
+          purchaseOrderId: po.id,
+          subsidiaryId: request.subsidiaryId,
+        },
+      });
+
+      const cas = await tx.needRequest.updateMany({
+        where: { id, status: NeedRequestStatus.APPROVED },
+        data: { status: NeedRequestStatus.CONVERTED_TO_PO },
+      });
+      if (cas.count === 0) {
+        throw new ConflictException('Cette demande a déjà été traitée.');
+      }
+
+      const updated = await tx.needRequest.findUniqueOrThrow({
+        where: { id },
+        include: details,
+      });
+
+      const notification = await this.notifications.createNotification(
+        request.requesterId,
+        {
+          title: 'Besoin converti en bon de commande',
+          message: `Votre demande « ${request.title} » a généré le bon de commande ${po.id.slice(0, 8)} (${supplier.supplierName}).`,
+          type: NotificationType.SYSTEM_ALERT,
+          data: {
+            event: 'need.converted_po',
+            requestId: id,
+            purchaseOrderId: po.id,
+            subsidiaryId: request.subsidiaryId,
+          },
+        },
+        tx,
+      );
+
+      if (this.audit) {
+        await this.audit.log(
+          {
+            actorId: user.id,
+            actorEmail: user.email,
+            actorRole: role,
+            subsidiaryId: request.subsidiaryId,
+            action: 'NEED_CONVERTED_TO_PO',
+            entityType: 'NeedRequest',
+            entityId: id,
+            summary: `Besoin ${id} converti en BC ${po.id} (${Number(totalAmount)} FCFA)`,
+          },
+          tx,
+        );
+      }
+
+      return { request: updated, notification };
+    });
+
+    this.notifications.publish(converted.notification);
+    return converted.request;
   }
 }

@@ -11,12 +11,15 @@ import {
   ItemStock,
   ItemPackagingUnit,
   ItemType,
+  PurchaseOrderStatus,
   Unit,
 } from '@prisma/client';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 import { paginate } from 'src/common/pagination/pagination';
+import { isSuperAdmin as checkSuperAdmin } from 'src/common/auth/role/role-identity';
+import { round2, round4 } from '../stock-movements/stock-valuation';
 import type { Prisma } from '@prisma/client';
 
 type ItemWithRelations = Item & {
@@ -42,55 +45,111 @@ export class StockItemsService {
   private toFlat(
     item: ItemWithRelations,
     subsidiaryId: string,
-    costPrice?: Prisma.Decimal | null,
+    latestCostPrice?: Prisma.Decimal | null,
   ) {
     const { stockLevels, ...rest } = item;
     const level = stockLevels[0];
+    const stockQty = level ? Number(level.stock) : 0;
+    const avgCost = level ? Number(level.averageCost ?? 0) : 0;
+    const lastPrice = level ? Number(level.lastPurchasePrice ?? 0) : 0;
+    const fallbackLast =
+      latestCostPrice != null ? latestCostPrice.toNumber() : null;
+    const effectiveLast = lastPrice > 0 ? lastPrice : fallbackLast;
+    const effectiveCmp =
+      avgCost > 0 ? avgCost : (effectiveLast != null ? effectiveLast : 0);
+    const totalValue =
+      level && Number(level.totalValue ?? 0) > 0
+        ? Number(level.totalValue)
+        : round2(Math.max(0, stockQty) * effectiveCmp);
     return {
       ...rest,
-      stock: level ? Number(level.stock) : 0,
+      stock: stockQty,
       warehouse: level?.warehouse ?? '',
       subsidiaryId,
-      costPrice: costPrice != null ? costPrice.toNumber() : null,
+      costPrice: effectiveLast,
+      averageCost: round4(effectiveCmp),
+      lastPurchasePrice: effectiveLast ?? 0,
+      stockValue: totalValue,
     };
   }
 
-  // Vue consolidée (SUPER_ADMIN sans filtre) : somme les stocks de toutes les
-  // filiales et retourne un seul enregistrement par article global.
+  // Vue consolidée (SUPER_ADMIN sans filtre) : somme les stocks et valeurs de
+  // toutes les filiales et calcule le CMP consolidé pondéré.
   private toFlatConsolidated(
     item: ItemWithRelations,
-    costPrice?: Prisma.Decimal | null,
+    latestCostPrice?: Prisma.Decimal | null,
   ) {
     const { stockLevels, ...rest } = item;
     const totalStock = stockLevels.reduce(
       (sum, lvl) => sum + Number(lvl.stock),
       0,
     );
+    const totalValue = round2(
+      stockLevels.reduce((sum, lvl) => {
+        const val = Number(lvl.totalValue ?? 0);
+        if (val > 0) return sum + val;
+        return sum + Math.max(0, Number(lvl.stock)) * Number(lvl.averageCost ?? 0);
+      }, 0),
+    );
+    const maxLastPurchase = stockLevels.reduce(
+      (max, lvl) => Math.max(max, Number(lvl.lastPurchasePrice ?? 0)),
+      0,
+    );
+    const fallbackLast =
+      latestCostPrice != null ? latestCostPrice.toNumber() : null;
+    const effectiveLast = maxLastPurchase > 0 ? maxLastPurchase : fallbackLast;
+    const consolidatedCmp =
+      totalStock > 0
+        ? round4(totalValue / totalStock)
+        : effectiveLast ?? 0;
+
     return {
       ...rest,
       stock: totalStock,
       warehouse: 'Toutes filiales',
       subsidiaryId: 'consolidated',
-      costPrice: costPrice != null ? costPrice.toNumber() : null,
+      costPrice: effectiveLast,
+      averageCost: consolidatedCmp,
+      lastPurchasePrice: effectiveLast ?? 0,
+      stockValue: totalValue,
     };
   }
 
-  // Dernier prix d'achat connu par produit — une seule requête groupée (pas
-  // de N+1), triée par date de commande décroissante : le premier
-  // PurchaseOrderItem rencontré pour un productId donné est le plus récent.
+  // Dernier prix d'achat connu par produit en unité de base (hors BC annulés).
   private async getLatestCostPrices(
     itemIds: string[],
   ): Promise<Map<string, Prisma.Decimal>> {
     if (itemIds.length === 0) return new Map();
     const recentPurchaseItems = await this.prisma.purchaseOrderItem.findMany({
-      where: { productId: { in: itemIds } },
+      where: {
+        productId: { in: itemIds },
+        purchaseOrder: { status: { not: PurchaseOrderStatus.CANCELLED } },
+      },
       orderBy: { purchaseOrder: { orderDate: 'desc' } },
-      select: { productId: true, purchasePrice: true },
+      select: {
+        productId: true,
+        purchasePrice: true,
+        purchaseUnitId: true,
+        product: {
+          select: {
+            packagingUnits: { select: { unitId: true, conversionFactor: true } },
+          },
+        },
+      },
     });
     const costPriceByItemId = new Map<string, Prisma.Decimal>();
     for (const poi of recentPurchaseItems) {
       if (!costPriceByItemId.has(poi.productId)) {
-        costPriceByItemId.set(poi.productId, poi.purchasePrice);
+        let unitCost = poi.purchasePrice;
+        if (poi.purchaseUnitId) {
+          const pkg = poi.product?.packagingUnits?.find(
+            (u) => u.unitId === poi.purchaseUnitId,
+          );
+          if (pkg && Number(pkg.conversionFactor) > 0) {
+            unitCost = poi.purchasePrice.div(pkg.conversionFactor);
+          }
+        }
+        costPriceByItemId.set(poi.productId, unitCost);
       }
     }
     return costPriceByItemId;
@@ -157,7 +216,8 @@ export class StockItemsService {
     paginationQuery: PaginationQueryDto,
     subsidiaryId?: string,
   ) {
-    const isSuperAdmin = user.userRole === 'SUPER_ADMIN';
+    const isSuperAdmin =
+      user.userRole === 'SUPER_ADMIN' || checkSuperAdmin(user);
     // Vue consolidée : SUPER_ADMIN sans filtre de filiale.
     const isConsolidated = isSuperAdmin && !subsidiaryId;
     const effectiveSid =

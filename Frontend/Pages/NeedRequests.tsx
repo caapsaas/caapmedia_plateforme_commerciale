@@ -32,10 +32,22 @@ import {
 } from "../services/apiPurchasing/apiNeedRequests";
 import NeedRequestDialog from "../components/purchasing/NeedRequestDialog";
 import NeedRequestPaymentPanel from "../components/purchasing/NeedRequestPaymentPanel";
+import NeedRequestConversionPanels from "../components/purchasing/NeedRequestConversionPanels";
 import ErpSelect from "../components/ui/ErpSelect";
 
-const statuses = ["PENDING", "APPROVED", "REJECTED"] as const;
-const statusStyle = {
+const kpiStatuses = ["PENDING", "APPROVED", "REJECTED"] as const;
+const statuses: NeedStatus[] = [
+  "PENDING",
+  "APPROVED",
+  "PAID",
+  "CONVERTED_TO_PO",
+  "CONVERTED_TO_EXPENSE",
+  "REJECTED",
+];
+const statusStyle: Record<
+  NeedStatus,
+  { badge: string; icon: typeof Clock3; accent: string }
+> = {
   PENDING: {
     badge: "bg-amber-50 text-amber-700 ring-amber-200/70",
     icon: Clock3,
@@ -45,6 +57,21 @@ const statusStyle = {
     badge: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
     icon: CheckCircle2,
     accent: "text-emerald-600 bg-emerald-50",
+  },
+  PAID: {
+    badge: "bg-teal-50 text-teal-700 ring-teal-200/70",
+    icon: CheckCircle2,
+    accent: "text-teal-600 bg-teal-50",
+  },
+  CONVERTED_TO_PO: {
+    badge: "bg-indigo-50 text-indigo-700 ring-indigo-200/70",
+    icon: ClipboardList,
+    accent: "text-indigo-600 bg-indigo-50",
+  },
+  CONVERTED_TO_EXPENSE: {
+    badge: "bg-sky-50 text-sky-700 ring-sky-200/70",
+    icon: FileText,
+    accent: "text-sky-600 bg-sky-50",
   },
   REJECTED: {
     badge: "bg-rose-50 text-rose-700 ring-rose-200/70",
@@ -71,7 +98,12 @@ export default function NeedRequests() {
     user?.userRole === UserRole.SUPER_ADMIN ||
     user?.additionalRoles?.includes(UserRole.SUPER_ADMIN);
   const canPay = !admin && role === UserRole.FINANCIAL_DIRECTOR;
-  const allowed = !!admin || canPay || role === UserRole.COMMERCIAL;
+  const canConvertPo =
+    !admin &&
+    (role === UserRole.PURCHASING_MANAGER ||
+      role === UserRole.FINANCIAL_DIRECTOR);
+  const allowed =
+    !!admin || canPay || canConvertPo || role === UserRole.COMMERCIAL;
   const [filter, setFilter] = useState<NeedStatus | "">("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"recent" | "pending">(
@@ -135,7 +167,7 @@ export default function NeedRequests() {
       reason,
     }: {
       id: string;
-      status: Exclude<NeedStatus, "PENDING">;
+      status: "APPROVED" | "REJECTED";
       reason?: string;
     }) => reviewNeedRequest(id, status, reason),
     onSuccess: (updated) => {
@@ -150,8 +182,16 @@ export default function NeedRequests() {
     },
   });
   const requests = query.data ?? [];
-  const counts = { all: requests.length, PENDING: 0, APPROVED: 0, REJECTED: 0 };
-  for (const request of requests) counts[request.status]++;
+  const counts: Record<string, number> = {
+    all: requests.length,
+    PENDING: 0,
+    APPROVED: 0,
+    PAID: 0,
+    CONVERTED_TO_PO: 0,
+    CONVERTED_TO_EXPENSE: 0,
+    REJECTED: 0,
+  };
+  for (const request of requests) counts[request.status] = (counts[request.status] ?? 0) + 1;
   const term = search.trim().toLocaleLowerCase();
   const filtered = requests
     .filter(
@@ -238,7 +278,7 @@ export default function NeedRequests() {
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {(["", ...statuses] as const).map((status) => {
+        {(["", ...kpiStatuses] as const).map((status) => {
           const Icon = status ? statusStyle[status].icon : FileText;
           const active = filter === status;
           return (
@@ -833,15 +873,53 @@ export default function NeedRequests() {
                 </dl>
               </section>
             )}
-            {canPay && selected.status === "APPROVED" && !selected.payment && (
-              <NeedRequestPaymentPanel
-                request={selected}
-                onPaid={() => {
-                  setNotice(t("needs.paid"));
-                  void client.invalidateQueries({ queryKey: ["need-requests"] });
-                }}
-              />
+            {selected.expenseRecord && (
+              <section className="space-y-2 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 text-sm">
+                <h3 className="flex items-center gap-2 font-bold text-sky-900">
+                  <FileText className="h-4 w-4" />
+                  {t("needs.linkedExpense")}
+                </h3>
+                <p className="font-semibold text-sky-950">
+                  {formatCurrency(Number(selected.expenseRecord.amount))} — {selected.expenseRecord.description}
+                </p>
+              </section>
             )}
+            {selected.purchaseOrder && (
+              <section className="space-y-2 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 text-sm">
+                <h3 className="flex items-center gap-2 font-bold text-indigo-900">
+                  <ClipboardList className="h-4 w-4" />
+                  {t("needs.linkedPo")} : #{selected.purchaseOrder.id.slice(-8).toUpperCase()}
+                </h3>
+                <p className="font-semibold text-indigo-950">
+                  {selected.purchaseOrder.supplierName} — {formatCurrency(Number(selected.purchaseOrder.totalAmount))}
+                </p>
+              </section>
+            )}
+            {canPay &&
+              selected.status === "APPROVED" &&
+              !selected.payment &&
+              !selected.expenseRecordId &&
+              !selected.purchaseOrder && (
+                <NeedRequestPaymentPanel
+                  request={selected}
+                  onPaid={() => {
+                    setNotice(t("needs.paid"));
+                    void client.invalidateQueries({ queryKey: ["need-requests"] });
+                  }}
+                />
+              )}
+            {selected.status === "APPROVED" &&
+              !selected.payment &&
+              !selected.expenseRecordId &&
+              !selected.purchaseOrder &&
+              (canPay || canConvertPo) && (
+                <NeedRequestConversionPanels
+                  request={selected}
+                  canConvertExpense={canPay}
+                  canConvertPo={canConvertPo}
+                  onConverted={(msg) => setNotice(msg)}
+                />
+              )}
           </div>
           <footer className="flex flex-wrap justify-end gap-3 border-t border-slate-100 bg-slate-50/50 px-6 py-4 sm:px-8">
             <button className={secondary} onClick={closeDetails}>

@@ -258,11 +258,38 @@ export interface StockMovement {
   subsidiaryId: string;
   type: StockMovementType;
   quantity: number;
+  unitCost?: number | null;
+  totalCost?: number | null;
+  stockAfter?: number | null;
+  cmpAfter?: number | null;
   reason?: string;
   orderId?: string;
   purchaseOrderId?: string;
   createdById?: string;
   createdAt: string;
+}
+
+export type StockTransferStatus = 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
+
+export interface StockTransfer {
+  id: string;
+  transferNumber: string;
+  itemId: string;
+  sourceSubsidiaryId: string;
+  destinationSubsidiaryId: string;
+  quantity: number;
+  unitCost: number;
+  totalCost: number;
+  status: StockTransferStatus;
+  reason?: string | null;
+  dispatchedAt: string;
+  receivedAt?: string | null;
+  cancelledAt?: string | null;
+  item?: { id: string; name: string; sku?: string; baseUnit?: Unit | null };
+  sourceSubsidiary?: { id: string; subsidiaryName: string };
+  destinationSubsidiary?: { id: string; subsidiaryName: string };
+  dispatchedBy?: { id: string; userName: string };
+  receivedBy?: { id: string; userName: string } | null;
 }
 
 export interface StockItem {
@@ -273,9 +300,10 @@ export interface StockItem {
   sku?: string;
   stock: number;
   // Prix de revient = dernier prix d'achat réel enregistré sur ce produit
-  // (voir stock-items.service.ts::getLatestCostPrices) — plus un champ
-  // éditable directement depuis que `price` a été retiré du schéma Item.
   costPrice: number | null;
+  averageCost?: number;
+  lastPurchasePrice?: number;
+  stockValue?: number;
   warehouse: string;
   productRange?: string;
   minThreshold?: number;
@@ -670,6 +698,7 @@ export enum PurchaseOrderStatus {
   ORDERED = 'ORDERED',
   PARTIALLY_RECEIVED = 'PARTIALLY_RECEIVED',
   RECEIVED = 'RECEIVED',
+  CLOSED = 'CLOSED',
   CANCELLED = 'CANCELLED',
 }
 
@@ -688,6 +717,8 @@ export interface PurchaseOrderItem {
   productName: string;
   quantity: number;
   quantityReceived: number;
+  quantityReturned?: number;
+  nonConformityReason?: string | null;
   purchasePrice: number;
   // Unité dans laquelle "quantity" est exprimée (Chantier 2) — absente =
   // unité de base du produit.
@@ -696,6 +727,29 @@ export interface PurchaseOrderItem {
   // Unité de base du produit (Chantier 2) — utilisée pour l'affichage quand
   // purchaseUnit est absent (la ligne a été commandée en unité de base).
   product?: { baseUnit?: Unit };
+}
+
+export type PurchaseNonConformityIssue =
+  | 'DAMAGED'
+  | 'WRONG_ITEM'
+  | 'MISSING'
+  | 'QUALITY_DEFECT'
+  | 'OTHER';
+
+export type PurchaseNonConformityAction =
+  | 'RETURN_TO_SUPPLIER'
+  | 'CREDIT_NOTE_REQUESTED'
+  | 'ACCEPTED_WITH_DISCOUNT';
+
+export interface PurchaseNonConformity {
+  id: string;
+  purchaseOrderItemId: string;
+  quantityRejected: number;
+  issueType: PurchaseNonConformityIssue;
+  reason: string;
+  actionTaken: PurchaseNonConformityAction;
+  supplierCreditNoteId?: string | null;
+  createdAt: string;
 }
 
 export interface PurchaseOrderHistory {
@@ -711,7 +765,12 @@ export interface PurchaseOrder {
   expectedDeliveryDate: string;
   // Présent uniquement sur les réponses enrichies (vue consolidée SUPER_ADMIN).
   subsidiary?: { id: string; subsidiaryName: string };
+  needRequestId?: string | null;
+  needRequest?: { id: string; title: string } | null;
+  remainderClosedAt?: string | null;
+  remainderCloseReason?: string | null;
   items: PurchaseOrderItem[];
+  nonConformities?: PurchaseNonConformity[];
   totalAmount: number;
   status: PurchaseOrderStatus;
   paymentTerms: PaymentTerms;

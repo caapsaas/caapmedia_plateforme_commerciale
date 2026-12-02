@@ -26,7 +26,7 @@ interface StockMovementsJournalProps {
 }
 
 const StockMovementsJournal: React.FC<StockMovementsJournalProps> = ({ subsidiaryId, readOnly }) => {
-    const { t } = useI18n();
+    const { t, formatCurrency } = useI18n();
     const { hasRole } = useHasRole();
     const [typeFilter, setTypeFilter] = useState<StockMovementType | ''>('');
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -76,6 +76,9 @@ const StockMovementsJournal: React.FC<StockMovementsJournalProps> = ({ subsidiar
                             <th className="px-5 py-3 text-left font-semibold">{t('stockMovements.type')}</th>
                             <th className="px-5 py-3 text-center font-semibold">{t('stockMovements.direction')}</th>
                             <th className="px-5 py-3 text-right font-semibold">{t('stockMovements.quantity')}</th>
+                            <th className="px-5 py-3 text-right font-semibold">{t('stockMovements.unitCost')}</th>
+                            <th className="px-5 py-3 text-right font-semibold">{t('stockMovements.totalCost')}</th>
+                            <th className="px-5 py-3 text-right font-semibold">{t('stockMovements.cmpAfter')}</th>
                             <th className="px-5 py-3 text-left font-semibold">{t('stockMovements.reason')}</th>
                         </tr>
                     </thead>
@@ -83,14 +86,14 @@ const StockMovementsJournal: React.FC<StockMovementsJournalProps> = ({ subsidiar
                         {isLoading ? (
                             Array.from({ length: 5 }).map((_, i) => (
                                 <tr key={i}>
-                                    <td colSpan={6} className="px-5 py-3">
+                                    <td colSpan={9} className="px-5 py-3">
                                         <div className="h-3 bg-slate-100 rounded animate-pulse" style={{ width: `${60 + i * 7}%`, opacity: 1 - i * 0.15 }} />
                                     </td>
                                 </tr>
                             ))
                         ) : movements.length === 0 ? (
                             <tr>
-                                <td colSpan={6}>
+                                <td colSpan={9}>
                                     <EmptyState
                                         icon="stock"
                                         title={t('stockMovements.empty')}
@@ -114,6 +117,15 @@ const StockMovementsJournal: React.FC<StockMovementsJournalProps> = ({ subsidiar
                                     </td>
                                     <td className={`px-5 py-3 text-right font-bold ${isIn ? 'text-green-600' : 'text-red-600'}`}>
                                         {isIn ? '+' : '−'}{movement.quantity}
+                                    </td>
+                                    <td className="px-5 py-3 text-right tabular-nums text-slate-600 text-xs">
+                                        {movement.unitCost != null ? formatCurrency(Number(movement.unitCost)) : '—'}
+                                    </td>
+                                    <td className="px-5 py-3 text-right tabular-nums font-medium text-slate-800 text-xs">
+                                        {movement.totalCost != null ? formatCurrency(Number(movement.totalCost)) : '—'}
+                                    </td>
+                                    <td className="px-5 py-3 text-right tabular-nums text-slate-500 text-xs">
+                                        {movement.cmpAfter != null ? formatCurrency(Number(movement.cmpAfter)) : '—'}
                                     </td>
                                     <td className="px-5 py-3 text-slate-400 text-xs">{movement.reason || '—'}</td>
                                 </tr>

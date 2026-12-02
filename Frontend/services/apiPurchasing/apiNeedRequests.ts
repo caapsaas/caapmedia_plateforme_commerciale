@@ -1,7 +1,19 @@
 import { api } from "../api";
-export type NeedStatus = "PENDING" | "APPROVED" | "REJECTED";
+import { PaymentTerms } from "../../types";
+
+export type NeedStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "PAID"
+  | "CONVERTED_TO_PO"
+  | "CONVERTED_TO_EXPENSE";
+
 export interface NeedRequest {
   payment: NeedRequestPayment | null;
+  expenseRecordId?: string | null;
+  expenseRecord?: { id: string; status: string; amount: string | number; description: string } | null;
+  purchaseOrder?: { id: string; status: string; totalAmount: string | number; supplierName: string } | null;
   id: string;
   title: string;
   description: string;
@@ -31,7 +43,7 @@ export const createNeedRequest = async (
   (await api.post("/purchasing/need-requests", data)).data;
 export const reviewNeedRequest = async (
   id: string,
-  status: Exclude<NeedStatus, "PENDING">,
+  status: "APPROVED" | "REJECTED",
   rejectionReason?: string,
 ): Promise<NeedRequest> =>
   (
@@ -88,3 +100,33 @@ export const payNeedRequest = async (
   data: PayNeedRequest,
 ): Promise<NeedRequest> =>
   (await api.post(`/purchasing/need-requests/${id}/pay`, data)).data;
+
+export interface ConvertNeedToExpensePayload {
+  category: NeedExpenseCategory;
+  amount?: number;
+  description?: string;
+}
+
+export const convertNeedToExpense = async (
+  id: string,
+  data: ConvertNeedToExpensePayload,
+): Promise<NeedRequest> =>
+  (await api.post(`/purchasing/need-requests/${id}/convert-expense`, data)).data;
+
+export interface ConvertNeedToPurchaseOrderPayload {
+  supplierId: string;
+  expectedDeliveryDate: string;
+  paymentTerms?: PaymentTerms;
+  items: Array<{
+    productId: string;
+    quantity: number;
+    purchasePrice: number;
+    purchaseUnitId?: string;
+  }>;
+}
+
+export const convertNeedToPurchaseOrder = async (
+  id: string,
+  data: ConvertNeedToPurchaseOrderPayload,
+): Promise<NeedRequest> =>
+  (await api.post(`/purchasing/need-requests/${id}/convert-purchase-order`, data)).data;

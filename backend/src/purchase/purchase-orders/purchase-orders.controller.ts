@@ -21,7 +21,7 @@ import { RoleGuard } from 'src/common/auth/role/role.guard';
 import { Roles, SuperAdminReadOnly } from 'src/common/auth/role/role.decorator';
 import { UserRole } from '@prisma/client';
 import { FindAllPurchaseOrdersDto } from './dto/find-all-purchase-orders.dto';
-import { ReceiveItemsDto } from './dto/receive-items.dto';
+import { CloseRemainderDto, ReceiveItemsDto } from './dto/receive-items.dto';
 
 @UseGuards(JwtAuthGuard, RoleGuard)
 @Controller('purchasing/purchase-orders')
@@ -67,6 +67,7 @@ export class PurchaseOrdersController {
     UserRole.PURCHASING_MANAGER,
     UserRole.ADMIN,
     UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
   )
   findOne(@Param('id', ParseUUIDPipe) id: string, @Req() req) {
     return this.purchaseOrdersService.findOne(id, req.user);
@@ -114,6 +115,20 @@ export class PurchaseOrdersController {
       receiveItemsDto,
       req.user,
     );
+  }
+
+  @Post(':id/close-remainder')
+  @Roles(
+    UserRole.PURCHASING_MANAGER,
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+  )
+  closeRemainder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CloseRemainderDto,
+    @Req() req,
+  ) {
+    return this.purchaseOrdersService.closeRemainder(id, dto, req.user);
   }
 
   // Paiement d'un bon de commande : voir POST /finance/debts/supplier/:id/pay

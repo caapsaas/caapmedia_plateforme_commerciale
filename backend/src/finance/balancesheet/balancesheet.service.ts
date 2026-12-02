@@ -30,7 +30,7 @@ export class BalancesheetService {
     ] = await Promise.all([
       this.getTreasuryData(subsidiaryId),
       this.getCustomerReceivables(subsidiaryId),
-      Promise.resolve(this.getInventoryValue()),
+      this.getInventoryValue(subsidiaryId),
       this.getEquipmentsValue(subsidiaryId),
       this.getFixedAssetsValue(subsidiaryId),
       this.getUnpaidSupplierDebts(subsidiaryId),
@@ -96,14 +96,16 @@ export class BalancesheetService {
   }
 
   /**
-   * Valorisation des stocks: non applicable car les coûts d'achat ne sont plus stockés sur les produits.
-   * Les prix sont maintenant définis uniquement lors de la création des commandes/ventes par le commercial.
+   * Valorisation réelle des stocks au CMP (ItemStock.totalValue maintenu à
+   * chaque entrée/sortie valorisée dans le module Achats & Stock).
    */
-  getInventoryValue(): number {
-    // Le prix unitaire n'est plus stocké sur l'Item (supprimé du schéma) ;
-    // la valeur monétaire du stock est donc estimée à 0 pour le bilan tant
-    // qu'aucune valorisation n'est définie (coût moyen pondéré ou autre).
-    return 0;
+  async getInventoryValue(subsidiaryId?: string): Promise<number> {
+    if (!this.prisma.itemStock?.aggregate) return 0;
+    const agg = await this.prisma.itemStock.aggregate({
+      where: subsidiaryId ? { subsidiaryId } : {},
+      _sum: { totalValue: true },
+    });
+    return Number(agg._sum.totalValue ?? 0);
   }
 
   async getEquipmentsValue(subsidiaryId?: string): Promise<number> {

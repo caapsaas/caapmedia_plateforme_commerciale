@@ -63,7 +63,8 @@ const ProductOverviewPanel: React.FC<ProductOverviewPanelProps> = ({
   const maxReference = Math.max(item.stock, minThreshold > 0 ? minThreshold * 3 : 100);
   const isOut = item.stock <= 0;
   const isLow = item.minThreshold != null && item.stock < item.minThreshold;
-  const stockValue = item.stock * (item.costPrice ?? 0);
+  const cmpUnit = item.averageCost && item.averageCost > 0 ? item.averageCost : (item.costPrice ?? 0);
+  const stockValue = item.stockValue ?? item.stock * cmpUnit;
   const healthTone: 'rose' | 'amber' | 'emerald' = isOut ? 'rose' : isLow ? 'amber' : 'emerald';
 
   return (
@@ -159,7 +160,12 @@ const ProductOverviewPanel: React.FC<ProductOverviewPanelProps> = ({
                   icon: <Ruler className="h-3.5 w-3.5" />,
                 },
                 {
-                  label: t('stock.costPrice'),
+                  label: t('stock.cmp'),
+                  value: cmpUnit > 0 ? formatCurrency(Number(cmpUnit)) : '—',
+                  icon: <DollarSign className="h-3.5 w-3.5" />,
+                },
+                {
+                  label: t('stock.lastPurchaseCost'),
                   value: item.costPrice != null ? formatCurrency(Number(item.costPrice)) : '—',
                   icon: <DollarSign className="h-3.5 w-3.5" />,
                 },
@@ -188,10 +194,10 @@ const ProductOverviewPanel: React.FC<ProductOverviewPanelProps> = ({
           hint={minThreshold > 0 ? `Seuil alerte : ${minThreshold} ${unitLabel}` : 'Sans seuil mini'}
         />
         <ErpKpiCard
-          label="Valeur immobilisée"
+          label="Valeur immobilisée (CMP)"
           value={formatCurrency(stockValue)}
           tone="sky"
-          hint="Basée sur le dernier prix d'achat"
+          hint="Basée sur le Coût Moyen Pondéré"
         />
         <ErpKpiCard
           label="Mouvements enregistrés"

@@ -719,6 +719,9 @@
   },
   "stock": {
     "costPrice": "Cost Price",
+    "cmp": "Weighted Avg. Cost",
+    "cmpValue": "WAC Valuation",
+    "lastPurchaseCost": "Last Purchase Cost",
     "range": "Range",
     "title": "Stock Management",
     "searchPlaceholder": "Search by name, ID...",
@@ -3239,7 +3242,33 @@
     "status_ORDERED": "Ordered",
     "status_PARTIALLY_RECEIVED": "Partially Received",
     "status_RECEIVED": "Received",
+    "status_CLOSED": "Remainder Closed",
     "status_CANCELLED": "Cancelled",
+    "closeRemainder": "Close Remainder",
+    "closeRemainderConfirm": "Close the remainder of this purchase order? Total amount and unpaid supplier debt will be recalibrated to the actually received quantities.",
+    "closeRemainderReason": "Closure reason",
+    "closeRemainderSuccess": "Purchase order remainder closed.",
+    "nonConformity": {
+      "title": "Non-conformities / Returns",
+      "add": "Report non-conformity",
+      "qty": "Rejected qty",
+      "issueType": "Issue type",
+      "actionTaken": "Decision",
+      "reason": "Detailed reason",
+      "createCreditNote": "Generate supplier credit note",
+      "issues": {
+        "DAMAGED": "Damaged",
+        "WRONG_ITEM": "Wrong item",
+        "MISSING": "Missing / short delivery",
+        "QUALITY_DEFECT": "Quality defect",
+        "OTHER": "Other issue"
+      },
+      "actions": {
+        "RETURN_TO_SUPPLIER": "Return to supplier",
+        "CREDIT_NOTE_REQUESTED": "Credit note requested",
+        "ACCEPTED_WITH_DISCOUNT": "Accepted with discount"
+      }
+    },
     "paymentTerms": "Payment Terms",
     "terms_IMMEDIATE": "Immediate Payment",
     "terms_CREDIT": "Credit",
@@ -3320,8 +3349,12 @@
     "tabs": {
       "levels": "Stock levels",
       "movements": "Movements",
+      "transfers": "Inter-branch transfers",
       "inventory": "Inventory"
     },
+    "unitCost": "Unit cost",
+    "totalCost": "Movement value",
+    "cmpAfter": "WAC after",
     "types": {
       "PURCHASE_RECEIPT": "Purchase receipt",
       "CUSTOMER_RETURN": "Customer return",
@@ -3369,6 +3402,22 @@
       "submit": "Save movement",
       "successTitle": "Movement recorded",
       "successMessage": "Stock has been updated."
+    }
+  },
+  "stockTransfers": {
+    "new": "New inter-branch transfer",
+    "number": "Transfer #",
+    "route": "Route",
+    "quantity": "Quantity",
+    "status": "Status",
+    "receive": "Receive",
+    "dispatch": "Dispatch",
+    "destination": "Destination subsidiary",
+    "empty": "No inter-branch transfers recorded.",
+    "statuses": {
+      "IN_TRANSIT": "In transit",
+      "RECEIVED": "Received",
+      "CANCELLED": "Cancelled"
     }
   },
   "documentHeader": {
@@ -4151,6 +4200,16 @@
     "PENDING": "Pending",
     "APPROVED": "Approved",
     "REJECTED": "Rejected",
+    "PAID": "Paid",
+    "CONVERTED_TO_PO": "Converted to PO",
+    "CONVERTED_TO_EXPENSE": "Converted to Expense",
+    "convertExpense": "Convert to expense",
+    "convertExpenseHint": "Creates an expense record linked to this request and completes its fulfillment.",
+    "convertExpenseSuccess": "Request converted to expense.",
+    "convertPo": "Convert to purchase order",
+    "convertPoSuccess": "Purchase order created from needs request.",
+    "linkedPo": "Linked purchase order",
+    "linkedExpense": "Linked expense",
     "loading": "Loading…",
     "empty": "No needs requests.",
     "retry": "Retry",

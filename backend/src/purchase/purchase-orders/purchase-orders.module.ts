@@ -5,5 +5,6 @@ import { PurchaseOrdersService } from './purchase-orders.service';
 @Module({
   controllers: [PurchaseOrdersController],
   providers: [PurchaseOrdersService],
+  exports: [PurchaseOrdersService],
 })
 export class PurchaseOrdersModule {}

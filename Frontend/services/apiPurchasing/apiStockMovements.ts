@@ -1,5 +1,5 @@
 import { api } from '../api';
-import { StockMovement, StockMovementType } from '../../types/models';
+import { StockMovement, StockMovementType, StockTransfer, StockTransferStatus } from '../../types/models';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 const BASE_URL = '/purchase/stock-movements';
@@ -63,5 +63,39 @@ export interface WithdrawForOrderData {
 
 export const withdrawForOrder = async (withdrawalData: WithdrawForOrderData): Promise<StockMovement[]> => {
     const { data } = await api.post(`${BASE_URL}/withdraw-for-order`, withdrawalData);
+    return data;
+};
+
+const TRANSFERS_URL = '/purchase/stock-transfers';
+
+export interface CreateStockTransferData {
+    itemId: string;
+    destinationSubsidiaryId: string;
+    sourceSubsidiaryId?: string;
+    quantity: number;
+    reason?: string;
+}
+
+export const getStockTransfers = async (params?: {
+    subsidiaryId?: string;
+    itemId?: string;
+    status?: StockTransferStatus;
+}): Promise<StockTransfer[]> => {
+    const { data } = await api.get<StockTransfer[]>(TRANSFERS_URL, { params });
+    return data;
+};
+
+export const dispatchStockTransfer = async (payload: CreateStockTransferData): Promise<StockTransfer> => {
+    const { data } = await api.post<StockTransfer>(TRANSFERS_URL, payload);
+    return data;
+};
+
+export const receiveStockTransfer = async (id: string): Promise<StockTransfer> => {
+    const { data } = await api.post<StockTransfer>(`${TRANSFERS_URL}/${id}/receive`);
+    return data;
+};
+
+export const cancelStockTransfer = async (id: string, reason?: string): Promise<StockTransfer> => {
+    const { data } = await api.post<StockTransfer>(`${TRANSFERS_URL}/${id}/cancel`, { reason });
     return data;
 };

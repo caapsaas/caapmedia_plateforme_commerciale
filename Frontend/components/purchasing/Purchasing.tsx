@@ -11,8 +11,10 @@ import { useI18n } from '../../i18n';
 import { useToast } from '../../context/ToastContext';
 import {
     getPurchaseOrders, getPurchaseOrderById, createPurchaseOrder, receivePurchaseOrderItems,
+    closePurchaseOrderRemainder,
     CreatePurchaseOrderDto, ReceiveItemsDto, FindAllPurchaseOrdersDto, OrderPeriod,
 } from '../../services/apiPurchasing/apiPurchase_order';
+import { Lock } from 'lucide-react';
 import { getSuppliers } from '../../services/apiPurchasing/apiSupplier';
 import { getSubsidiaries } from '../../services/apiCommon/apiSubsidiaries';
 import SelectFilter from '../filters/SelectFilter';
@@ -45,6 +47,7 @@ const PO_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
     [PurchaseOrderStatus.ORDERED]: 'Commandé',
     [PurchaseOrderStatus.PARTIALLY_RECEIVED]: 'Reçu partiel',
     [PurchaseOrderStatus.RECEIVED]: 'Reçu',
+    [PurchaseOrderStatus.CLOSED]: 'Reliquat clôturé',
     [PurchaseOrderStatus.CANCELLED]: 'Annulé',
 };
 
@@ -53,6 +56,7 @@ const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
     [PurchaseOrderStatus.ORDERED]: 'bg-blue-100 text-blue-700',
     [PurchaseOrderStatus.PARTIALLY_RECEIVED]: 'bg-amber-100 text-amber-700',
     [PurchaseOrderStatus.RECEIVED]: 'bg-green-100 text-green-700',
+    [PurchaseOrderStatus.CLOSED]: 'bg-slate-200 text-slate-700',
     [PurchaseOrderStatus.CANCELLED]: 'bg-red-100 text-red-700',
 };
 
@@ -92,10 +96,15 @@ const Purchasing: React.FC = () => {
     const [appliedFilters, setAppliedFilters] = useState<FindAllPurchaseOrdersDto>(initialFilterState);
     const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
     const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null);
-    const [modal, setModal] = useState<'form' | 'details' | 'receive' | 'payment' | 'goodsReceipt' | null>(null);
+    const [modal, setModal] = useState<'form' | 'details' | 'receive' | 'payment' | 'goodsReceipt' | 'closeRemainder' | null>(null);
+    const [closeReason, setCloseReason] = useState('');
 
-    const openModal = (po: PurchaseOrder | null, type: typeof modal) => { setSelectedPO(po); setModal(type); };
-    const closeModal = () => { setSelectedPO(null); setModal(null); };
+    const openModal = (po: PurchaseOrder | null, type: typeof modal) => {
+        setSelectedPO(po);
+        setCloseReason('');
+        setModal(type);
+    };
+    const closeModal = () => { setSelectedPO(null); setCloseReason(''); setModal(null); };
 
     // Filiales (SUPER_ADMIN uniquement)
     const { data: subsidiaries = [] } = useQuery<Subsidiary[]>({
@@ -138,6 +147,17 @@ const Purchasing: React.FC = () => {
             setModal('goodsReceipt');
         },
         onError: () => toast.error('Erreur', 'Impossible d\'enregistrer la réception.'),
+    });
+
+    const { mutate: closeRemainder, isPending: isClosingRemainder } = useMutation({
+        mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+            closePurchaseOrderRemainder(id, reason || 'Clôture du reliquat'),
+        onSuccess: () => {
+            toast.success(t('purchasing.closeRemainderSuccess'), '');
+            invalidate();
+            closeModal();
+        },
+        onError: () => toast.error('Erreur', 'Impossible de clôturer le reliquat.'),
     });
 
     const handleApplyFilters = () => {
@@ -404,11 +424,18 @@ const Purchasing: React.FC = () => {
                                                                     >
                                                                         <div className="flex justify-center items-center gap-1">
                                                                             {canManageOrders && (po.status === PurchaseOrderStatus.ORDERED || po.status === PurchaseOrderStatus.PARTIALLY_RECEIVED) && (
-                                                                                <button onClick={() => openModal(po, 'receive')}
-                                                                                    className="p-2 text-green-600 hover:bg-green-100 rounded-full"
-                                                                                    title={t('purchasing.receiveOrder')}>
-                                                                                    <IconCheck className="h-5 w-5" />
-                                                                                </button>
+                                                                                <>
+                                                                                    <button onClick={() => openModal(po, 'receive')}
+                                                                                        className="p-2 text-green-600 hover:bg-green-100 rounded-full"
+                                                                                        title={t('purchasing.receiveOrder')}>
+                                                                                        <IconCheck className="h-5 w-5" />
+                                                                                    </button>
+                                                                                    <button onClick={() => openModal(po, 'closeRemainder')}
+                                                                                        className="p-2 text-slate-600 hover:bg-slate-200 rounded-full"
+                                                                                        title={t('purchasing.closeRemainder')}>
+                                                                                        <Lock className="h-4 w-4" />
+                                                                                    </button>
+                                                                                </>
                                                                             )}
                                                                             {/* Le paiement (Coffre-fort/Banque) est réservé au SUPER_ADMIN,
                                                                                 comme tout décaissement SAFE/BANQUE (voir Disbursement.tsx). */}
@@ -419,7 +446,7 @@ const Purchasing: React.FC = () => {
                                                                                     <IconCoins className="h-5 w-5" />
                                                                                 </button>
                                                                             )}
-                                                                            {(po.status === PurchaseOrderStatus.PARTIALLY_RECEIVED || po.status === PurchaseOrderStatus.RECEIVED) && (
+                                                                            {(po.status === PurchaseOrderStatus.PARTIALLY_RECEIVED || po.status === PurchaseOrderStatus.RECEIVED || po.status === PurchaseOrderStatus.CLOSED) && (
                                                                                 <button onClick={() => openModal(po, 'goodsReceipt')}
                                                                                     className="p-2 text-blue-600 hover:bg-blue-100 rounded-full"
                                                                                     title={t('purchasing.viewGoodsReceipt')}>
@@ -598,8 +625,41 @@ const Purchasing: React.FC = () => {
                 <ReceiveItemsModal
                     isOpen onClose={closeModal}
                     purchaseOrder={selectedPO}
-                    onReceive={(id, items) => receiveItems({ id, data: { items } })}
+                    onReceive={(id, payload) => receiveItems({ id, data: payload })}
                 />
+            )}
+            {canManageOrders && modal === 'closeRemainder' && selectedPO && (
+                <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4" onClick={closeModal}>
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
+                        <h3 className="text-lg font-bold text-slate-900">{t('purchasing.closeRemainder')}</h3>
+                        <p className="text-sm text-slate-600">{t('purchasing.closeRemainderConfirm')}</p>
+                        <div>
+                            <label className="block text-xs font-medium text-slate-700 mb-1">
+                                {t('purchasing.closeRemainderReason')}
+                            </label>
+                            <input
+                                type="text"
+                                value={closeReason}
+                                onChange={e => setCloseReason(e.target.value)}
+                                placeholder="Ex: Rupture définitive chez le fournisseur"
+                                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={closeModal} className="px-4 py-2 bg-slate-200 text-slate-800 rounded-md hover:bg-slate-300 text-sm">
+                                {t('common.cancel')}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isClosingRemainder}
+                                onClick={() => closeRemainder({ id: selectedPO.id, reason: closeReason.trim() || undefined })}
+                                className="px-4 py-2 bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold rounded-md text-sm disabled:opacity-50"
+                            >
+                                {t('common.confirm')}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
             {canPay && modal === 'payment' && selectedPO && (
                 <PaySupplierDebtModal

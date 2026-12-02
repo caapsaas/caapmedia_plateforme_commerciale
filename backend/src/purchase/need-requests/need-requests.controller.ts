@@ -1,5 +1,10 @@
-import { RoleGuard } from '../../common/auth/role/role.guard';
-import { SuperAdminReadOnly } from '../../common/auth/role/role.decorator';
+import {
+  RoleGuard,
+} from '../../common/auth/role/role.guard';
+import {
+  SUPER_ADMIN_READ_ONLY_KEY,
+  SuperAdminReadOnly,
+} from '../../common/auth/role/role.decorator';
 import { PayNeedRequestDto } from './dto/pay-need-request.dto';
 import {
   Body,
@@ -10,12 +15,15 @@ import {
   Post,
   Query,
   Req,
+  SetMetadata,
   UseGuards,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import {
+  ConvertNeedToExpenseDto,
+  ConvertNeedToPurchaseOrderDto,
   CreateNeedRequestDto,
   ReviewNeedRequestDto,
 } from './dto/need-request.dto';
@@ -59,6 +67,23 @@ export class NeedRequestsController {
   ) {
     return this.service.pay(req.user, id, dto);
   }
+  @Post(':id/convert-expense')
+  convertToExpense(
+    @Req() req: Request & { user: JwtUser },
+    @Param('id') id: string,
+    @Body() dto: ConvertNeedToExpenseDto,
+  ) {
+    return this.service.convertToExpense(req.user, id, dto);
+  }
+  @Post(':id/convert-purchase-order')
+  convertToPurchaseOrder(
+    @Req() req: Request & { user: JwtUser },
+    @Param('id') id: string,
+    @Body() dto: ConvertNeedToPurchaseOrderDto,
+  ) {
+    return this.service.convertToPurchaseOrder(req.user, id, dto);
+  }
+  @SetMetadata(SUPER_ADMIN_READ_ONLY_KEY, false)
   @Patch(':id/review')
   review(
     @Req() req: Request & { user: JwtUser },
