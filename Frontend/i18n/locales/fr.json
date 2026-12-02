@@ -2778,7 +2778,16 @@
       "meetings": "Réunions",
       "tasks": "Tâches"
     },
-    "saveError": "Enregistrement impossible."
+    "saveError": "Enregistrement impossible.",
+    "empty": {
+      "documents": "Aucun document pour le moment. Ajoutez le premier avec « Ajouter un document ».",
+      "vault": "Aucun document accessible à votre niveau de confidentialité.",
+      "versions": "Aucune version enregistrée.",
+      "meetings": "Aucune réunion planifiée.",
+      "tasks": "Aucune tâche en cours.",
+      "participants": "Aucun participant convoqué à cette réunion.",
+      "decisions": "Aucune décision actée pour le moment."
+    }
   },
   "expenses": {
     "modal": {
@@ -4644,6 +4653,10 @@
     "deleteTemplateConfirm": "Supprimer le modèle « {{name}} » ? Les matrices déjà créées sont conservées.",
     "showMatrix": "Afficher la matrice",
     "hideMatrix": "Masquer la matrice",
-    "defaultStep": "Cadrage initial"
+    "defaultStep": "Cadrage initial",
+    "empty": {
+      "projects": "Aucun projet pour le moment.",
+      "templates": "Aucun modèle RACI disponible."
+    }
   }
 }

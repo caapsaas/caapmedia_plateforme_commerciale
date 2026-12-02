@@ -2778,7 +2778,16 @@
       "meetings": "Meetings",
       "tasks": "Tasks"
     },
-    "saveError": "Could not save."
+    "saveError": "Could not save.",
+    "empty": {
+      "documents": "No documents yet. Add the first one with “Add document”.",
+      "vault": "No documents available at your confidentiality level.",
+      "versions": "No versions recorded.",
+      "meetings": "No meetings scheduled.",
+      "tasks": "No open tasks.",
+      "participants": "No participants invited to this meeting.",
+      "decisions": "No decisions recorded yet."
+    }
   },
   "expenses": {
     "modal": {
@@ -4644,6 +4653,10 @@
     "deleteTemplateConfirm": "Delete the “{{name}}” template? Existing matrices are kept.",
     "showMatrix": "Show matrix",
     "hideMatrix": "Hide matrix",
-    "defaultStep": "Initial scoping"
+    "defaultStep": "Initial scoping",
+    "empty": {
+      "projects": "No projects yet.",
+      "templates": "No RACI templates available."
+    }
   }
 }

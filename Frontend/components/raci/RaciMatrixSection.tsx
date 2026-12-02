@@ -144,9 +144,9 @@ const RaciMatrixSection: React.FC<RaciMatrixSectionProps> = ({
     () =>
       assignableUsers.map((u) => ({
         value: u.id,
-        label: `${u.userName}${u.userRole ? ` (${u.userRole})` : ''}`,
+        label: `${u.userName}${u.userRole ? ` (${t(`roles.${u.userRole}`)})` : ''}`,
       })),
-    [assignableUsers],
+    [assignableUsers, t],
   );
 
   const invalidateAllRaci = () => {

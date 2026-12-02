@@ -514,7 +514,7 @@ const MeetingDetailsModal: React.FC<MeetingDetailsModalProps> = ({
                   )}
                 </>
               ) : (
-                <p className="text-sm text-slate-500">{t('common.notAvailable')}</p>
+                <p className="text-sm text-slate-500">{t('secretariat.empty.participants')}</p>
               )}
             </div>
           )}
@@ -568,7 +568,7 @@ const MeetingDetailsModal: React.FC<MeetingDetailsModalProps> = ({
               )}
 
               {(meeting.decisionsJson ?? []).length === 0 ? (
-                <p className="text-sm text-slate-500">{t('common.notAvailable')}</p>
+                <p className="text-sm text-slate-500">{t('secretariat.empty.decisions')}</p>
               ) : (
                 <div className="space-y-2">
                   {(meeting.decisionsJson ?? []).map((dec) => (

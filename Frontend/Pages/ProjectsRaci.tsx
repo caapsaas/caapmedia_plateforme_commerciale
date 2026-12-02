@@ -156,9 +156,9 @@ const ProjectsRaci: React.FC = () => {
     () =>
       users.map((u) => ({
         value: u.id,
-        label: `${u.userName}${u.userRole ? ` (${u.userRole})` : ''}`,
+        label: `${u.userName}${u.userRole ? ` (${t(`roles.${u.userRole}`)})` : ''}`,
       })),
-    [users],
+    [users, t],
   );
 
   const projectPages = useClientPagination(projects);
@@ -314,7 +314,7 @@ const ProjectsRaci: React.FC = () => {
                 <EmptyState
                   icon="document"
                   title={t('raci.tabs.projects')}
-                  description={t('common.notAvailable')}
+                  description={t('raci.empty.projects')}
                 />
               </div>
             ) : (
@@ -563,7 +563,7 @@ const ProjectsRaci: React.FC = () => {
             <div className="h-40 rounded-lg bg-white border animate-pulse" />
           ) : templates.length === 0 ? (
             <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] p-6 text-center text-sm text-slate-500">
-              {t('common.notAvailable')}
+              {t('raci.empty.templates')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -579,7 +579,7 @@ const ProjectsRaci: React.FC = () => {
                         {tpl.category} · {t(tpl.subsidiaryId ? 'raci.scope.subsidiary' : 'raci.scope.global')}
                       </p>
                     </div>
-                    {canDeleteTemplates && (
+                    {canDeleteTemplates && (isSuperAdmin || tpl.subsidiaryId === user?.subsidiaryId) && (
                       <button
                         type="button"
                         onClick={() => setDeletingTemplate(tpl)}

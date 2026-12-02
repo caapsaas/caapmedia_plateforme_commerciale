@@ -276,7 +276,7 @@ const DocumentManagement: React.FC<DocumentManagementProps> = ({ subsidiary, can
                         ) : documents.length === 0 ? (
                             <tr>
                                 <td colSpan={6}>
-                                    <EmptyState icon="document" title={t('secretariat.documents.title')} description={t('common.notAvailable')} />
+                                    <EmptyState icon="document" title={t('secretariat.documents.title')} description={t(viewMode === 'vault' ? 'secretariat.empty.vault' : 'secretariat.empty.documents')} />
                                 </td>
                             </tr>
                         ) : documents.map((doc) => {
@@ -372,7 +372,7 @@ const DocumentManagement: React.FC<DocumentManagementProps> = ({ subsidiary, can
                             {isLoadingVersions ? (
                                 <div className="h-20 rounded bg-slate-100 animate-pulse" />
                             ) : versions.length === 0 ? (
-                                <p className="text-xs text-slate-400">{t('common.notAvailable')}</p>
+                                <p className="text-xs text-slate-400">{t('secretariat.empty.versions')}</p>
                             ) : (
                                 <ul className="divide-y divide-slate-100">
                                     {versions.map((v) => (

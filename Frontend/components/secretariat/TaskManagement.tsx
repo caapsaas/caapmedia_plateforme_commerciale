@@ -197,7 +197,7 @@ const TaskManagement: React.FC<TaskManagementProps> = ({ subsidiary, canEdit, em
                         ) : tasks.length === 0 ? (
                             <tr>
                                 <td colSpan={5}>
-                                    <EmptyState icon="document" title={t('secretariat.tasks.title')} description={t('common.notAvailable')} />
+                                    <EmptyState icon="document" title={t('secretariat.tasks.title')} description={t('secretariat.empty.tasks')} />
                                 </td>
                             </tr>
                         ) : tasks.map((task) => (

@@ -1271,6 +1271,8 @@ export class RaciService {
     const steps = await this.prisma.raciStep.findMany({
       where: {
         matrix: scopeWhere,
+        // « Mes actions » : une étape approuvée n'attend plus rien.
+        status: { not: RaciStepStatus.APPROVED },
         assignments: {
           some: {
             OR: [{ userId: user.id }, { delegatedToUserId: user.id }],

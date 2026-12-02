@@ -215,7 +215,7 @@ const formatTime = (isoString?: string | Date) => {
                         ) : meetings.length === 0 ? (
                             <tr>
                                 <td colSpan={5}>
-                                    <EmptyState icon="document" title={t('secretariat.meetings.title')} description={t('common.notAvailable')} />
+                                    <EmptyState icon="document" title={t('secretariat.meetings.title')} description={t('secretariat.empty.meetings')} />
                                 </td>
                             </tr>
                         ) : meetings.map((meeting) => (
@@ -229,10 +229,10 @@ const formatTime = (isoString?: string | Date) => {
                                     <button onClick={() => handleOpenViewModal(meeting)} className="p-2 text-slate-500 hover:text-green-600 hover:bg-green-100 rounded-full transition-colors" aria-label={t('common.view')}>
                                         <IconEye className="h-5 w-5" />
                                     </button>
-                                    {canEdit && (<button onClick={() => handleOpenEditModal(meeting)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
+                                    {canEdit && meeting.pvStatus !== 'LOCKED' && (<button onClick={() => handleOpenEditModal(meeting)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-full transition-colors" aria-label={t('common.edit')}>
                                         <IconEdit className="h-5 w-5" />
                                     </button>)}
-                                    {canEdit && (<button onClick={() => handleOpenDeleteModal(meeting)} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors" aria-label={t('common.delete')}>
+                                    {canEdit && meeting.pvStatus !== 'LOCKED' && (<button onClick={() => handleOpenDeleteModal(meeting)} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors" aria-label={t('common.delete')}>
                                         <IconDelete className="h-5 w-5" />
                                     </button>)}
                                 </td>
