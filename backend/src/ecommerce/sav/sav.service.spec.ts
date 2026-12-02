@@ -8,7 +8,7 @@ import {
   SavTicketStatus,
   UserRole,
 } from '@prisma/client';
-import { SystemAuditService } from '../../common/audit/system-audit.service';
+import { SystemAuditService as AuditSvc } from '../../common/audit/system-audit.service';
 import type { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { SavService } from './sav.service';
@@ -37,7 +37,7 @@ describe('SavService (Lot 4 — SAV & Réimpression)', () => {
     };
     const service = new SavService(
       prismaMock as unknown as PrismaService,
-      { log: jest.fn() } as unknown as SystemAuditService,
+      { log: jest.fn() } as unknown as AuditSvc,
     );
 
     await expect(
@@ -49,6 +49,23 @@ describe('SavService (Lot 4 — SAV & Réimpression)', () => {
         },
         user,
       ),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('rejects a ticket only through the dedicated reject action', async () => {
+    const service = new SavService(
+      {
+        afterSalesTicket: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'SAV-1',
+            status: SavTicketStatus.OPEN,
+          }),
+        },
+      } as unknown as PrismaService,
+      { log: jest.fn() } as unknown as AuditSvc,
+    );
+    await expect(
+      service.advance('SAV-1', { status: SavTicketStatus.REJECTED }, user),
     ).rejects.toThrow(ConflictException);
   });
 
@@ -74,7 +91,9 @@ describe('SavService (Lot 4 — SAV & Réimpression)', () => {
           subsidiaryId: 'sub-1',
           status: SavTicketStatus.CLOSED,
         }),
-        count: jest.fn().mockResolvedValue(6),
+        count: jest.fn(({ where }: { where?: { orderId?: string } }) =>
+          Promise.resolve(where?.orderId ? 0 : 6),
+        ),
       },
       order: {
         update: jest.fn(),
@@ -99,23 +118,35 @@ describe('SavService (Lot 4 — SAV & Réimpression)', () => {
         }),
       },
       afterSalesTicket: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'SAV-1',
-          ticketNumber: 'SAV-DLA-2026-0007',
-          orderId: 'ORD-1',
-          subsidiaryId: 'sub-1',
-          status: SavTicketStatus.READY_FOR_DELIVERY,
-          reprintProductionStatus: ProductionStatus.PRINTING,
-          notes: null,
-          resolvedAt: null,
-        }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: 'SAV-1',
+            ticketNumber: 'SAV-DLA-2026-0007',
+            orderId: 'ORD-1',
+            subsidiaryId: 'sub-1',
+            status: SavTicketStatus.IN_REPRINT,
+            reprintProductionStatus: ProductionStatus.PRINTING,
+            notes: null,
+            resolvedAt: null,
+          })
+          .mockResolvedValueOnce({
+            id: 'SAV-1',
+            ticketNumber: 'SAV-DLA-2026-0007',
+            orderId: 'ORD-1',
+            subsidiaryId: 'sub-1',
+            status: SavTicketStatus.READY_FOR_DELIVERY,
+            reprintProductionStatus: ProductionStatus.READY_FOR_DELIVERY,
+            notes: null,
+            resolvedAt: null,
+          }),
       },
       $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(txMock)),
     };
 
     const service = new SavService(
       prismaMock as unknown as PrismaService,
-      { log: jest.fn() } as unknown as SystemAuditService,
+      { log: jest.fn() } as unknown as AuditSvc,
     );
 
     const created = await service.create(
@@ -133,11 +164,12 @@ describe('SavService (Lot 4 — SAV & Réimpression)', () => {
       data: { status: OrderStatus.SAV },
     });
 
-    // Plus aucun autre dossier ouvert : la commande payée est reclôturée.
-    txMock.afterSalesTicket.count.mockResolvedValue(0);
-    await expect(
-      service.advance('SAV-1', { status: SavTicketStatus.REJECTED }, user),
-    ).rejects.toThrow(ConflictException);
+    await service.advance(
+      'SAV-1',
+      { status: SavTicketStatus.READY_FOR_DELIVERY },
+      user,
+    );
+
     await service.advance('SAV-1', { status: SavTicketStatus.CLOSED }, user);
     expect(txMock.order.update).toHaveBeenLastCalledWith({
       where: { id: 'ORD-1' },
