@@ -11,6 +11,7 @@ import { AccountingSharedModule } from './shared/accounting-shared.module';
 import { ImmobilisationsModule } from './immobilisations/immobilisations.module';
 import { LettrageModule } from './lettrage/lettrage.module';
 import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliation.module';
+import { YearEndClosingModule } from './closing/year-end-closing.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliat
     ImmobilisationsModule,
     LettrageModule,
     BankReconciliationModule,
+    YearEndClosingModule,
   ],
   exports: [
     JournalizationModule,

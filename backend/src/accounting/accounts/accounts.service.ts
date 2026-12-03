@@ -131,6 +131,12 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
     class: 4,
   },
   {
+    num: '465000',
+    name: 'Associés — Dividendes à payer',
+    type: 'LIABILITY',
+    class: 4,
+  },
+  {
     num: '462000',
     name: "Créances sur cessions d'immobilisations",
     type: 'ASSET',
