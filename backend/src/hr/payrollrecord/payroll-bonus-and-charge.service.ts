@@ -1103,19 +1103,8 @@ export class PayrollBonusAndChargeService {
         },
       });
 
-      // Enqueue l'intention comptable (atomique avec la création)
-      await this.outbox.enqueue(tx, {
-        eventType: 'CHARGE_PAYMENT_ENTRY',
-        subsidiaryId,
-        payload: {
-          userId: 'system',
-          operationDate: new Date().toISOString(),
-          amount: salaryAmount,
-          description: `Charge salaire ${paymentMethod} - ${month}`,
-          sourceId: created.id,
-        },
-      });
-
+      // Pas d'écriture ici : la dette de salaire naît de la fiche de paie et
+      // seul le paiement effectif de cette charge est comptabilisé.
       return created;
     });
 

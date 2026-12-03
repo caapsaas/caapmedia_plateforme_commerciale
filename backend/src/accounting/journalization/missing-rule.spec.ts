@@ -1,4 +1,7 @@
-import { JournalizationService } from './journalization.service';
+import {
+  JournalizationService,
+  OperationSource,
+} from './journalization.service';
 
 type Dependencies = ConstructorParameters<typeof JournalizationService>;
 
@@ -22,11 +25,11 @@ describe('Journalization without an accounting rule', () => {
         userId: 'u',
         operationDate: new Date(),
         amount: 1000,
-        description: 'Paie',
-        sourceType: 'PAYROLL_ACCRUAL',
+        description: 'Opération',
+        sourceType: 'UNKNOWN_OPERATION' as OperationSource,
         sourceId: 'payroll',
       }),
-    ).rejects.toThrow('PAYROLL_ACCRUAL');
+    ).rejects.toThrow('UNKNOWN_OPERATION');
     expect(createAutomaticEntry).not.toHaveBeenCalled();
   });
 });

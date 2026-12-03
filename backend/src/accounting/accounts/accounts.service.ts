@@ -98,6 +98,12 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
   },
   {
     num: '421000',
+    name: 'Personnel — Avances et acomptes',
+    type: 'ASSET',
+    class: 4,
+  },
+  {
+    num: '422000',
     name: 'Personnel — Rémunérations dues',
     type: 'LIABILITY',
     class: 4,
@@ -110,7 +116,7 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
   },
   {
     num: '431000',
-    name: 'Sécurité sociale — Cotisations (CNSS)',
+    name: 'CNPS — Cotisations sociales',
     type: 'LIABILITY',
     class: 4,
   },
@@ -147,8 +153,14 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
     class: 4,
   },
   {
+    num: '447200',
+    name: 'État — IRPP et CAC retenus sur salaires',
+    type: 'LIABILITY',
+    class: 4,
+  },
+  {
     num: '447300',
-    name: 'État — TPA à verser',
+    name: 'État — CFC et FNE à verser',
     type: 'LIABILITY',
     class: 4,
   },
@@ -306,6 +318,25 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
   },
   { num: '659000', name: 'Charges diverses', type: 'EXPENSE', class: 6 },
   { num: '661000', name: 'Intérêts sur emprunts', type: 'EXPENSE', class: 6 },
+  { num: '631800', name: 'Frais bancaires', type: 'EXPENSE', class: 6 },
+  {
+    num: '647100',
+    name: 'Pénalités et amendes fiscales',
+    type: 'EXPENSE',
+    class: 6,
+  },
+  {
+    num: '661100',
+    name: 'Salaires et appointements',
+    type: 'EXPENSE',
+    class: 6,
+  },
+  {
+    num: '664100',
+    name: 'Charges sociales patronales',
+    type: 'EXPENSE',
+    class: 6,
+  },
   {
     num: '671000',
     name: "Valeurs comptables des cessions d'actif",
