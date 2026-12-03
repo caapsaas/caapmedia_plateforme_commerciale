@@ -32,6 +32,9 @@ import { ID_PREFIXES } from '../../common/constants/id-prefixes.const';
  * - Écritures comptables automatiques (via JournalizationService)
  * - Audit trail complet
  */
+const CNPS_DUE_DAY = 7;
+const DGI_DUE_DAY = 15;
+
 @Injectable()
 export class PayrollBonusAndChargeService {
   private readonly logger = new Logger(PayrollBonusAndChargeService.name);
@@ -1290,27 +1293,11 @@ export class PayrollBonusAndChargeService {
     return bonusType.id;
   }
 
-  private calculateDueDate(chargeType: string, month: string): Date {
-    const [year, monthNum] = month.split('-');
-    const nextMonthDate = new Date(parseInt(year), parseInt(monthNum), 1);
-    nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
-
-    switch (chargeType) {
-      case 'CNPS':
-        nextMonthDate.setDate(7);
-        break;
-      case 'IRPP':
-      case 'CAC':
-        nextMonthDate.setDate(15);
-        break;
-      case 'CFC':
-      case 'FNE':
-        nextMonthDate.setDate(0);
-        break;
-      default:
-        nextMonthDate.setDate(0);
-    }
-
-    return nextMonthDate;
+  /** Échéance au mois M+1 : le 7 pour la CNPS, le 15 pour les impôts DGI. */
+  calculateDueDate(chargeType: string, month: string): Date {
+    const [year, monthNum] = month.split('-').map(Number);
+    const day = chargeType === 'CNPS' ? CNPS_DUE_DAY : DGI_DUE_DAY;
+    // Le mois JavaScript commence à 0 : `monthNum` désigne déjà le mois suivant.
+    return new Date(year, monthNum, day);
   }
 }

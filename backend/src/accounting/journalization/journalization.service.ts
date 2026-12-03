@@ -598,7 +598,11 @@ export class JournalizationService {
       }
 
       default:
-        return { journalCode: 'JOD', lines: [] };
+        // Sans règle comptable, l'événement doit rester en échec dans l'outbox
+        // plutôt que d'être marqué traité sans aucune écriture.
+        throw new Error(
+          `Aucune règle de journalisation pour ${ctx.sourceType} : écriture non générée.`,
+        );
     }
   }
 }
