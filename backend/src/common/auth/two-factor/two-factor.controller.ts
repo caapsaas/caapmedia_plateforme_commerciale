@@ -17,6 +17,7 @@ import { IsOptional, IsString, MinLength } from 'class-validator';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../utils/prisma/prisma.service';
 import { JwtAuthGuard } from '../jwt/jwt.guard';
+import { AuthenticatedOnly, Public } from '../role/role.decorator';
 import { TwoFactorService } from './two-factor.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthAuditService } from '../auth/auth-audit.service';
@@ -66,6 +67,7 @@ export class TwoFactorController {
    * que l'utilisateur a bien scanne le QR code (sinon un secret jamais
    * confirme pourrait verrouiller le compte).
    */
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Post('setup')
   async setup(@Request() req) {
@@ -97,6 +99,7 @@ export class TwoFactorController {
    * visibles, seul leur hash est conserve ensuite.
    */
   @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Post('verify')
   async verify(@Request() req, @Body() dto: TwoFactorCodeDto) {
@@ -139,6 +142,7 @@ export class TwoFactorController {
    * confirmation car cela reduit la securite du compte).
    */
   @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Post('disable')
   async disable(@Request() req, @Body() dto: TwoFactorDisableDto) {
@@ -181,6 +185,7 @@ export class TwoFactorController {
    * secours contre une session complete (cookies httpOnly).
    */
   @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Public()
   @Post('login')
   async login(
     @Body() dto: TwoFactorLoginDto,

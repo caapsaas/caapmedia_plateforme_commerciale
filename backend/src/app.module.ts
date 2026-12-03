@@ -1,6 +1,6 @@
 import { PrivateDocumentsModule } from './common/private-documents/private-documents.module';
 import { NeedRequestsModule } from './purchase/need-requests/need-requests.module';
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -10,6 +10,9 @@ import { AuthModule } from './common/auth/auth.module';
 import { SubsidiariesModule } from './common/subsidiaries/subsidiaries.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard } from './common/auth/jwt/jwt.guard';
+import { RoleGuard } from './common/auth/role/role.guard';
+import { RbacContextMiddleware } from './common/auth/rbac.middleware';
 import { ProductsModule } from './ecommerce/products/products.module';
 import { SecretariatModule } from './secretariat/secretariat.module';
 import { HrModule } from './hr/hr.module';
@@ -86,6 +89,14 @@ import { RaciModule } from './raci/raci.module';
     // guard applique globalement, aucune limite n'est jamais appliquee
     // (@Throttle() sur une route n'a d'effet que si ce guard tourne).
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // Verrouillage RBAC global par défaut : toute route requiert JWT + rôle
+    // explicite (@Roles/@AuthenticatedOnly), sauf @Public() ou @CustomerAuth().
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RoleGuard },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RbacContextMiddleware).forRoutes('*');
+  }
+}

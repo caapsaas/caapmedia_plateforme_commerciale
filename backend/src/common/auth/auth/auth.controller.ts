@@ -18,7 +18,7 @@ import { AuthService } from './auth.service';
 import { AuthAuditService } from './auth-audit.service';
 import { JwtAuthGuard } from '../jwt/jwt.guard';
 import { RoleGuard } from '../role/role.guard';
-import { Roles } from '../role/role.decorator';
+import { AuthenticatedOnly, Public, Roles } from '../role/role.decorator';
 import { SetMetadata } from '@nestjs/common';
 import {
   IsString,
@@ -210,6 +210,7 @@ export class AuthController {
 
   // Limite plus stricte que le throttle global (10/60s) pour freiner le
   // bruteforce de mot de passe - une IP ne peut tenter que 5 logins/minute.
+  @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')
   async login(
@@ -264,6 +265,7 @@ export class AuthController {
    * en JS) est envoye automatiquement par le navigateur sur cette route
    * (path restreint a /api-caapmedia/auth, voir cookie.util.ts).
    */
+  @Public()
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('refresh')
   async refresh(@Request() req, @Res({ passthrough: true }) res: Response) {
@@ -290,6 +292,7 @@ export class AuthController {
 
   // Limite basse: cet endpoint envoie un email et peut servir a enumerer les
   // comptes existants, en plus du cout d'envoi.
+  @Public()
   @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('forgot-password')
   async forgotPassword(@Body() dto: ForgotPasswordDto, @Request() req) {
@@ -302,6 +305,7 @@ export class AuthController {
     return result;
   }
 
+  @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('reset-password')
   async resetPassword(@Body() dto: ResetPasswordDto) {
@@ -312,12 +316,14 @@ export class AuthController {
    * Change le role actif d'un utilisateur multi-role. Effectif immediatement
    * (pas de re-emission de token requise, voir auth.service.ts::switchRole).
    */
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Post('switch-role')
   async switchRole(@Body() dto: SwitchRoleDto, @Request() req) {
     return this.authService.switchRole(req.user.id, dto.role);
   }
 
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Post('switch-subsidiary')
   async switchSubsidiary(@Body() dto: SwitchSubsidiaryDto, @Request() req) {
@@ -355,6 +361,7 @@ export class AuthController {
     );
   }
 
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Get('Userprofile')
   async getProfileUser(@Request() req) {
@@ -439,6 +446,7 @@ export class AuthController {
     return this.authAuditService.findMany(query);
   }
 
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Post('logout')
   async logout(@Request() req, @Res({ passthrough: true }) res: Response) {
@@ -454,6 +462,7 @@ export class AuthController {
     return result;
   }
 
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   @Get('profile')
   async getProfile(@Request() req) {
