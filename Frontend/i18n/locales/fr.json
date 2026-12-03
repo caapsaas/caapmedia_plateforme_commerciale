@@ -4717,5 +4717,112 @@
       "projects": "Aucun projet pour le moment.",
       "templates": "Aucun modèle RACI disponible."
     }
+  },
+  "ordersWorkspace": {
+    "title": "Gestion des commandes",
+    "subtitle": "Suivez les commandes, l'avancement atelier et les justificatifs délivrés au fil du workflow.",
+    "exportCsv": "Exporter CSV",
+    "viewReports": "Voir rapports",
+    "newOrder": "Nouvelle commande",
+    "backToOrders": "Retour aux commandes",
+    "allOrders": "Toutes les commandes",
+    "searchPlaceholder": "Rechercher client, N° commande, produit...",
+    "moreFilters": "Plus de filtres",
+    "resetFilters": "Réinitialiser",
+    "kpi": {
+      "total": "Total commandes",
+      "pendingPayment": "Paiement en attente",
+      "inProduction": "En production",
+      "readyDelivery": "Prêtes / En livraison",
+      "delivered": "Livrées & clôturées",
+      "cancelled": "Annulées",
+      "withCredit": "Remises & avoirs",
+      "pendingReview": "À valider / Révision"
+    },
+    "columns": {
+      "productAndClient": "Article & Client",
+      "orderId": "N° Commande",
+      "channel": "Canal / Catégorie",
+      "qty": "Qté",
+      "amount": "Montant TTC",
+      "date": "Date",
+      "status": "Statut",
+      "action": "Action"
+    },
+    "channels": {
+      "MANUAL": "Saisie commerciale",
+      "WEB_ORDER": "Boutique en ligne",
+      "QUOTE_REQUEST": "Devis converti"
+    },
+    "actions": {
+      "inspect": "Ouvrir le dossier & justificatifs",
+      "workflowHeading": "Avancement du workflow",
+      "documentsHeading": "Justificatifs disponibles",
+      "markReadyDelivery": "Marquer prête à livrer",
+      "viewReceipts": "Consulter les reçus de paiement"
+    }
+  },
+  "ordersFlow": {
+    "deliveryNoteAuto": "Génère automatiquement le bordereau de livraison",
+    "cancelReasonPlaceholder": "Précisez le motif d'annulation ou de rejet…",
+    "receiptKinds": {
+      "ACOMPTE": "Acompte",
+      "PARTIEL": "Paiement partiel",
+      "SOLDE": "Solde final"
+    },
+    "stepDone": "Étape validée",
+    "stepDoneDetail": "La commande a avancé dans le workflow.",
+    "receiptDownloadError": "Impossible de télécharger le reçu PDF.",
+    "nextActions": "Actions suivantes du workflow",
+    "currentState": "État actuel :",
+    "validating": "Validation…",
+    "markReady": "Marquer prête à livrer",
+    "documentsTitle": "Justificatifs et documents de la commande",
+    "purchaseOrderHint": "Engagement commercial généré à la création de la commande.",
+    "purchaseOrderCancelled": "Indisponible : commande annulée.",
+    "openPurchaseOrder": "Ouvrir le BDC",
+    "locked": "Verrouillé",
+    "receiptsTitle": "Reçus d’encaissement ({{count}})",
+    "receiptsHint": "Un reçu officiel numéroté est délivré après chaque versement enregistré en caisse.",
+    "noReceipts": "Aucun versement enregistré pour le moment.",
+    "paid": "Versé :",
+    "remainingAfter": "Reste après versement :",
+    "receiptPdf": "Reçu PDF",
+    "invoiceTitle": "Facture définitive et avoirs",
+    "invoiceHint": "Document fiscal officiel de facturation client et avoirs éventuels.",
+    "deliveryNoteHint": "{{count}} livraison(s) enregistrée(s) : preuve de remise au client.",
+    "deliveryNoteLocked": "Délivré uniquement après l’enregistrement d’une livraison.",
+    "openDeliveryNote": "Ouvrir le BL",
+    "awaitingDelivery": "En attente de livraison",
+    "csv": {
+      "id": "ID commande",
+      "date": "Date",
+      "customer": "Client",
+      "items": "Articles",
+      "quantity": "Quantité totale",
+      "total": "Montant TTC (FCFA)",
+      "paid": "Montant payé (FCFA)",
+      "paymentStatus": "Statut paiement",
+      "orderStatus": "Statut commande"
+    },
+    "updateError": "Erreur de mise à jour",
+    "created": "Commande créée",
+    "createdDetail": "Le bon de commande officiel est prêt.",
+    "paused": "En pause atelier",
+    "period": "Période",
+    "periods": {
+      "all_time": "Toutes les dates",
+      "last_7_days": "7 derniers jours",
+      "last_30_days": "30 derniers jours",
+      "this_month": "Ce mois-ci",
+      "last_month": "Mois dernier",
+      "this_year": "Cette année",
+      "custom": "Période personnalisée"
+    },
+    "advancedFilters": "Filtres avancés",
+    "from": "Du",
+    "to": "Au",
+    "customerOrder": "Commande client",
+    "manualEntry": "Saisie commerciale"
   }
 }
