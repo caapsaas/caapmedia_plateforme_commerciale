@@ -58,8 +58,12 @@ const details = {
       },
     },
   },
-  expenseRecord: { select: { id: true, status: true, amount: true, description: true } },
-  purchaseOrder: { select: { id: true, status: true, totalAmount: true, supplierName: true } },
+  expenseRecord: {
+    select: { id: true, status: true, amount: true, description: true },
+  },
+  purchaseOrder: {
+    select: { id: true, status: true, totalAmount: true, supplierName: true },
+  },
   requester: { select: { id: true, userName: true } },
   reviewer: { select: { id: true, userName: true } },
   subsidiary: { select: { id: true, subsidiaryName: true } },
@@ -444,7 +448,8 @@ export class NeedRequestsService {
         data: {
           expenseDate: new Date(),
           description:
-            dto.description?.trim() || `${request.title} — ${request.description}`,
+            dto.description?.trim() ||
+            `${request.title} — ${request.description}`,
           amount,
           subsidiaryId: request.subsidiaryId,
           category: dto.category,
@@ -457,7 +462,11 @@ export class NeedRequestsService {
       });
 
       const cas = await tx.needRequest.updateMany({
-        where: { id, status: NeedRequestStatus.APPROVED, expenseRecordId: null },
+        where: {
+          id,
+          status: NeedRequestStatus.APPROVED,
+          expenseRecordId: null,
+        },
         data: {
           status: NeedRequestStatus.CONVERTED_TO_EXPENSE,
           expenseRecordId: expense.id,
@@ -555,7 +564,9 @@ export class NeedRequestsService {
         where: { id: dto.supplierId },
       });
       if (!supplier || supplier.subsidiaryId !== request.subsidiaryId) {
-        throw new NotFoundException('Fournisseur introuvable dans cette filiale.');
+        throw new NotFoundException(
+          'Fournisseur introuvable dans cette filiale.',
+        );
       }
 
       const productIds = dto.items.map((i) => i.productId);

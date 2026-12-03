@@ -16,11 +16,11 @@ describe('Order production validation', () => {
         productId: 'PRD-123',
         quantity: 1,
         unitPrice: 120,
-      productionSummary: {
-        totalProductionCost: 100,
-        marginPercent: 150,
-        finalPrice: 250,
-      },
+        productionSummary: {
+          totalProductionCost: 100,
+          marginPercent: 150,
+          finalPrice: 250,
+        },
         productionSteps: [
           {
             equipmentId: 'EQP-123',

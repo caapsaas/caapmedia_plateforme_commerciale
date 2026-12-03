@@ -5,7 +5,11 @@ import {
   PeriodFilter,
 } from '../analytics/dto/period-filter.dto';
 import { Prisma, User, OpportunityStage } from '@prisma/client';
-import { endOfDateInput, lastCalendarDays, startOfDateInput } from 'src/common/utils/date-period.util';
+import {
+  endOfDateInput,
+  lastCalendarDays,
+  startOfDateInput,
+} from 'src/common/utils/date-period.util';
 import {
   startOfMonth,
   endOfMonth,
@@ -60,7 +64,10 @@ export class FinancesStatsService {
             'Pour une période personnalisée, les dates de début et de fin sont requises.',
           );
         }
-        dateFilter = { gte: startOfDateInput(startDate), lte: endOfDateInput(endDate) };
+        dateFilter = {
+          gte: startOfDateInput(startDate),
+          lte: endOfDateInput(endDate),
+        };
         break;
       case PeriodFilter.ALL_TIME:
       default:

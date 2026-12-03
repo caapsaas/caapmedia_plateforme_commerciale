@@ -137,11 +137,21 @@ export class PayrollRecordController {
    */
   @Get('by-employee/:employeeId')
   @Roles('HR_MANAGER', 'ADMIN')
-  async findByEmployee(@Param('employeeId') employeeId: string, @Request() req: any) {
+  async findByEmployee(
+    @Param('employeeId') employeeId: string,
+    @Request() req: any,
+  ) {
     // Pas de ParseUUIDPipe : les IDs du projet ne sont pas des UUID
-    const employee = await this.payrollRecordService.findEmployeeForScope(employeeId);
-    assertSubsidiaryAccess(employee.subsidiaryId, resolveScopeContext(req.user));
-    return this.payrollRecordService.findByEmployee(employeeId, employee.subsidiaryId);
+    const employee =
+      await this.payrollRecordService.findEmployeeForScope(employeeId);
+    assertSubsidiaryAccess(
+      employee.subsidiaryId,
+      resolveScopeContext(req.user),
+    );
+    return this.payrollRecordService.findByEmployee(
+      employeeId,
+      employee.subsidiaryId,
+    );
   }
 
   /** GET /hr/payroll-records/payment-summary?month=YYYY-MM */
@@ -503,7 +513,8 @@ export class PayrollRecordController {
     @Body() dto: RecordChargePaymentDto,
     @Request() req: any,
   ) {
-    const subsidiaryId = await this.bonusAndChargeService.getChargeSubsidiaryId(chargePaymentId);
+    const subsidiaryId =
+      await this.bonusAndChargeService.getChargeSubsidiaryId(chargePaymentId);
     assertSubsidiaryAccess(subsidiaryId, resolveScopeContext(req.user));
     return this.bonusAndChargeService.recordChargePayment(
       chargePaymentId,
@@ -514,7 +525,8 @@ export class PayrollRecordController {
   }
 
   private async assertBonusScope(bonusId: string, user: any): Promise<void> {
-    const subsidiaryId = await this.bonusAndChargeService.getBonusSubsidiaryId(bonusId);
+    const subsidiaryId =
+      await this.bonusAndChargeService.getBonusSubsidiaryId(bonusId);
     assertSubsidiaryAccess(subsidiaryId, resolveScopeContext(user));
   }
 

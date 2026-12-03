@@ -81,7 +81,10 @@ export class NotificationsService {
     contactId: string,
     payload: Omit<NotifyPayload, 'targetRole'>,
   ) {
-    const notification = await this.createClientNotification(contactId, payload);
+    const notification = await this.createClientNotification(
+      contactId,
+      payload,
+    );
     this.publish(notification);
     return notification;
   }

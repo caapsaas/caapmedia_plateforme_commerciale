@@ -535,7 +535,9 @@ export class EmployeeService {
     operation: 'set' | 'add' | 'subtract' = 'set',
   ) {
     if (!Number.isInteger(days) || days < 0) {
-      throw new BadRequestException('Le nombre de jours doit être un entier positif ou nul.');
+      throw new BadRequestException(
+        'Le nombre de jours doit être un entier positif ou nul.',
+      );
     }
     if (!['set', 'add', 'subtract'].includes(operation)) {
       throw new BadRequestException('Opération de solde de congé invalide.');
@@ -626,7 +628,9 @@ export class EmployeeService {
       for (const [key, leaveType] of leaveTypes) {
         const days = leaveBalance[key] ?? 0;
         if (!Number.isInteger(days) || days < 0) {
-          throw new BadRequestException('Les soldes de congés doivent être des entiers positifs ou nuls.');
+          throw new BadRequestException(
+            'Les soldes de congés doivent être des entiers positifs ou nuls.',
+          );
         }
         await prisma.employeeLeaveBalance.upsert({
           where: { employeeId_leaveType: { employeeId, leaveType } },
@@ -677,7 +681,9 @@ export class EmployeeService {
       throw new BadRequestException('Les dates de congé sont invalides.');
     }
     if (!Number.isInteger(days) || days < 1) {
-      throw new BadRequestException('La durée doit être un nombre entier de jours ouvrables.');
+      throw new BadRequestException(
+        'La durée doit être un nombre entier de jours ouvrables.',
+      );
     }
 
     return this.prisma.$transaction(async (prisma) => {

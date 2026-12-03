@@ -147,7 +147,9 @@ export class AbsenceRecordService {
       uniqueDays.length === 0 ||
       uniqueDays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)
     ) {
-      throw new BadRequestException('Les jours travaillés doivent être compris entre 0 et 6.');
+      throw new BadRequestException(
+        'Les jours travaillés doivent être compris entre 0 et 6.',
+      );
     }
     const subsidiary = await this.prisma.subsidiary.update({
       where: { id: subsidiaryId },
@@ -160,7 +162,9 @@ export class AbsenceRecordService {
   async addHoliday(subsidiaryId: string, date: string, name: string) {
     const parsedDate = new Date(`${date}T00:00:00.000Z`);
     if (!date || Number.isNaN(parsedDate.getTime()) || !name.trim()) {
-      throw new BadRequestException('La date et le nom du jour férié sont requis.');
+      throw new BadRequestException(
+        'La date et le nom du jour férié sont requis.',
+      );
     }
     try {
       return await this.prisma.subsidiaryHoliday.create({
@@ -209,10 +213,12 @@ export class AbsenceRecordService {
     date: Date = new Date(),
     subsidiaryId?: string,
   ): Promise<{ success: boolean; message: string }> {
-
     try {
       const localDate = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Africa/Douala', year: 'numeric', month: '2-digit', day: '2-digit',
+        timeZone: 'Africa/Douala',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
       }).format(date);
       const today = new Date(`${localDate}T00:00:00.000Z`);
 
@@ -232,7 +238,9 @@ export class AbsenceRecordService {
 
       for (const subsidiary of subsidiaries) {
         if (!subsidiary.workingDays.includes(dayOfWeek)) {
-          details.push(`${subsidiary.subsidiaryName || subsidiary.id}: jour non travaillé, génération ignorée`);
+          details.push(
+            `${subsidiary.subsidiaryName || subsidiary.id}: jour non travaillé, génération ignorée`,
+          );
           continue;
         }
 
@@ -242,7 +250,9 @@ export class AbsenceRecordService {
           },
         });
         if (holiday) {
-          details.push(`${subsidiary.subsidiaryName || subsidiary.id}: ${holiday.name}, génération ignorée`);
+          details.push(
+            `${subsidiary.subsidiaryName || subsidiary.id}: ${holiday.name}, génération ignorée`,
+          );
           continue;
         }
 
@@ -311,7 +321,9 @@ export class AbsenceRecordService {
           },
           select: { employeeId: true },
         });
-        const onLeaveIds = new Set(leavesToday.map((leave) => leave.employeeId));
+        const onLeaveIds = new Set(
+          leavesToday.map((leave) => leave.employeeId),
+        );
 
         // 4. Employés à marquer comme absent :
         //    - sans présence ET sans absence
@@ -322,7 +334,9 @@ export class AbsenceRecordService {
             !onLeaveIds.has(e.id) &&
             (!presentIds.has(e.id) || incompleteAttendanceIds.has(e.id)),
         );
-        const excludedForLeave = employees.filter((e) => onLeaveIds.has(e.id)).length;
+        const excludedForLeave = employees.filter((e) =>
+          onLeaveIds.has(e.id),
+        ).length;
 
         // 5. Création des absences
         for (const employee of toMarkAbsent) {
@@ -381,5 +395,4 @@ export class AbsenceRecordService {
       };
     }
   }
-
 }

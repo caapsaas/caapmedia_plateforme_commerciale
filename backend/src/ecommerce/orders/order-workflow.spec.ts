@@ -54,10 +54,7 @@ describe('Order workflow rules', () => {
     OrderStatus.COMPLETED,
     OrderStatus.CANCELLED,
   ])('prevents reverting a %s order', (status) => {
-    for (const target of [
-      OrderStatus.NEW,
-      OrderStatus.PENDING_VALIDATION,
-    ]) {
+    for (const target of [OrderStatus.NEW, OrderStatus.PENDING_VALIDATION]) {
       if (status !== target)
         expect(() =>
           assertOrderTransition({ ...state, status }, target, director),

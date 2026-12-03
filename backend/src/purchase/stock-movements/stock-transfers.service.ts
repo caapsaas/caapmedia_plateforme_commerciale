@@ -85,10 +85,7 @@ export class StockTransfersService {
       };
       if (query.subsidiaryId && allowed.includes(query.subsidiaryId)) {
         scopeWhere = {
-          OR: [
-            { sourceSubsidiaryId: sid },
-            { destinationSubsidiaryId: sid },
-          ],
+          OR: [{ sourceSubsidiaryId: sid }, { destinationSubsidiaryId: sid }],
         };
       }
     }
@@ -181,8 +178,7 @@ export class StockTransfersService {
           stockAfter: exit.newStock,
           cmpAfter: exit.averageCost,
           reason:
-            dto.reason?.trim() ||
-            `Transfert vers ${destSub.subsidiaryName}`,
+            dto.reason?.trim() || `Transfert vers ${destSub.subsidiaryName}`,
           createdById: user.id,
         },
       });
@@ -402,7 +398,10 @@ export class StockTransfersService {
       const allowed = scope.allowedSubsidiaryIds?.length
         ? scope.allowedSubsidiaryIds
         : [scope.subsidiaryId];
-      if (!scope.hasGlobalScope && !allowed.includes(transfer.sourceSubsidiaryId)) {
+      if (
+        !scope.hasGlobalScope &&
+        !allowed.includes(transfer.sourceSubsidiaryId)
+      ) {
         throw new ForbiddenException(
           'Seule la filiale expéditrice peut annuler un transfert en transit.',
         );

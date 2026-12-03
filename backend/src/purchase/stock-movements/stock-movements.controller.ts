@@ -31,10 +31,7 @@ const READ_ROLES = [
   UserRole.PRODUCTION_DIRECTOR,
   UserRole.FINANCIAL_DIRECTOR,
 ];
-const MANAGE_ROLES = [
-  UserRole.ADMIN,
-  UserRole.PURCHASING_MANAGER,
-];
+const MANAGE_ROLES = [UserRole.ADMIN, UserRole.PURCHASING_MANAGER];
 // "Prélever les matières" — réservé au responsable de production existant,
 // pas de nouveau rôle "Magasinier" créé pour ce chantier (décision actée).
 const WITHDRAW_ROLES = [UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR];

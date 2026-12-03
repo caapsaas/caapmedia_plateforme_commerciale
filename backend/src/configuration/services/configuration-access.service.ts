@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import type { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
@@ -28,11 +32,17 @@ export class ConfigurationAccessService {
     this.assertSubsidiaryAccess(user, config.subsidiaryId);
   }
 
-  async assertSubsidiaryConfigAccess(subsidiaryId: string, user: JwtUser): Promise<void> {
+  async assertSubsidiaryConfigAccess(
+    subsidiaryId: string,
+    user: JwtUser,
+  ): Promise<void> {
     this.assertSubsidiaryAccess(user, subsidiaryId);
   }
 
-  async assertTaxBracketAccess(bracketId: string, user: JwtUser): Promise<void> {
+  async assertTaxBracketAccess(
+    bracketId: string,
+    user: JwtUser,
+  ): Promise<void> {
     const bracket = await this.prisma.taxBracket.findUnique({
       where: { id: bracketId },
       select: { payrollConfig: { select: { subsidiaryId: true } } },
@@ -41,7 +51,10 @@ export class ConfigurationAccessService {
     this.assertSubsidiaryAccess(user, bracket.payrollConfig.subsidiaryId);
   }
 
-  async assertSalaryComponentAccess(componentId: string, user: JwtUser): Promise<void> {
+  async assertSalaryComponentAccess(
+    componentId: string,
+    user: JwtUser,
+  ): Promise<void> {
     const component = await this.prisma.salaryComponent.findUnique({
       where: { id: componentId },
       select: { payrollConfig: { select: { subsidiaryId: true } } },
@@ -50,7 +63,10 @@ export class ConfigurationAccessService {
     this.assertSubsidiaryAccess(user, component.payrollConfig.subsidiaryId);
   }
 
-  async assertAllowanceRuleAccess(ruleId: string, user: JwtUser): Promise<void> {
+  async assertAllowanceRuleAccess(
+    ruleId: string,
+    user: JwtUser,
+  ): Promise<void> {
     const rule = await this.prisma.allowanceRule.findUnique({
       where: { id: ruleId },
       select: { payrollConfig: { select: { subsidiaryId: true } } },

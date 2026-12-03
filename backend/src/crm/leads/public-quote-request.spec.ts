@@ -111,7 +111,8 @@ describe('Public quote request', () => {
                   quantity: 500,
                   specValues: { format: 'A5' },
                   designFileName: 'flyer-maquette.pdf',
-                  designFileUrl: '/public/order_item_img/public-quotes/uuid.pdf',
+                  designFileUrl:
+                    '/public/order_item_img/public-quotes/uuid.pdf',
                 }),
               ],
             },

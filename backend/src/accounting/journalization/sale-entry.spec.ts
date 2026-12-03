@@ -65,8 +65,14 @@ describe('Sale journal entry', () => {
     });
 
     const lines = createAutomaticEntry.mock.calls[0][0].lines;
-    const totalDebit = lines.reduce((s: number, l: any) => s + l.debitAmount, 0);
-    const totalCredit = lines.reduce((s: number, l: any) => s + l.creditAmount, 0);
+    const totalDebit = lines.reduce(
+      (s: number, l: any) => s + l.debitAmount,
+      0,
+    );
+    const totalCredit = lines.reduce(
+      (s: number, l: any) => s + l.creditAmount,
+      0,
+    );
     expect(totalDebit).toBeCloseTo(11925, 2);
     expect(totalCredit).toBeCloseTo(11925, 2);
   });
