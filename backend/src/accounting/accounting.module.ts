@@ -10,6 +10,7 @@ import { AccountingOutboxModule } from './outbox/accounting-outbox.module';
 import { AccountingSharedModule } from './shared/accounting-shared.module';
 import { ImmobilisationsModule } from './immobilisations/immobilisations.module';
 import { LettrageModule } from './lettrage/lettrage.module';
+import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliation.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { LettrageModule } from './lettrage/lettrage.module';
     AccountingSharedModule,
     ImmobilisationsModule,
     LettrageModule,
+    BankReconciliationModule,
   ],
   exports: [
     JournalizationModule,
