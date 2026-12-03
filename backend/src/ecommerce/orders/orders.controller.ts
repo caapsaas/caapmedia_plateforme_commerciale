@@ -1,3 +1,4 @@
+import type { Response } from 'express';
 import type { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import { OrderDesignUploadInterceptor } from './order-design-upload.interceptor';
 import {
@@ -9,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
@@ -17,7 +19,11 @@ import { OrdersService } from './orders.service';
 import { ContactJwtAuthGuard } from 'src/common/auth/jwt/contact-jwt.guard';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
 import { RoleGuard } from 'src/common/auth/role/role.guard';
-import { Roles, SuperAdminReadOnly } from 'src/common/auth/role/role.decorator';
+import {
+  CustomerAuth,
+  Roles,
+  SuperAdminReadOnly,
+} from 'src/common/auth/role/role.decorator';
 import {
   CreateOrderBySalesRepDto,
   RecordPaymentDto,
@@ -182,6 +188,45 @@ export class OrdersController {
     return this.ordersService.getCashierDailyReceipts(req.user, date);
   }
 
+  @Get('staff/:id/receipts')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.ADMIN,
+    UserRole.COMMERCIAL,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.CAISSIER,
+  )
+  findOrderReceipts(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    return this.ordersService.getOrderReceipts(id, req.user);
+  }
+
+  @Get('receipts/:transactionId/pdf')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.ADMIN,
+    UserRole.COMMERCIAL,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.CAISSIER,
+  )
+  async downloadOrderReceiptPdf(
+    @Param('transactionId') transactionId: string,
+    @Req() req: { user: JwtUser },
+    @Res() res: Response,
+  ) {
+    const { receiptNumber, buffer } =
+      await this.ordersService.getOrderReceiptPdf(transactionId, req.user);
+    const filename = `${receiptNumber.replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${filename}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(buffer);
+  }
+
   @Get('staff/:id')
   @UseGuards(JwtAuthGuard, RoleGuard)
   @Roles(
@@ -196,6 +241,7 @@ export class OrdersController {
   }
 
   @Get(':id')
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   findOne(@Param('id') id: string, @Req() req) {
     return this.ordersService.findOneForCustomer(id, req.user);
@@ -206,6 +252,7 @@ export class OrdersController {
    * Exemple d'URL : /ecommerce/orders/customer/:customerId
    */
   @Get('customer/:customerId')
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   findByCustomer(@Param('customerId') customerId: string, @Req() req) {
     return this.ordersService.findGroupsByCustomer(customerId, req.user);

@@ -1434,6 +1434,8 @@ model FinancialTransaction {
   approvedAt               DateTime?                @map("approved_at")
   treasuryType             TreasuryTransactionType? @map("treasury_type")
   reference                String?                  @map("reference") @db.VarChar(100)
+  // Numéro du reçu remis au client, attribué une fois à l'encaissement.
+  receiptNumber            String?                  @unique @map("receipt_number") @db.VarChar(40)
   counterpartyId           String?                  @map("counterparty_id")
   balanceBeforeSource      Decimal?                 @map("balance_before_source") @db.Decimal(15, 2)
   balanceAfterSource       Decimal?                 @map("balance_after_source") @db.Decimal(15, 2)

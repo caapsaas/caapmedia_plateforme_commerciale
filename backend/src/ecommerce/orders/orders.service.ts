@@ -1,6 +1,10 @@
 import { EntriesService } from '../../accounting/entries/entries.service';
 import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
-import { recordOrderTreasuryReceipt } from '../record-order-payment-tx';
+import {
+  OrderReceiptPdfService,
+  OrderPaymentReceiptItem,
+  OrderReceiptKind,
+} from './order-receipt-pdf.service';
 import {
   getActiveRole,
   isSuperAdmin,
@@ -100,6 +104,8 @@ type RecordedDelivery = {
 };
 
 // Allowlist shared by every order response, including raw Prisma responses.
+import { recordOrderTreasuryReceipt } from '../record-order-payment-tx';
+
 const orderCustomerSelect = {
   id: true,
   contactName: true,
@@ -124,6 +130,7 @@ export class OrdersService {
     private readonly orderNotifications: OrderNotificationsService,
     private readonly entries: EntriesService,
     @Optional() private readonly accountingOutbox?: AccountingOutboxService,
+    @Optional() private readonly receiptPdf?: OrderReceiptPdfService,
   ) {}
 
   // Fonction utilitaire pour mapper une commande à son format de réponse
@@ -773,6 +780,208 @@ export class OrdersService {
   }
 
   /**
+   * Retourne l'historique chronologique des reçus de paiement individuels
+   * rattachés à une commande (1 encaissement = 1 reçu numéroté).
+   */
+  async getOrderReceipts(
+    orderId: string,
+    user: JwtUser,
+  ): Promise<OrderPaymentReceiptItem[]> {
+    const scope = resolveScopeContext(user);
+    const order = await this.prisma.order.findUnique({
+      where: withSubsidiaryScope(
+        {
+          id: orderId,
+          ...(getActiveRole(user) === UserRole.COMMERCIAL
+            ? { salesRepId: user.id }
+            : {}),
+        },
+        scope,
+      ),
+      include: {
+        subsidiary: { select: { subsidiaryName: true, code: true } },
+        // Seuls les avoirs imputés sur la créance réduisent le reste à payer.
+        customerCreditNotes: {
+          where: {
+            status: 'ISSUED' as const,
+            settlementMode: 'REDUCE_RECEIVABLE' as const,
+          },
+          select: { totalCredit: true },
+        },
+      },
+    });
+    if (!order) {
+      throw new NotFoundException(`Commande "${orderId}" introuvable.`);
+    }
+
+    const transactions = await this.prisma.financialTransaction.findMany({
+      where: {
+        relatedDocumentId: order.id,
+        subsidiaryId: order.subsidiaryId,
+        financialTransactionType: TransactionType.RECETTE,
+        isReversed: false,
+        status: {
+          notIn: [TransactionStatus.ANNULE, TransactionStatus.REVERSED],
+        },
+      },
+      include: {
+        treasuryAccount: { select: { accountName: true, accountType: true } },
+      },
+      orderBy: [{ transactionDate: 'asc' }, { id: 'asc' }],
+    });
+
+    if (transactions.length === 0) return [];
+
+    const userIds = Array.from(
+      new Set(
+        transactions
+          .map((t) => t.createdByUserId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const cashiers = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, userName: true },
+        })
+      : [];
+    const cashierById = new Map(cashiers.map((c) => [c.id, c.userName]));
+
+    const creditTotal = (order.customerCreditNotes ?? []).reduce(
+      (sum, cn) => sum + Number(cn.totalCredit ?? 0),
+      0,
+    );
+    const netToPay = Math.max(0, getNetToPay(order).toNumber() - creditTotal);
+
+    const shortOrder = order.id
+      .replace(/[^A-Za-z0-9]/g, '')
+      .slice(-6)
+      .toUpperCase();
+
+    let cumulativePaid = 0;
+    const totalInstallments = transactions.length;
+
+    return transactions.map((tx, idx) => {
+      const installmentIndex = idx + 1;
+      const amount = Number(tx.amount);
+      const previousPaid = cumulativePaid;
+      cumulativePaid = Math.round((cumulativePaid + amount) * 100) / 100;
+      const remainingAfter = Math.max(
+        0,
+        Math.round((netToPay - cumulativePaid) * 100) / 100,
+      );
+
+      let receiptKind: OrderReceiptKind = 'PARTIEL';
+      if (remainingAfter <= 0.01) {
+        receiptKind = 'SOLDE';
+      } else if (installmentIndex === 1) {
+        receiptKind = 'ACOMPTE';
+      }
+
+      // Ancien encaissement sans numéro : on l'identifie sans en inventer un.
+      const receiptNumber =
+        tx.receiptNumber ??
+        `${shortOrder}-${String(installmentIndex).padStart(2, '0')}`;
+
+      return {
+        transactionId: tx.id,
+        orderId: order.id,
+        receiptNumber,
+        receiptKind,
+        installmentIndex,
+        totalInstallments,
+        transactionDate: tx.transactionDate.toISOString(),
+        amount,
+        status: tx.status,
+        reference: tx.reference ?? null,
+        accountName: tx.treasuryAccount?.accountName ?? 'Caisse',
+        accountType: tx.treasuryAccount?.accountType ?? 'CASH_REGISTER',
+        cashierName: tx.createdByUserId
+          ? (cashierById.get(tx.createdByUserId) ?? null)
+          : null,
+        orderTotalAmount: Number(order.totalAmount ?? 0),
+        orderNetToPay: netToPay,
+        previousPaid,
+        cumulativePaid,
+        remainingAfter,
+      };
+    });
+  }
+
+  /**
+   * Génère le PDF officiel d'un reçu individuel d'encaissement client.
+   */
+  async getOrderReceiptPdf(
+    transactionId: string,
+    user: JwtUser,
+  ): Promise<{ receiptNumber: string; buffer: Buffer }> {
+    const scope = resolveScopeContext(user);
+    const tx = await this.prisma.financialTransaction.findUnique({
+      where: { id: transactionId },
+      select: {
+        id: true,
+        relatedDocumentId: true,
+        subsidiaryId: true,
+        financialTransactionType: true,
+        isReversed: true,
+      },
+    });
+    if (
+      !tx ||
+      !tx.relatedDocumentId ||
+      tx.financialTransactionType !== TransactionType.RECETTE ||
+      tx.isReversed
+    ) {
+      throw new NotFoundException('Reçu de paiement introuvable.');
+    }
+
+    const order = await this.prisma.order.findUnique({
+      where: withSubsidiaryScope(
+        {
+          id: tx.relatedDocumentId,
+          ...(getActiveRole(user) === UserRole.COMMERCIAL
+            ? { salesRepId: user.id }
+            : {}),
+        },
+        scope,
+      ),
+      include: {
+        customer: { select: orderCustomerSelect },
+        subsidiary: true,
+      },
+    });
+    if (!order || !order.subsidiary) {
+      throw new NotFoundException('Commande associée au reçu introuvable.');
+    }
+
+    const receipts = await this.getOrderReceipts(order.id, user);
+    const receipt = receipts.find((r) => r.transactionId === transactionId);
+    if (!receipt) {
+      throw new NotFoundException('Reçu de paiement introuvable.');
+    }
+
+    const pdfService = this.receiptPdf ?? new OrderReceiptPdfService();
+    const buffer = await pdfService.render({
+      receipt,
+      customerName:
+        order.customer?.contactName || order.customerName || 'Client',
+      customerPhone: order.customer?.phone ?? null,
+      customerEmail: order.customer?.email ?? null,
+      subsidiary: {
+        subsidiaryName: order.subsidiary.subsidiaryName,
+        address: order.subsidiary.address,
+        phone: order.subsidiary.phone,
+        email: order.subsidiary.email,
+        niu: order.subsidiary.niu,
+        rccm: order.subsidiary.rccm,
+        taxCenter: order.subsidiary.taxCenter,
+      },
+    });
+
+    return { receiptNumber: receipt.receiptNumber, buffer };
+  }
+
+  /**
    *
    * @param id // ID de la commande
    * @param updateDto // DTO contenant le statut de la commande à mettre à jour
@@ -1409,6 +1618,7 @@ export class OrdersService {
       },
       select: {
         id: true,
+        relatedDocumentId: true,
         transactionDate: true,
         description: true,
         amount: true,
