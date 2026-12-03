@@ -47,6 +47,8 @@ export interface BalanceGeneraleLine {
   accountNumber: string;
   accountName: string;
   accountType: string;
+  soldeOuvertureDebiteur: number;
+  soldeOuvertureCrediteur: number;
   mouvDebit: number;
   mouvCredit: number;
   soldeDebiteur: number;
@@ -56,6 +58,8 @@ export interface BalanceGeneraleLine {
 export interface BalanceGeneraleResponse {
   balance: BalanceGeneraleLine[];
   totaux: {
+    totalSoldeOuvertureDebiteur: number;
+    totalSoldeOuvertureCrediteur: number;
     totalMouvDebit: number;
     totalMouvCredit: number;
     totalSoldeDebiteur: number;

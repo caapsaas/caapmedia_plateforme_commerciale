@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
-import { JournalEntryStatus } from '@prisma/client';
+import { JournalEntryStatus, Prisma } from '@prisma/client';
+import { AccountTotals, buildTrialBalance } from './trial-balance';
 import {
   resolveScopeContext,
   resolveEffectiveSubsidiaryId,
@@ -14,6 +15,8 @@ import {
   endOfDateInput,
   startOfDateInput,
 } from 'src/common/utils/date-period.util';
+
+const OPENING_JOURNAL_CODE = 'AN';
 
 @Injectable()
 export class ReportsService {
@@ -188,7 +191,7 @@ export class ReportsService {
   // ================================================================= //
   /**
    * Tableau synthétique : solde débiteur/créditeur de chaque compte.
-   * Conforme SYSCOHADA : balance à 4 colonnes (mouv. débit, mouv. crédit, solde D, solde C).
+   * Conforme SYSCOHADA : balance à 6 colonnes (ouverture, mouvements, clôture — débit et crédit).
    */
   async getBalanceGenerale(
     user: JwtUser,
@@ -209,80 +212,64 @@ export class ReportsService {
       subsidiaryIdFilter,
     );
 
-    const lines = await this.prisma.journalEntryLine.findMany({
-      where: {
-        journalEntry: {
-          status: JournalEntryStatus.POSTED,
-          entryDate: { gte: startDate, lte: endDate },
-          ...(effectiveSubsidiaryId
-            ? { subsidiaryId: effectiveSubsidiaryId }
-            : {}),
-        },
-      },
-      include: {
-        account: {
-          select: { accountNumber: true, accountName: true, accountType: true },
-        },
-      },
-      // Filet de sécurité : voir getGrandLivre — les totaux par compte doivent
-      // rester agrégés sur l'intégralité de la période.
-      take: 20000,
-    });
-
-    const map = new Map<
-      string,
-      {
-        accountNumber: string;
-        accountName: string;
-        accountType: string;
-        mouvDebit: number;
-        mouvCredit: number;
-      }
-    >();
-
-    for (const line of lines) {
-      const num = line.account.accountNumber;
-      if (!map.has(num)) {
-        map.set(num, {
-          accountNumber: num,
-          accountName: line.account.accountName,
-          accountType: line.account.accountType,
-          mouvDebit: 0,
-          mouvCredit: 0,
-        });
-      }
-      const row = map.get(num);
-      row.mouvDebit += Number(line.debitAmount);
-      row.mouvCredit += Number(line.creditAmount);
-    }
-
-    const balance = Array.from(map.values())
-      .sort((a, b) => a.accountNumber.localeCompare(b.accountNumber))
-      .map((row) => {
-        const net = row.mouvDebit - row.mouvCredit;
-        return {
-          ...row,
-          soldeDebiteur: net > 0 ? net : 0,
-          soldeCrediteur: net < 0 ? Math.abs(net) : 0,
-        };
-      });
-
-    const totaux = balance.reduce(
-      (t, r) => ({
-        totalMouvDebit: t.totalMouvDebit + r.mouvDebit,
-        totalMouvCredit: t.totalMouvCredit + r.mouvCredit,
-        totalSoldeDebiteur: t.totalSoldeDebiteur + r.soldeDebiteur,
-        totalSoldeCrediteur: t.totalSoldeCrediteur + r.soldeCrediteur,
+    const scope = {
+      status: JournalEntryStatus.POSTED,
+      ...(effectiveSubsidiaryId ? { subsidiaryId: effectiveSubsidiaryId } : {}),
+    };
+    const [opening, movements] = await Promise.all([
+      this.sumByAccount({
+        ...scope,
+        OR: [
+          // À-nouveaux de la période + tout ce qui précède la sous-période.
+          {
+            journal: { code: OPENING_JOURNAL_CODE },
+            entryDate: { gte: startDate, lte: endDate },
+          },
+          { entryDate: { gte: fiscalYear.startDate, lt: startDate } },
+        ],
       }),
-      {
-        totalMouvDebit: 0,
-        totalMouvCredit: 0,
-        totalSoldeDebiteur: 0,
-        totalSoldeCrediteur: 0,
-      },
-    );
+      this.sumByAccount({
+        ...scope,
+        entryDate: { gte: startDate, lte: endDate },
+        journal: { code: { not: OPENING_JOURNAL_CODE } },
+      }),
+    ]);
+    return buildTrialBalance(opening, movements);
+  }
 
-    return { balance, totaux };
+  /** Totaux débit/crédit par compte, agrégés en base (pas de plafond de lignes). */
+  private async sumByAccount(
+    entryWhere: Prisma.JournalEntryWhereInput,
+  ): Promise<AccountTotals[]> {
+    const sums = await this.prisma.journalEntryLine.groupBy({
+      by: ['accountId'],
+      where: { journalEntry: entryWhere },
+      _sum: { debitAmount: true, creditAmount: true },
+    });
+    const accounts = await this.prisma.accountingAccount.findMany({
+      where: { id: { in: sums.map((row) => row.accountId) } },
+      select: {
+        id: true,
+        accountNumber: true,
+        accountName: true,
+        accountType: true,
+      },
+    });
+    const byId = new Map(accounts.map((account) => [account.id, account]));
+    return sums.flatMap((row) => {
+      const account = byId.get(row.accountId);
+      return account
+        ? [
+            {
+              accountNumber: account.accountNumber,
+              accountName: account.accountName,
+              accountType: account.accountType,
+              debit: Number(row._sum.debitAmount ?? 0),
+              credit: Number(row._sum.creditAmount ?? 0),
+            },
+          ]
+        : [];
+    });
   }
 
   // ================================================================= //

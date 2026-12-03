@@ -65,9 +65,9 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
 
       autoTable(doc, {
         startY: 27,
-        head: [['N° Compte', 'Intitulé', 'Mouv. Débit', 'Mouv. Crédit', 'Solde débiteur', 'Solde créditeur']],
-        body: lines.map((l) => [l.accountNumber, l.accountName, fmt(l.mouvDebit), fmt(l.mouvCredit), l.soldeDebiteur > 0 ? fmt(l.soldeDebiteur) : '—', l.soldeCrediteur > 0 ? fmt(l.soldeCrediteur) : '—']),
-        foot: totaux ? [['', 'Totaux généraux', fmt(totaux.totalMouvDebit), fmt(totaux.totalMouvCredit), fmt(totaux.totalSoldeDebiteur), fmt(totaux.totalSoldeCrediteur)]] : undefined,
+        head: [['N° Compte', 'Intitulé', 'Ouverture débit', 'Ouverture crédit', 'Mouv. Débit', 'Mouv. Crédit', 'Solde débiteur', 'Solde créditeur']],
+        body: lines.map((l) => [l.accountNumber, l.accountName, fmt(l.soldeOuvertureDebiteur), fmt(l.soldeOuvertureCrediteur), fmt(l.mouvDebit), fmt(l.mouvCredit), l.soldeDebiteur > 0 ? fmt(l.soldeDebiteur) : '—', l.soldeCrediteur > 0 ? fmt(l.soldeCrediteur) : '—']),
+        foot: totaux ? [['', 'Totaux généraux', fmt(totaux.totalSoldeOuvertureDebiteur), fmt(totaux.totalSoldeOuvertureCrediteur), fmt(totaux.totalMouvDebit), fmt(totaux.totalMouvCredit), fmt(totaux.totalSoldeDebiteur), fmt(totaux.totalSoldeCrediteur)]] : undefined,
         theme: 'striped',
         headStyles: { fillColor: [198, 233, 17], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8 },
         bodyStyles: { fontSize: 8 },
@@ -88,7 +88,7 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h3 className="text-xl font-bold text-slate-800">Balance générale</h3>
-          <p className="text-sm text-slate-500">Soldes et mouvements de tous les comptes.</p>
+          <p className="text-sm text-slate-500">Soldes d’ouverture, mouvements et soldes de clôture de tous les comptes.</p>
         </div>
         <div className="flex items-center space-x-3 w-full md:w-auto">
           <button onClick={handlePrint} disabled={isPrinting || lines.length === 0} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Imprimer">
@@ -146,10 +146,13 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
               <tr className="bg-slate-800 text-white">
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider" rowSpan={2}>N° Compte</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider" rowSpan={2}>Intitulé</th>
+                <th className="px-4 py-2 text-center text-xs font-bold uppercase" colSpan={2}>Soldes d’ouverture</th>
                 <th className="px-4 py-2 text-center text-xs font-bold uppercase" colSpan={2}>Mouvements</th>
-                <th className="px-4 py-2 text-center text-xs font-bold uppercase" colSpan={2}>Soldes</th>
+                <th className="px-4 py-2 text-center text-xs font-bold uppercase" colSpan={2}>Soldes de clôture</th>
               </tr>
               <tr className="bg-slate-700 text-white">
+                <th className="px-4 py-2 text-right text-xs font-semibold">Débiteur</th>
+                <th className="px-4 py-2 text-right text-xs font-semibold">Créditeur</th>
                 <th className="px-4 py-2 text-right text-xs font-semibold">Débit</th>
                 <th className="px-4 py-2 text-right text-xs font-semibold">Crédit</th>
                 <th className="px-4 py-2 text-right text-xs font-semibold">Débiteur</th>
@@ -158,12 +161,14 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <TableSkeleton rows={8} columns={6} />
+                <TableSkeleton rows={8} columns={8} />
               ) : lines.length > 0 ? (
                 pageItems.map((line) => (
                   <tr key={line.accountNumber} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-4 py-2.5 text-sm font-mono font-semibold text-slate-800">{line.accountNumber}</td>
                     <td className="px-4 py-2.5 text-sm text-slate-700">{line.accountName}</td>
+                    <td className="px-4 py-2.5 text-sm text-right text-slate-600">{line.soldeOuvertureDebiteur > 0 ? fmt(line.soldeOuvertureDebiteur) : '—'}</td>
+                    <td className="px-4 py-2.5 text-sm text-right text-slate-600">{line.soldeOuvertureCrediteur > 0 ? fmt(line.soldeOuvertureCrediteur) : '—'}</td>
                     <td className="px-4 py-2.5 text-sm text-right text-blue-700">{fmt(line.mouvDebit)}</td>
                     <td className="px-4 py-2.5 text-sm text-right text-red-700">{fmt(line.mouvCredit)}</td>
                     <td className="px-4 py-2.5 text-sm text-right font-medium text-slate-800">{line.soldeDebiteur > 0 ? fmt(line.soldeDebiteur) : '—'}</td>
@@ -171,13 +176,15 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
                   </tr>
                 ))
               ) : (
-                <tr><td colSpan={6}><EmptyState icon="document" title="Aucune donnée pour cet exercice" /></td></tr>
+                <tr><td colSpan={8}><EmptyState icon="document" title="Aucune donnée pour cet exercice" /></td></tr>
               )}
             </tbody>
             {totaux && lines.length > 0 && (
               <tfoot>
                 <tr className="bg-slate-800 text-white">
                   <td colSpan={2} className="px-4 py-3 text-sm font-bold uppercase">Totaux généraux</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalSoldeOuvertureDebiteur)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalSoldeOuvertureCrediteur)}</td>
                   <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalMouvDebit)}</td>
                   <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalMouvCredit)}</td>
                   <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalSoldeDebiteur)}</td>
@@ -201,6 +208,8 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
                 <tr className="bg-slate-100">
                   <th className="border border-slate-300 px-2 py-1 text-left">N° Compte</th>
                   <th className="border border-slate-300 px-2 py-1 text-left">Intitulé</th>
+                  <th className="border border-slate-300 px-2 py-1 text-right">Ouverture débit</th>
+                  <th className="border border-slate-300 px-2 py-1 text-right">Ouverture crédit</th>
                   <th className="border border-slate-300 px-2 py-1 text-right">Mouv. Débit</th>
                   <th className="border border-slate-300 px-2 py-1 text-right">Mouv. Crédit</th>
                   <th className="border border-slate-300 px-2 py-1 text-right">Solde débiteur</th>
@@ -212,6 +221,8 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
                   <tr key={l.accountNumber}>
                     <td className="border border-slate-300 px-2 py-1 font-mono font-bold">{l.accountNumber}</td>
                     <td className="border border-slate-300 px-2 py-1">{l.accountName}</td>
+                    <td className="border border-slate-300 px-2 py-1 text-right">{l.soldeOuvertureDebiteur > 0 ? fmt(l.soldeOuvertureDebiteur) : '—'}</td>
+                    <td className="border border-slate-300 px-2 py-1 text-right">{l.soldeOuvertureCrediteur > 0 ? fmt(l.soldeOuvertureCrediteur) : '—'}</td>
                     <td className="border border-slate-300 px-2 py-1 text-right">{fmt(l.mouvDebit)}</td>
                     <td className="border border-slate-300 px-2 py-1 text-right">{fmt(l.mouvCredit)}</td>
                     <td className="border border-slate-300 px-2 py-1 text-right">{l.soldeDebiteur > 0 ? fmt(l.soldeDebiteur) : '—'}</td>
@@ -223,6 +234,8 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
                 <tfoot>
                   <tr className="bg-slate-100 font-bold">
                     <td colSpan={2} className="border border-slate-300 px-2 py-1">Totaux généraux</td>
+                    <td className="border border-slate-300 px-2 py-1 text-right">{fmt(totaux.totalSoldeOuvertureDebiteur)}</td>
+                    <td className="border border-slate-300 px-2 py-1 text-right">{fmt(totaux.totalSoldeOuvertureCrediteur)}</td>
                     <td className="border border-slate-300 px-2 py-1 text-right">{fmt(totaux.totalMouvDebit)}</td>
                     <td className="border border-slate-300 px-2 py-1 text-right">{fmt(totaux.totalMouvCredit)}</td>
                     <td className="border border-slate-300 px-2 py-1 text-right">{fmt(totaux.totalSoldeDebiteur)}</td>
