@@ -330,7 +330,7 @@ export class StockMovementsService {
         if (stock <= threshold) {
           await Promise.all(
             roles.map((role) =>
-              this.notifications!.notifyUsersByRole(subsidiaryId, role, {
+              this.notifications.notifyUsersByRole(subsidiaryId, role, {
                 title: 'Alerte stock critique',
                 message: `Le stock de "${level.item.name}" est passé à ${stock} (seuil minimum : ${threshold}).`,
                 type: NotificationType.LOW_STOCK,

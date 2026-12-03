@@ -3,7 +3,9 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ProformaDeliveryService } from './proforma-delivery.service';
 import { proformaFilename } from './proforma-pdf.service';
+import { Public } from '../../common/auth/role/role.decorator';
 
+@Public()
 @Controller('proforma-share')
 export class ProformaShareController {
   constructor(private readonly delivery: ProformaDeliveryService) {}

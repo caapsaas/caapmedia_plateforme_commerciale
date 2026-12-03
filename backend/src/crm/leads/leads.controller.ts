@@ -24,6 +24,7 @@ import { UpdateLeadDto } from './dto/update-lead.dto';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import {
   CurrentUser,
+  Public,
   Roles,
   SuperAdminReadOnly,
 } from '../../common/auth/role/role.decorator';
@@ -36,6 +37,7 @@ import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.d
 export class LeadsController {
   constructor(private readonly leadsService: LeadsService) {}
 
+  @Public()
   @Post('quote-request')
   @UseInterceptors(PublicQuoteUploadInterceptor)
   createPublicQuoteRequest(

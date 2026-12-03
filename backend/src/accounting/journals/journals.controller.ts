@@ -1,8 +1,10 @@
 import { Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { JournalsService } from './journals.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
+import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard, AccountingAccessGuard)
 @Controller('accounting/journals')
 export class JournalsController {

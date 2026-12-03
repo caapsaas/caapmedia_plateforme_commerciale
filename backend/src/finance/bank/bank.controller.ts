@@ -11,11 +11,14 @@ import {
 import { BankService } from './bank.service';
 import { CreateBankDto } from './dto/create-bank.dto';
 import { UpdateBankDto } from './dto/update-bank.dto';
+import { UserRole } from '@prisma/client';
 import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
-import { CurrentUser } from 'src/common/auth/role/role.decorator';
+import { CurrentUser, Roles } from 'src/common/auth/role/role.decorator';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
+import { RoleGuard } from '../../common/auth/role/role.guard';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RoleGuard)
+@Roles(UserRole.ADMIN, UserRole.FINANCIAL_DIRECTOR, UserRole.SUPER_ADMIN)
 @Controller('finance/banks')
 export class BankController {
   constructor(private readonly bankService: BankService) {}

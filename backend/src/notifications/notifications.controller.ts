@@ -8,10 +8,14 @@ import {
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
-import { CurrentUser } from 'src/common/auth/role/role.decorator';
+import {
+  AuthenticatedOnly,
+  CurrentUser,
+} from 'src/common/auth/role/role.decorator';
 import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard)
 @Controller('notifications')
 export class NotificationsController {

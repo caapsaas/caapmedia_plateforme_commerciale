@@ -10,9 +10,11 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { DebtsService } from './debts.service';
+import { UserRole } from '@prisma/client';
 import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
-import { CurrentUser } from '../../common/auth/role/role.decorator';
+import { RoleGuard } from '../../common/auth/role/role.guard';
+import { CurrentUser, Roles } from '../../common/auth/role/role.decorator';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
 import { PaySupplierDebtDto } from './dto/pay-supplier-debt.dto';
@@ -20,7 +22,13 @@ import { CreateLongTermDebtDto } from './dto/create-long-term-debt.dto';
 import { UpdateLongTermDebtDto } from './dto/update-long-term-debt.dto';
 import { CreateSupplierCreditNoteDto } from './dto/create-supplier-credit-note.dto';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RoleGuard)
+@Roles(
+  UserRole.ADMIN,
+  UserRole.FINANCIAL_DIRECTOR,
+  UserRole.SUPER_ADMIN,
+  UserRole.PURCHASING_MANAGER,
+)
 @Controller('finance/debts')
 export class DebtsController {
   constructor(private readonly debtsService: DebtsService) {}

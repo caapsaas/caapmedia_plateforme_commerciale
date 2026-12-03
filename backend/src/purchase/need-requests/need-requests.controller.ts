@@ -1,7 +1,7 @@
+import { RoleGuard } from '../../common/auth/role/role.guard';
+import { UserRole } from '@prisma/client';
 import {
-  RoleGuard,
-} from '../../common/auth/role/role.guard';
-import {
+  Roles,
   SUPER_ADMIN_READ_ONLY_KEY,
   SuperAdminReadOnly,
 } from '../../common/auth/role/role.decorator';
@@ -35,10 +35,17 @@ import { NeedRequestsService } from './need-requests.service';
 export class NeedRequestsController {
   constructor(private readonly service: NeedRequestsService) {}
   @Get()
+  @Roles(
+    UserRole.COMMERCIAL,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.PURCHASING_MANAGER,
+    UserRole.SUPER_ADMIN,
+  )
   list(@Req() req: Request & { user: JwtUser }) {
     return this.service.findAll(req.user);
   }
   @Post()
+  @Roles(UserRole.COMMERCIAL)
   create(
     @Req() req: Request & { user: JwtUser },
     @Body() dto: CreateNeedRequestDto,
@@ -46,6 +53,7 @@ export class NeedRequestsController {
     return this.service.create(req.user, dto);
   }
   @Get('payable')
+  @Roles(UserRole.FINANCIAL_DIRECTOR)
   findPayable(
     @Req() req: Request & { user: JwtUser },
     @Query('subsidiaryId') subsidiaryId?: string,
@@ -53,6 +61,7 @@ export class NeedRequestsController {
     return this.service.findPayable(req.user, subsidiaryId);
   }
   @Get(':id/payment-account')
+  @Roles(UserRole.FINANCIAL_DIRECTOR)
   paymentAccount(
     @Req() req: Request & { user: JwtUser },
     @Param('id') id: string,
@@ -60,6 +69,7 @@ export class NeedRequestsController {
     return this.service.paymentAccount(req.user, id);
   }
   @Post(':id/pay')
+  @Roles(UserRole.FINANCIAL_DIRECTOR)
   pay(
     @Req() req: Request & { user: JwtUser },
     @Param('id') id: string,
@@ -68,6 +78,7 @@ export class NeedRequestsController {
     return this.service.pay(req.user, id, dto);
   }
   @Post(':id/convert-expense')
+  @Roles(UserRole.FINANCIAL_DIRECTOR)
   convertToExpense(
     @Req() req: Request & { user: JwtUser },
     @Param('id') id: string,
@@ -76,6 +87,11 @@ export class NeedRequestsController {
     return this.service.convertToExpense(req.user, id, dto);
   }
   @Post(':id/convert-purchase-order')
+  @Roles(
+    UserRole.PURCHASING_MANAGER,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.ADMIN,
+  )
   convertToPurchaseOrder(
     @Req() req: Request & { user: JwtUser },
     @Param('id') id: string,
@@ -84,6 +100,7 @@ export class NeedRequestsController {
     return this.service.convertToPurchaseOrder(req.user, id, dto);
   }
   @SetMetadata(SUPER_ADMIN_READ_ONLY_KEY, false)
+  @Roles(UserRole.SUPER_ADMIN)
   @Patch(':id/review')
   review(
     @Req() req: Request & { user: JwtUser },

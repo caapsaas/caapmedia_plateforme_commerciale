@@ -143,7 +143,9 @@ export class LeadsService {
           quantity: item.quantity,
           specValues: item.specValues as Prisma.InputJsonValue | undefined,
           designFileName: file?.originalname ?? item.designFileName ?? null,
-          designFileUrl: file ? `/public/order_item_img/${file.filename}` : null,
+          designFileUrl: file
+            ? `/public/order_item_img/${file.filename}`
+            : null,
           notes: item.notes ?? null,
         };
       });
@@ -164,7 +166,7 @@ export class LeadsService {
           : '';
       await Promise.all(
         roles.map((role) =>
-          this.notifications!.notifyUsersByRole(subsidiaryId, role, {
+          this.notifications.notifyUsersByRole(subsidiaryId, role, {
             title: 'Nouvelle demande de devis en ligne',
             message: `${dto.leadName} (${dto.company}) a soumis une demande de devis${suffix}.`,
             type: NotificationType.QUOTE_REQUEST_RECEIVED,

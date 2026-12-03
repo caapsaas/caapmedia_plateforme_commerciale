@@ -10,14 +10,22 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { RecurringExpenseService } from './recurring-expense.service';
+import { UserRole } from '@prisma/client';
 import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
-import { CurrentUser } from 'src/common/auth/role/role.decorator';
+import {
+  CurrentUser,
+  Roles,
+  SuperAdminReadOnly,
+} from 'src/common/auth/role/role.decorator';
+import { RoleGuard } from '../../common/auth/role/role.guard';
 import { CreateRecurringExpenseDto } from './dto/create-recurring-expense.dto';
 import { UpdateRecurringExpenseDto } from './dto/update-recurring-expense.dto';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
-@UseGuards(JwtAuthGuard)
+@SuperAdminReadOnly()
+@UseGuards(JwtAuthGuard, RoleGuard)
+@Roles(UserRole.ADMIN, UserRole.FINANCIAL_DIRECTOR, UserRole.SUPER_ADMIN)
 @Controller('finance/recurring-expenses')
 export class RecurringExpenseController {
   constructor(
