@@ -1,0 +1,11 @@
+import { Module } from '@nestjs/common';
+import { AccountingAccessModule } from 'src/accounting-access/accounting-access.module';
+import { LettrageController } from './lettrage.controller';
+import { LettrageService } from './lettrage.service';
+
+@Module({
+  imports: [AccountingAccessModule],
+  controllers: [LettrageController],
+  providers: [LettrageService],
+})
+export class LettrageModule {}

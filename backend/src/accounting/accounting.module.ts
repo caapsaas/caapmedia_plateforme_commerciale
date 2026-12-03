@@ -9,6 +9,7 @@ import { JournalizationModule } from './journalization/journalization.module';
 import { AccountingOutboxModule } from './outbox/accounting-outbox.module';
 import { AccountingSharedModule } from './shared/accounting-shared.module';
 import { ImmobilisationsModule } from './immobilisations/immobilisations.module';
+import { LettrageModule } from './lettrage/lettrage.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ImmobilisationsModule } from './immobilisations/immobilisations.module'
     AccountingOutboxModule,
     AccountingSharedModule,
     ImmobilisationsModule,
+    LettrageModule,
   ],
   exports: [
     JournalizationModule,
