@@ -33,7 +33,18 @@ import IconTrendingUp from '../components/icons/IconTrendingUp';
 import IconCurrency from '../components/icons/IconCurrency';
 import IconClipboardCheck from '../components/icons/IconClipboardCheck';
 import IconCash from '../components/icons/IconCash';
-import { Bell, FolderKanban, Search, ShieldCheck, X } from 'lucide-react';
+import {
+  Bell,
+  Calculator,
+  CreditCard,
+  FolderKanban,
+  ReceiptText,
+  Search,
+  ShieldCheck,
+  Vault,
+  X,
+} from 'lucide-react';
+import { canAccessRoute } from '../utils/rbac';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -296,13 +307,13 @@ const Sidebar: React.FC = () => {
         return [
           {
             groupLabel: t('navV3.commerceClients'),
-            groupIcon: <IconCashRegister className="h-5 w-5" />,
+            groupIcon: <Calculator className="h-5 w-5" />,
             items: [
-              { to: '/dashboard/caisse', label: t('sidebar.cashRegister'), icon: <IconCashRegister className="h-5 w-5" /> },
-              { to: '/dashboard/cashier-receipts', label: t('cashierReceipts.title'), icon: <IconCurrency className="h-5 w-5" /> },
-              { to: '/dashboard/sales', label: t('sidebar.transactions'), icon: <IconSales className="h-5 w-5" /> },
-              { to: '/dashboard/credit-history', label: t('sidebar.creditHistory'), icon: <IconCurrency className="h-5 w-5" /> },
-              { to: '/dashboard/finance', label: t('cashRemittance.title'), icon: <IconCash className="h-5 w-5" /> },
+              { to: '/dashboard/caisse', label: t('sidebar.cashRegister'), icon: <Calculator className="h-5 w-5" /> },
+              { to: '/dashboard/cashier-receipts', label: t('cashierReceipts.title'), icon: <ReceiptText className="h-5 w-5" /> },
+              { to: '/dashboard/sales', label: t('sidebar.orders'), icon: <IconSales className="h-5 w-5" /> },
+              { to: '/dashboard/credit-history', label: t('sidebar.creditHistory'), icon: <CreditCard className="h-5 w-5" /> },
+              { to: '/dashboard/finance', label: t('cashRemittance.title'), icon: <Vault className="h-5 w-5" /> },
             ],
           },
           {
@@ -329,6 +340,7 @@ const Sidebar: React.FC = () => {
             items: [
               { to: '/dashboard/purchasing', label: t('sidebar.purchasing'), icon: <IconTruck className="h-5 w-5" /> },
               { to: '/dashboard/stock', label: t('sidebar.stockManagement'), icon: <IconStock className="h-5 w-5" /> },
+              { to: '/dashboard/need-requests', label: t('needs.title'), icon: <IconClipboardList className="h-5 w-5" /> },
             ],
           },
           {
@@ -485,7 +497,12 @@ const Sidebar: React.FC = () => {
     }
   };
 
-  const navGroups = getNavGroups();
+  const navGroups = getNavGroups()
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => canAccessRoute(activeRole, item.to)),
+    }))
+    .filter((group) => group.items.length > 0);
   const subsidiaryName = subsidiary?.name || subsidiary?.subsidiaryName;
 
   const filteredNavGroups = React.useMemo(() => {

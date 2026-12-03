@@ -34,6 +34,7 @@ import NeedRequestDialog from "../components/purchasing/NeedRequestDialog";
 import NeedRequestPaymentPanel from "../components/purchasing/NeedRequestPaymentPanel";
 import NeedRequestConversionPanels from "../components/purchasing/NeedRequestConversionPanels";
 import ErpSelect from "../components/ui/ErpSelect";
+import { canAccessRoute, hasPermission } from "../utils/rbac";
 
 const kpiStatuses = ["PENDING", "APPROVED", "REJECTED"] as const;
 const statuses: NeedStatus[] = [
@@ -97,13 +98,11 @@ export default function NeedRequests() {
   const admin =
     user?.userRole === UserRole.SUPER_ADMIN ||
     user?.additionalRoles?.includes(UserRole.SUPER_ADMIN);
-  const canPay = !admin && role === UserRole.FINANCIAL_DIRECTOR;
-  const canConvertPo =
-    !admin &&
-    (role === UserRole.PURCHASING_MANAGER ||
-      role === UserRole.FINANCIAL_DIRECTOR);
-  const allowed =
-    !!admin || canPay || canConvertPo || role === UserRole.COMMERCIAL;
+  const canCreate = !admin && hasPermission(role, "needs.create");
+  const canReview = hasPermission(role, "needs.review");
+  const canPay = !admin && hasPermission(role, "needs.pay_or_expense");
+  const canConvertPo = !admin && hasPermission(role, "needs.convert_po");
+  const allowed = canAccessRoute(role, "/dashboard/need-requests");
   const [filter, setFilter] = useState<NeedStatus | "">("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"recent" | "pending">(
@@ -258,7 +257,7 @@ export default function NeedRequests() {
             : "needs.commercialIntro",
         )}
         actions={
-          role === UserRole.COMMERCIAL && (
+          canCreate && (
             <Button leftIcon={<Plus className="h-4 w-4" />} onClick={openForm}>
               {t("needs.new")}
             </Button>
@@ -741,7 +740,7 @@ export default function NeedRequests() {
                 </p>
               </div>
             )}
-            {admin && selected.status === "PENDING" && (
+            {canReview && selected.status === "PENDING" && (
               <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
                 {showRejectForm ? (
                   <>
