@@ -4,7 +4,7 @@ import { JournalType } from '@prisma/client';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
 
-// Les 5 journaux SYSCOHADA — référentiel global, partagé par toutes les filiales.
+// Les 6 journaux SYSCOHADA — référentiel global, partagé par toutes les filiales.
 // La trésorerie est scindée en Banque/Caisse (pas un seul journal "Trésorerie")
 // pour rester alignée sur la pratique OHADA standard.
 export const DEFAULT_JOURNALS = [
@@ -17,13 +17,14 @@ export const DEFAULT_JOURNALS = [
     name: 'Journal des Opérations Diverses',
     journalType: JournalType.OD,
   },
+  { code: 'AN', name: 'Journal des À-nouveaux', journalType: JournalType.AN },
 ];
 
 @Injectable()
 export class JournalsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Initialise les 5 journaux SYSCOHADA. Idempotent. */
+  /** Initialise les 6 journaux SYSCOHADA. Idempotent. */
   async seedDefaultJournals(): Promise<void> {
     for (const j of DEFAULT_JOURNALS) {
       await this.prisma.accountingJournal.upsert({

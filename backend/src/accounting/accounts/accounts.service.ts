@@ -28,6 +28,16 @@ export interface CreateAccountDto {
 // préfixe que son ancien équivalent court pour ne rien casser (ex : 101 → 101000,
 // 4431 → 443100, 601 → 601000). Ne pas changer un préfixe sans vérifier
 // getAccountBalanceByPrefix() dans accounting-balance.service.ts et ses appelants.
+// Comptes de tiers (40 fournisseurs, 41 clients) et de banque (52) : seuls
+// ceux-ci se lettrent ou se rapprochent avec un relevé.
+const RECONCILABLE_PREFIXES = ['40', '41', '52'];
+
+export function isReconcilableAccount(accountNumber: string): boolean {
+  return RECONCILABLE_PREFIXES.some((prefix) =>
+    accountNumber.startsWith(prefix),
+  );
+}
+
 export const SYSCOHADA_SEED_ACCOUNTS = [
   // CLASSE 1 — CAPITAUX
   { num: '101000', name: 'Capital social', type: 'EQUITY', class: 1 },
@@ -410,11 +420,13 @@ export class AccountsService {
           accountType: acc.type as AccountingAccountType,
           class: acc.class,
           isActive: true,
+          isReconcilable: isReconcilableAccount(acc.num),
         },
         update: {
           accountName: acc.name,
           accountType: acc.type as AccountingAccountType,
           class: acc.class,
+          isReconcilable: isReconcilableAccount(acc.num),
         },
       });
     }
@@ -430,7 +442,11 @@ export class AccountsService {
       );
 
     return this.prisma.accountingAccount.create({
-      data: { id: generateId(ID_PREFIXES.ACCOUNTINGACCOUNT), ...dto },
+      data: {
+        id: generateId(ID_PREFIXES.ACCOUNTINGACCOUNT),
+        ...dto,
+        isReconcilable: isReconcilableAccount(dto.accountNumber),
+      },
     });
   }
 

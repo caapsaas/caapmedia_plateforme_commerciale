@@ -15,7 +15,7 @@ export class JournalsController {
     return this.journalsService.findAll();
   }
 
-  /** Réimporte les 5 journaux SYSCOHADA par défaut, indépendamment du plan comptable. */
+  /** Réimporte les 6 journaux SYSCOHADA par défaut, indépendamment du plan comptable. */
   @Post('seed')
   async seed() {
     await this.journalsService.seedDefaultJournals();
