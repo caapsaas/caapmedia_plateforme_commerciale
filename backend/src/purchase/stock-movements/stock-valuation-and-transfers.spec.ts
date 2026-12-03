@@ -41,12 +41,26 @@ describe('Lot 5 — CMP Valuation & Inter-Subsidiary Stock Transfers', () => {
 
   it('rejects dispatch when stock is insufficient or destination equals source', async () => {
     const tx = {
-      item: { findUnique: jest.fn().mockResolvedValue({ id: 'PRD-1', name: 'Bâche' }) },
-      subsidiary: { findUnique: jest.fn().mockResolvedValue({ id: 'sub-yde', subsidiaryName: 'Yaoundé' }) },
-      itemStock: { findUnique: jest.fn().mockResolvedValue({ stock: 3, averageCost: 1500 }) },
+      item: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'PRD-1', name: 'Bâche' }),
+      },
+      subsidiary: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'sub-yde', subsidiaryName: 'Yaoundé' }),
+      },
+      itemStock: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ stock: 3, averageCost: 1500 }),
+      },
     };
-    const prisma = { $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)) };
-    const service = new StockTransfersService(prisma as unknown as PrismaService);
+    const prisma = {
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    };
+    const service = new StockTransfersService(
+      prisma as unknown as PrismaService,
+    );
 
     await expect(
       service.dispatch(
@@ -65,11 +79,15 @@ describe('Lot 5 — CMP Valuation & Inter-Subsidiary Stock Transfers', () => {
 
   it('dispatches IN_TRANSIT transfer and recalculates destination CMP on receive', async () => {
     const tx = {
-      item: { findUnique: jest.fn().mockResolvedValue({ id: 'PRD-1', name: 'Bâche' }) },
+      item: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'PRD-1', name: 'Bâche' }),
+      },
       subsidiary: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ id: 'sub-yde', subsidiaryName: 'Yaoundé', code: 'DLA' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'sub-yde',
+          subsidiaryName: 'Yaoundé',
+          code: 'DLA',
+        }),
       },
       recordSequence: {
         upsert: jest.fn().mockResolvedValue({ nextSeq: 1 }),
@@ -80,7 +98,11 @@ describe('Lot 5 — CMP Valuation & Inter-Subsidiary Stock Transfers', () => {
           // dispatch source level
           .mockResolvedValueOnce({ stock: 10, averageCost: 1200 })
           // receive dest level
-          .mockResolvedValueOnce({ stock: 10, averageCost: 1000, lastPurchasePrice: 1000 }),
+          .mockResolvedValueOnce({
+            stock: 10,
+            averageCost: 1000,
+            lastPurchasePrice: 1000,
+          }),
         update: jest.fn(),
         upsert: jest.fn(),
       },
@@ -117,8 +139,12 @@ describe('Lot 5 — CMP Valuation & Inter-Subsidiary Stock Transfers', () => {
         }),
       },
     };
-    const prisma = { $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)) };
-    const service = new StockTransfersService(prisma as unknown as PrismaService);
+    const prisma = {
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    };
+    const service = new StockTransfersService(
+      prisma as unknown as PrismaService,
+    );
 
     const dispatched = await service.dispatch(
       { itemId: 'PRD-1', destinationSubsidiaryId: 'sub-yde', quantity: 10 },

@@ -9,7 +9,13 @@ import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
 import type { Request } from 'express';
 import type { JwtUser } from '../jwt/jwt-user.interface';
-import { ACTIVE_ROLES_KEY, SUPER_ADMIN_READ_ONLY_KEY } from './role.decorator';
+import {
+  ACTIVE_ROLES_KEY,
+  ALLOW_ANY_AUTH_KEY,
+  IS_CUSTOMER_AUTH_KEY,
+  IS_PUBLIC_KEY,
+  SUPER_ADMIN_READ_ONLY_KEY,
+} from './role.decorator';
 import { getActiveRole, isSuperAdmin } from './role-identity';
 
 @Injectable()
@@ -27,6 +33,19 @@ export class RoleGuard implements CanActivate {
 
     this.logger.debug(`RoleGuard checking: ${method} ${url}`, 'RoleGuard');
 
+    const targets = [context.getHandler(), context.getClass()];
+    const isPublic = this.reflector.getAllAndOverride<boolean>(
+      IS_PUBLIC_KEY,
+      targets,
+    );
+    if (isPublic) return true;
+
+    const isCustomerAuth = this.reflector.getAllAndOverride<boolean>(
+      IS_CUSTOMER_AUTH_KEY,
+      targets,
+    );
+    if (isCustomerAuth) return true;
+
     const user = request.user;
     if (
       user &&
@@ -34,12 +53,23 @@ export class RoleGuard implements CanActivate {
       method !== 'GET' &&
       method !== 'HEAD' &&
       method !== 'OPTIONS' &&
-      this.reflector.getAllAndOverride<boolean>(SUPER_ADMIN_READ_ONLY_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ])
+      this.reflector.getAllAndOverride<boolean>(
+        SUPER_ADMIN_READ_ONLY_KEY,
+        targets,
+      )
     ) {
       throw new ForbiddenException('Super-admin access is read-only');
+    }
+
+    const allowAnyAuthenticated = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_ANY_AUTH_KEY,
+      targets,
+    );
+    if (allowAnyAuthenticated) {
+      if (!user) {
+        throw new ForbiddenException('User not authenticated');
+      }
+      return true;
     }
 
     const activeRoles = this.reflector.get<UserRole[]>(
@@ -48,22 +78,19 @@ export class RoleGuard implements CanActivate {
     );
     const requiredRoles =
       activeRoles ??
-      this.reflector.getAllAndOverride<UserRole[]>('roles', [
-        context.getHandler(),
-        context.getClass(),
-      ]);
+      this.reflector.getAllAndOverride<UserRole[]>('roles', targets);
 
     this.logger.debug(
       `Required roles: ${requiredRoles ? requiredRoles.join(', ') : 'none'}`,
       'RoleGuard',
     );
 
-    if (!requiredRoles) {
-      this.logger.debug(
-        `No roles required for ${method} ${url}, allowing access`,
+    if (!requiredRoles || requiredRoles.length === 0) {
+      this.logger.error(
+        `Denied ${method} ${url}: missing explicit @Roles/@AuthenticatedOnly RBAC policy`,
         'RoleGuard',
       );
-      return true;
+      throw new ForbiddenException('Missing RBAC role policy for endpoint');
     }
 
     if (!user) {

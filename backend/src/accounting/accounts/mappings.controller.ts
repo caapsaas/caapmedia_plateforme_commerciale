@@ -9,8 +9,10 @@ import {
 } from '@nestjs/common';
 import { MappingsService } from './mappings.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
+import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard, AccountingAccessGuard)
 @Controller('accounting/mappings')
 export class MappingsController {

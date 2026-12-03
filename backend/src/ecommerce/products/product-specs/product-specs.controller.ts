@@ -11,7 +11,7 @@ import {
 import { ProductSpecsService } from './product-specs.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
 import { RoleGuard } from 'src/common/auth/role/role.guard';
-import { Roles } from 'src/common/auth/role/role.decorator';
+import { Public, Roles } from 'src/common/auth/role/role.decorator';
 import { UserRole } from '@prisma/client';
 import {
   CreateSpecGroupDto,
@@ -32,6 +32,7 @@ export class ProductSpecsController {
   // donnée sensible (juste le schéma de champs), et doit être consultable
   // depuis le site vitrine (PriceCalculatorModal) sans authentification
   // staff, en plus des écrans internes (NewOrder.tsx, Caisse.tsx).
+  @Public()
   @Get(':id/form-definition')
   getFormDefinition(@Param('id') id: string) {
     return this.productSpecsService.getFormDefinition(id);

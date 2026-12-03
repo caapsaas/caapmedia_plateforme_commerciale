@@ -226,7 +226,7 @@ export class SalesService {
           for (const item of orderItemsData) {
             item.productionSteps = item.productionSteps.map((step) => ({
               ...step,
-              equipmentNameSnapshot: equipmentNameById.get(step.equipmentId)!,
+              equipmentNameSnapshot: equipmentNameById.get(step.equipmentId),
             }));
           }
         }

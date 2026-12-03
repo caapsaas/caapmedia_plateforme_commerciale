@@ -40,13 +40,19 @@ export class SalaryComponentController {
   }
 
   @Get('config/:configId')
-  async getByConfigId(@Param('configId') configId: string, @CurrentUser() user: JwtUser) {
+  async getByConfigId(
+    @Param('configId') configId: string,
+    @CurrentUser() user: JwtUser,
+  ) {
     await this.access.assertConfigAccess(configId, user);
     return this.service.getByConfigId(configId);
   }
 
   @Get('config/:configId/active')
-  async getActiveByConfigId(@Param('configId') configId: string, @CurrentUser() user: JwtUser) {
+  async getActiveByConfigId(
+    @Param('configId') configId: string,
+    @CurrentUser() user: JwtUser,
+  ) {
     await this.access.assertConfigAccess(configId, user);
     return this.service.getActiveByConfigId(configId);
   }
@@ -86,7 +92,11 @@ export class SalaryComponentController {
     @CurrentUser() user: JwtUser,
   ) {
     await this.access.assertConfigAccess(configId, user);
-    await Promise.all(components.map(({ id }) => this.access.assertSalaryComponentAccess(id, user)));
+    await Promise.all(
+      components.map(({ id }) =>
+        this.access.assertSalaryComponentAccess(id, user),
+      ),
+    );
     return this.service.reorder(components, user);
   }
 }

@@ -18,12 +18,12 @@ export class CreateLeadDto {
   @IsNotEmpty({ message: "Le nom de l'entreprise est requis." })
   company: string;
 
-  @Transform(({ value }) => value === '' ? null : value)
+  @Transform(({ value }) => (value === '' ? null : value))
   @IsEmail({}, { message: "L'adresse email doit être valide." })
   @IsOptional()
   email?: string | null;
 
-  @Transform(({ value }) => value === '' ? null : value)
+  @Transform(({ value }) => (value === '' ? null : value))
   @IsString()
   @IsOptional()
   phone?: string | null;

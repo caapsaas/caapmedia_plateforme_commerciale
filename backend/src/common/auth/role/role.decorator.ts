@@ -16,6 +16,15 @@ export const ActiveRoles = (...roles: UserRole[]) =>
 export const ROLES_KEY = 'roles'; // Clé de métadonnées pour les rôles
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
 
+export const IS_PUBLIC_KEY = 'isPublic';
+export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
+
+export const IS_CUSTOMER_AUTH_KEY = 'isCustomerAuth';
+export const CustomerAuth = () => SetMetadata(IS_CUSTOMER_AUTH_KEY, true);
+
+export const ALLOW_ANY_AUTH_KEY = 'allowAnyAuth';
+export const AuthenticatedOnly = () => SetMetadata(ALLOW_ANY_AUTH_KEY, true);
+
 /**
  * Décorateur @CurrentUser
  * Extrait l'objet utilisateur de la requête.

@@ -5,10 +5,9 @@ import {
     Order, OrderItem, PaymentStatus,
     FormDefinition, ProductSpecification, SpecFieldType, ResolvedOption,
 } from '../../types';
-import OrderStatusUpdateModal from '../sales/OrderStatusUpdateModal';
 import OrderControlsSection from './OrderControlsSection';
 import WorkshopActionsSection from './WorkshopActionsSection';
-import CustomerInvoiceSection from './CustomerInvoiceSection';
+import OrderWorkflowAndDocumentsSection, { OrderCancellationDialog } from '../sales/OrderWorkflowAndDocumentsSection';
 import RaciMatrixSection from '../raci/RaciMatrixSection';
 import { useI18n } from '../../i18n';
 import { BACKEND_ORIGIN as BACKEND_BASE } from '../../services/apiConfig';
@@ -355,7 +354,11 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
                         <OrderControlsSection key={order.id} order={order} />
                     </div>
                     <WorkshopActionsSection key={`workshop-${order.id}`} order={order} onDone={onClose} />
-                    <CustomerInvoiceSection key={`invoice-${order.id}`} order={order} />
+                    <OrderWorkflowAndDocumentsSection
+                        key={`workflow-docs-${order.id}`}
+                        order={order}
+                        hideValidationBar={Boolean(onValidate)}
+                    />
 
                     {/* Lignes de commande */}
                     <div>
@@ -529,14 +532,14 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
             </div>
 
             {confirmReject && onReject && (
-                <OrderStatusUpdateModal
+                <OrderCancellationDialog
                     isOpen
                     order={order}
+                    title="Rejeter la commande"
+                    confirmLabel="Confirmer le rejet"
                     isSaving={isRejecting}
                     onClose={() => setConfirmReject(false)}
-                    onUpdateStatus={(_id, _status, _delivery, reason) => {
-                        if (reason) onReject(reason);
-                    }}
+                    onConfirmCancel={(reason) => onReject(reason)}
                 />
             )}
         </div>

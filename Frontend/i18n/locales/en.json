@@ -4717,5 +4717,112 @@
       "projects": "No projects yet.",
       "templates": "No RACI templates available."
     }
+  },
+  "ordersWorkspace": {
+    "title": "Order Management",
+    "subtitle": "Monitor orders, workshop fulfillment, and workflow-issued documents in one place.",
+    "exportCsv": "Export CSV",
+    "viewReports": "View Reports",
+    "newOrder": "New Order",
+    "backToOrders": "Back to orders",
+    "allOrders": "All Orders",
+    "searchPlaceholder": "Search by client, Order ID, product...",
+    "moreFilters": "More Filter",
+    "resetFilters": "Reset",
+    "kpi": {
+      "total": "Total Orders",
+      "pendingPayment": "Pending Payment",
+      "inProduction": "In Production",
+      "readyDelivery": "Ready / Shipping",
+      "delivered": "Delivered",
+      "cancelled": "Order Cancel",
+      "withCredit": "Discounts & Credits",
+      "pendingReview": "Pending Review"
+    },
+    "columns": {
+      "productAndClient": "Product & Client",
+      "orderId": "Order ID",
+      "channel": "Channel / Category",
+      "qty": "QTY",
+      "amount": "Price",
+      "date": "Date",
+      "status": "Status",
+      "action": "Action"
+    },
+    "channels": {
+      "MANUAL": "Sales Rep",
+      "WEB_ORDER": "Online Store",
+      "QUOTE_REQUEST": "Converted Quote"
+    },
+    "actions": {
+      "inspect": "Inspect order & documents",
+      "workflowHeading": "Workflow transition",
+      "documentsHeading": "Unlocked documents",
+      "markReadyDelivery": "Mark ready for delivery",
+      "viewReceipts": "View payment receipts"
+    }
+  },
+  "ordersFlow": {
+    "deliveryNoteAuto": "Automatically generates the delivery note",
+    "cancelReasonPlaceholder": "State the cancellation or rejection reason…",
+    "receiptKinds": {
+      "ACOMPTE": "Deposit",
+      "PARTIEL": "Partial payment",
+      "SOLDE": "Final balance"
+    },
+    "stepDone": "Step completed",
+    "stepDoneDetail": "The order moved forward in the workflow.",
+    "receiptDownloadError": "Could not download the PDF receipt.",
+    "nextActions": "Next workflow actions",
+    "currentState": "Current state:",
+    "validating": "Validating…",
+    "markReady": "Mark ready for delivery",
+    "documentsTitle": "Order documents and proofs",
+    "purchaseOrderHint": "Commercial commitment generated when the order was created.",
+    "purchaseOrderCancelled": "Unavailable: order cancelled.",
+    "openPurchaseOrder": "Open purchase order",
+    "locked": "Locked",
+    "receiptsTitle": "Payment receipts ({{count}})",
+    "receiptsHint": "An official numbered receipt is issued after each payment recorded at the till.",
+    "noReceipts": "No payment recorded yet.",
+    "paid": "Paid:",
+    "remainingAfter": "Remaining after payment:",
+    "receiptPdf": "PDF receipt",
+    "invoiceTitle": "Final invoice and credit notes",
+    "invoiceHint": "Official customer tax invoice and any credit notes.",
+    "deliveryNoteHint": "{{count}} delivery(ies) recorded: proof of handover to the customer.",
+    "deliveryNoteLocked": "Issued only once a delivery has been recorded.",
+    "openDeliveryNote": "Open delivery note",
+    "awaitingDelivery": "Awaiting delivery",
+    "csv": {
+      "id": "Order ID",
+      "date": "Date",
+      "customer": "Customer",
+      "items": "Items",
+      "quantity": "Total quantity",
+      "total": "Total incl. tax (FCFA)",
+      "paid": "Amount paid (FCFA)",
+      "paymentStatus": "Payment status",
+      "orderStatus": "Order status"
+    },
+    "updateError": "Update error",
+    "created": "Order created",
+    "createdDetail": "The official purchase order is ready.",
+    "paused": "Paused in workshop",
+    "period": "Period",
+    "periods": {
+      "all_time": "All dates",
+      "last_7_days": "Last 7 days",
+      "last_30_days": "Last 30 days",
+      "this_month": "This month",
+      "last_month": "Last month",
+      "this_year": "This year",
+      "custom": "Custom period"
+    },
+    "advancedFilters": "Advanced filters",
+    "from": "From",
+    "to": "To",
+    "customerOrder": "Customer order",
+    "manualEntry": "Manual entry"
   }
 }

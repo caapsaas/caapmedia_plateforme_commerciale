@@ -22,7 +22,11 @@ import { memoryStorage } from 'multer';
 import { ProductsService } from './products.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
 import { RoleGuard } from 'src/common/auth/role/role.guard';
-import { Roles } from 'src/common/auth/role/role.decorator';
+import {
+  AuthenticatedOnly,
+  Public,
+  Roles,
+} from 'src/common/auth/role/role.decorator';
 import { UserRole } from '@prisma/client';
 import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto';
@@ -69,15 +73,7 @@ export class ProductsController {
     ),
   )
   @UseGuards(JwtAuthGuard, RoleGuard)
-  @Roles(
-    UserRole.ADMIN,
-    UserRole.COMMERCIAL,
-    UserRole.CAISSIER,
-    UserRole.PURCHASING_MANAGER,
-    UserRole.PRODUCTION_DIRECTOR,
-    UserRole.FINANCIAL_DIRECTOR,
-    UserRole.SECRETARY,
-  )
+  @Roles(UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.PRODUCTION_DIRECTOR)
   create(
     @Body() createProductDto: CreateProductDto,
     @UploadedFiles() files: Express.Multer.File[],
@@ -108,6 +104,7 @@ export class ProductsController {
    * Endpoint public pour le catalogue du site vitrine (pagination)
    * Exemple d'URL : /products/get-all-products?page=1&category=Flyers
    */
+  @Public()
   @Get('get-all-products')
   findAllProducts(
     @Query('page') page: string,
@@ -124,11 +121,13 @@ export class ProductsController {
     );
   }
 
+  @Public()
   @Get('search-products')
   searchProducts(@Query('query') query: string) {
     return this.productsService.searchProducts(query);
   }
 
+  @Public()
   @Post('favorites')
   getFavorites(@Body() body: { ids: string[] }) {
     return this.productsService.getFavorites(body.ids);
@@ -137,6 +136,7 @@ export class ProductsController {
   /**
    * Page publique avec métadonnées lisibles par les robots WhatsApp.
    */
+  @Public()
   @Get(':id/share')
   async share(
     @Param('id') id: string,
@@ -206,15 +206,7 @@ export class ProductsController {
     ),
   )
   @UseGuards(JwtAuthGuard, RoleGuard)
-  @Roles(
-    UserRole.ADMIN,
-    UserRole.COMMERCIAL,
-    UserRole.CAISSIER,
-    UserRole.PURCHASING_MANAGER,
-    UserRole.PRODUCTION_DIRECTOR,
-    UserRole.FINANCIAL_DIRECTOR,
-    UserRole.SECRETARY,
-  )
+  @Roles(UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.PRODUCTION_DIRECTOR)
   update(
     @Param('id') id: string,
     @Body() updateProductDto: UpdateProductDto,
@@ -229,15 +221,7 @@ export class ProductsController {
    */
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RoleGuard)
-  @Roles(
-    UserRole.ADMIN,
-    UserRole.COMMERCIAL,
-    UserRole.CAISSIER,
-    UserRole.PURCHASING_MANAGER,
-    UserRole.PRODUCTION_DIRECTOR,
-    UserRole.FINANCIAL_DIRECTOR,
-    UserRole.SECRETARY,
-  )
+  @Roles(UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.PRODUCTION_DIRECTOR)
   remove(@Param('id') id: string) {
     return this.productsService.remove(id);
   }
@@ -246,6 +230,7 @@ export class ProductsController {
    * Grilles tarifaires indicatives par paliers de quantité.
    */
   @Get(':id/pricing-tiers')
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   getPricingTiers(
     @Param('id') id: string,

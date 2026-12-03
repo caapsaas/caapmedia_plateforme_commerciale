@@ -61,6 +61,11 @@ export class ExternalTransactionController {
     });
   }
 
+  @ActiveRoles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   @Get()
   @ApiOperation({ summary: 'Récupérer toutes les transactions externes' })
   @ApiResponse({
@@ -107,6 +112,11 @@ export class ExternalTransactionController {
     });
   }
 
+  @ActiveRoles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   @Get('statistics')
   @ApiOperation({
     summary: 'Récupérer les statistiques des transactions externes',
@@ -130,6 +140,11 @@ export class ExternalTransactionController {
     );
   }
 
+  @ActiveRoles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   @Get(':id')
   @ApiOperation({ summary: 'Récupérer une transaction externe par son ID' })
   @ApiResponse({

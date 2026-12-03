@@ -21,9 +21,7 @@ describe('SuppliersService (Lot 1 non-destructive archiving)', () => {
     const tx = {
       supplier: {
         findUnique: jest.fn().mockResolvedValue(supplier),
-        update: jest
-          .fn()
-          .mockResolvedValue({ ...supplier, isActive: false }),
+        update: jest.fn().mockResolvedValue({ ...supplier, isActive: false }),
         delete: jest.fn().mockResolvedValue(supplier),
       },
       purchaseOrder: {

@@ -313,11 +313,15 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { email } });
     // Keep the response identical for known and unknown addresses to prevent
     // account enumeration. No email is sent for an unknown address.
-    if (!user) return { message: 'If the account exists, a reset link has been sent.' };
+    if (!user)
+      return { message: 'If the account exists, a reset link has been sent.' };
 
     const frontendUrl = process.env.FRONTEND_URL;
     if (!frontendUrl) {
-      this.logger.error('Password reset email configuration is incomplete (FRONTEND_URL).', 'AuthService');
+      this.logger.error(
+        'Password reset email configuration is incomplete (FRONTEND_URL).',
+        'AuthService',
+      );
       throw new Error('Password reset email service is not configured.');
     }
     const smtp = smtpTransportOptions();
@@ -325,9 +329,15 @@ export class AuthService {
     const token = randomBytes(32).toString('hex');
     const tokenHash = createHash('sha256').update(token).digest('hex');
     await this.prisma.$transaction([
-      this.prisma.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } }),
+      this.prisma.passwordResetToken.deleteMany({
+        where: { userId: user.id, usedAt: null },
+      }),
       this.prisma.passwordResetToken.create({
-        data: { userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        },
       }),
     ]);
 
@@ -345,15 +355,22 @@ export class AuthService {
       transporter.close();
     }
 
-    this.logger.log(`Password reset email sent to user ${user.id}`, 'AuthService');
+    this.logger.log(
+      `Password reset email sent to user ${user.id}`,
+      'AuthService',
+    );
     return { message: 'If the account exists, a reset link has been sent.' };
   }
 
   async resetPassword(token: string, password: string) {
     const tokenHash = createHash('sha256').update(token).digest('hex');
-    const reset = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+    const reset = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+    });
     if (!reset || reset.usedAt || reset.expiresAt <= new Date()) {
-      throw new BadRequestException('This password reset link is invalid or has expired.');
+      throw new BadRequestException(
+        'This password reset link is invalid or has expired.',
+      );
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -362,10 +379,21 @@ export class AuthService {
         where: { id: reset.id, usedAt: null, expiresAt: { gt: new Date() } },
         data: { usedAt: new Date() },
       });
-      if (consumed.count !== 1) throw new BadRequestException('This password reset link is invalid or has expired.');
-      await tx.user.update({ where: { id: reset.userId }, data: { passwordHash } });
-      await tx.passwordResetToken.deleteMany({ where: { userId: reset.userId, id: { not: reset.id } } });
-      await tx.refreshToken.updateMany({ where: { userId: reset.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (consumed.count !== 1)
+        throw new BadRequestException(
+          'This password reset link is invalid or has expired.',
+        );
+      await tx.user.update({
+        where: { id: reset.userId },
+        data: { passwordHash },
+      });
+      await tx.passwordResetToken.deleteMany({
+        where: { userId: reset.userId, id: { not: reset.id } },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: reset.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
     });
     return { message: 'Password updated successfully.' };
   }
@@ -921,7 +949,9 @@ export class AuthService {
 
     const effectiveSub =
       (fullUser.activeSubsidiaryId &&
-        allowedSubsidiaries.find((s) => s.id === fullUser.activeSubsidiaryId)) ||
+        allowedSubsidiaries.find(
+          (s) => s.id === fullUser.activeSubsidiaryId,
+        )) ||
       fullUser.subsidiary;
 
     const mappedUser = {

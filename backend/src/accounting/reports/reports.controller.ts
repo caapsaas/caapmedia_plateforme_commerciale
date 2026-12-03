@@ -1,8 +1,10 @@
 import { Controller, Get, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
+import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard, AccountingAccessGuard)
 @Controller('accounting/reports')
 export class ReportsController {

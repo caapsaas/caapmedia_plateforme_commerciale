@@ -73,7 +73,9 @@ export class AbsencerecordController {
     const ctx = resolveScopeContext(req.user);
     const subsidiaryId = resolveEffectiveSubsidiaryId(ctx, requestedId);
     if (!subsidiaryId) {
-      throw new BadRequestException('Sélectionnez une filiale avant de générer les absences.');
+      throw new BadRequestException(
+        'Sélectionnez une filiale avant de générer les absences.',
+      );
     }
     return this.absenceRecordService.generateDailyAbsences(subsidiaryId);
   }
@@ -84,7 +86,9 @@ export class AbsencerecordController {
     const ctx = resolveScopeContext(req.user);
     const subsidiaryId = resolveEffectiveSubsidiaryId(ctx, requestedId);
     if (!subsidiaryId) {
-      throw new BadRequestException('Sélectionnez une filiale pour consulter son calendrier.');
+      throw new BadRequestException(
+        'Sélectionnez une filiale pour consulter son calendrier.',
+      );
     }
     return this.absenceRecordService.getSubsidiaryCalendar(subsidiaryId);
   }
@@ -99,9 +103,14 @@ export class AbsencerecordController {
     const ctx = resolveScopeContext(req.user);
     const subsidiaryId = resolveEffectiveSubsidiaryId(ctx, requestedId);
     if (!subsidiaryId) {
-      throw new BadRequestException('Sélectionnez une filiale pour modifier son calendrier.');
+      throw new BadRequestException(
+        'Sélectionnez une filiale pour modifier son calendrier.',
+      );
     }
-    return this.absenceRecordService.updateWorkingDays(subsidiaryId, body.workingDays);
+    return this.absenceRecordService.updateWorkingDays(
+      subsidiaryId,
+      body.workingDays,
+    );
   }
 
   @Post('calendar/holidays')
@@ -114,9 +123,15 @@ export class AbsencerecordController {
     const ctx = resolveScopeContext(req.user);
     const subsidiaryId = resolveEffectiveSubsidiaryId(ctx, requestedId);
     if (!subsidiaryId) {
-      throw new BadRequestException('Sélectionnez une filiale pour ajouter un jour férié.');
+      throw new BadRequestException(
+        'Sélectionnez une filiale pour ajouter un jour férié.',
+      );
     }
-    return this.absenceRecordService.addHoliday(subsidiaryId, body.date, body.name);
+    return this.absenceRecordService.addHoliday(
+      subsidiaryId,
+      body.date,
+      body.name,
+    );
   }
 
   @Delete('calendar/holidays/:holidayId')
@@ -129,7 +144,9 @@ export class AbsencerecordController {
     const ctx = resolveScopeContext(req.user);
     const subsidiaryId = resolveEffectiveSubsidiaryId(ctx, requestedId);
     if (!subsidiaryId) {
-      throw new BadRequestException('Sélectionnez une filiale pour supprimer un jour férié.');
+      throw new BadRequestException(
+        'Sélectionnez une filiale pour supprimer un jour férié.',
+      );
     }
     return this.absenceRecordService.removeHoliday(subsidiaryId, holidayId);
   }

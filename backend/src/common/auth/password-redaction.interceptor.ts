@@ -16,7 +16,9 @@ export function redactPasswordHashes(value: unknown): unknown {
   ) {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => !['passwordHash', 'pinHash', 'pinCode'].includes(key))
+        .filter(
+          ([key]) => !['passwordHash', 'pinHash', 'pinCode'].includes(key),
+        )
         .map(([key, field]) => [key, redactPasswordHashes(field)]),
     );
   }

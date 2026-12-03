@@ -61,7 +61,9 @@ describe('NeedRequestsService (Lot 5 — Convert to Expense & Purchase Order)', 
         create: jest.fn().mockResolvedValue({ id: 'EXP-1', amount: 45000 }),
       },
     };
-    const prisma = { $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)) };
+    const prisma = {
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    };
     const service = new NeedRequestsService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationsService,
@@ -115,14 +117,18 @@ describe('NeedRequestsService (Lot 5 — Convert to Expense & Purchase Order)', 
       item: {
         findMany: jest
           .fn()
-          .mockResolvedValue([{ id: 'PRD-1', name: 'Vinyle M1', type: ItemType.STOCK_PRODUCT }]),
+          .mockResolvedValue([
+            { id: 'PRD-1', name: 'Vinyle M1', type: ItemType.STOCK_PRODUCT },
+          ]),
       },
       purchaseOrder: {
         create: jest.fn().mockResolvedValue({ id: 'PO-99' }),
       },
       supplierDebt: { create: jest.fn() },
     };
-    const prisma = { $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)) };
+    const prisma = {
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    };
     const service = new NeedRequestsService(
       prisma as unknown as PrismaService,
       notifications as unknown as NotificationsService,

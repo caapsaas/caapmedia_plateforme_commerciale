@@ -6,12 +6,15 @@ import {
 import {
   AccountType,
   CustomerPaymentMethod,
+  FiscalDocType,
   Prisma,
   TransactionStatus,
   TransactionType,
 } from '@prisma/client';
 import type { AccountingOutboxService } from '../accounting/outbox/accounting-outbox.service';
 import { creditCashRegister } from './credit-cash-register';
+import { nextFiscalNumber } from './invoices/fiscal-number';
+import { deriveSubsidiaryCode } from '../common/subsidiaries/subsidiaries/subsidiary-code';
 
 export const BANKING_PAYMENT_METHODS: CustomerPaymentMethod[] = [
   CustomerPaymentMethod.BANK_TRANSFER,
@@ -45,6 +48,33 @@ export interface RecordTreasuryReceiptInput {
  * l'intention comptable `TREASURY_INCOME` pour les recettes immédiatement valides.
  */
 export async function recordOrderTreasuryReceipt(
+  tx: Prisma.TransactionClient,
+  input: RecordTreasuryReceiptInput,
+) {
+  const transaction = await createTreasuryReceipt(tx, input);
+  if (!transaction) return transaction;
+  // Numéro définitif : il ne change pas si un autre versement est annulé.
+  const subsidiary = await tx.subsidiary.findUniqueOrThrow({
+    where: { id: transaction.subsidiaryId },
+    select: { id: true, code: true, subsidiaryName: true },
+  });
+  const receiptNumber = await nextFiscalNumber(
+    tx,
+    {
+      id: subsidiary.id,
+      code:
+        subsidiary.code || deriveSubsidiaryCode(subsidiary.subsidiaryName, []),
+    },
+    FiscalDocType.RECEIPT,
+    transaction.transactionDate,
+  );
+  return tx.financialTransaction.update({
+    where: { id: transaction.id },
+    data: { receiptNumber },
+  });
+}
+
+async function createTreasuryReceipt(
   tx: Prisma.TransactionClient,
   input: RecordTreasuryReceiptInput,
 ) {

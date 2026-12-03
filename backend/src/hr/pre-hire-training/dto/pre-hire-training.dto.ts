@@ -1,6 +1,16 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
-import { IsDate, IsEmail, IsEnum, IsInt, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
+import {
+  IsDate,
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { PreHireTrainingStatus } from '@prisma/client';
 
 export class CreatePreHireTrainingDto {
@@ -23,4 +33,6 @@ export class CreatePreHireTrainingDto {
   @IsOptional() @IsString() subsidiaryId?: string;
 }
 
-export class UpdatePreHireTrainingDto extends PartialType(CreatePreHireTrainingDto) {}
+export class UpdatePreHireTrainingDto extends PartialType(
+  CreatePreHireTrainingDto,
+) {}

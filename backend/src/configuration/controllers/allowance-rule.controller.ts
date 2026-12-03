@@ -41,13 +41,19 @@ export class AllowanceRuleController {
   }
 
   @Get('config/:configId')
-  async getByConfigId(@Param('configId') configId: string, @CurrentUser() user: JwtUser) {
+  async getByConfigId(
+    @Param('configId') configId: string,
+    @CurrentUser() user: JwtUser,
+  ) {
     await this.access.assertConfigAccess(configId, user);
     return this.service.getByConfigId(configId);
   }
 
   @Get('config/:configId/active')
-  async getActiveRules(@Param('configId') configId: string, @CurrentUser() user: JwtUser) {
+  async getActiveRules(
+    @Param('configId') configId: string,
+    @CurrentUser() user: JwtUser,
+  ) {
     await this.access.assertConfigAccess(configId, user);
     return this.service.getActiveRules(configId);
   }

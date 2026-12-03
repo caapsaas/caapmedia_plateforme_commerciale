@@ -300,8 +300,14 @@ export class JournalizationService {
         const isCreditNote = sourceType === 'CUSTOMER_CREDIT_NOTE';
         const tvaAmount = Math.max(0, Number(ctx.taxAmount ?? 0));
         const airAmount = Math.max(0, Number(ctx.airAmount ?? 0));
-        const tvaRetainedAmount = Math.max(0, Number(ctx.tvaRetainedAmount ?? 0));
-        const clientAmount = Math.max(0, amount - airAmount - tvaRetainedAmount);
+        const tvaRetainedAmount = Math.max(
+          0,
+          Number(ctx.tvaRetainedAmount ?? 0),
+        );
+        const clientAmount = Math.max(
+          0,
+          amount - airAmount - tvaRetainedAmount,
+        );
         const revenueHt = Math.max(0, amount - tvaAmount);
 
         const pushLine = (
@@ -335,13 +341,17 @@ export class JournalizationService {
         );
         pushLine(
           mappings['TVA_RETENUE_CLIENT'] || '447500',
-          isCreditNote ? 'Régularisation TVA retenue' : 'TVA retenue à la source',
+          isCreditNote
+            ? 'Régularisation TVA retenue'
+            : 'TVA retenue à la source',
           true,
           tvaRetainedAmount,
         );
         pushLine(
           isCreditNote
-            ? mappings['SALES_CREDIT_NOTE'] || mappings['SALES_REVENUE'] || '706000'
+            ? mappings['SALES_CREDIT_NOTE'] ||
+                mappings['SALES_REVENUE'] ||
+                '706000'
             : mappings['SALES_REVENUE'] || '706000',
           isCreditNote ? 'Avoir sur produit HT' : 'Produit HT',
           false,

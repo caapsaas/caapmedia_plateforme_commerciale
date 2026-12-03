@@ -9,7 +9,10 @@ import {
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
-import { Roles } from '../../common/auth/role/role.decorator';
+import {
+  AuthenticatedOnly,
+  Roles,
+} from '../../common/auth/role/role.decorator';
 import { RoleGuard } from '../../common/auth/role/role.guard';
 import { CreateTaxRegimeDto, UpdateTaxRegimeDto } from './dto/tax-regime.dto';
 import { TaxRegimesService } from './tax-regimes.service';
@@ -19,6 +22,7 @@ import { TaxRegimesService } from './tax-regimes.service';
 export class TaxRegimesController {
   constructor(private readonly regimes: TaxRegimesService) {}
 
+  @AuthenticatedOnly()
   @Get()
   findAll() {
     return this.regimes.findAll();

@@ -14,8 +14,10 @@ import { CreateAccessRequestDto } from './dto/create-access-request.dto';
 import { ApproveAccessRequestDto } from './dto/approve-access-request.dto';
 import { RejectAccessRequestDto } from './dto/reject-access-request.dto';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
+import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard)
 @Controller('accounting-access')
 export class AccountingAccessController {

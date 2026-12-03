@@ -347,7 +347,10 @@ export class InvoicesService {
           event: 'invoice.issued',
           ctaLabel: 'Télécharger ma facture',
           ctaPath: '/account',
-          extraData: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber },
+          extraData: {
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.invoiceNumber,
+          },
         });
       }
       if (this.notifications) {

@@ -13,10 +13,12 @@ import type { CreateAccountDto } from './accounts.service';
 import { JournalsService } from '../journals/journals.service';
 import { MappingsService } from './mappings.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
+import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
 import type { AccountingAccountType } from '@prisma/client';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard, AccountingAccessGuard)
 @Controller('accounting/accounts')
 export class AccountsController {

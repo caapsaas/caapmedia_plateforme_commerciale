@@ -15,7 +15,7 @@ import { TaxesService } from './taxes.service';
 import { CreateTaxDto, UpdateTaxDto } from './dto/create-taxe.dto';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
 import { RoleGuard } from 'src/common/auth/role/role.guard';
-import { Roles } from 'src/common/auth/role/role.decorator';
+import { AuthenticatedOnly, Roles } from 'src/common/auth/role/role.decorator';
 import { TaxKind, UserRole } from '@prisma/client';
 import type { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import { UpdateTaxSettingDto } from './dto/tax-regime.dto';
@@ -32,6 +32,7 @@ export class TaxesController {
   }
 
   @Get()
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   findAll() {
     return this.taxesService.findAll();
@@ -39,6 +40,7 @@ export class TaxesController {
 
   // Déclarées avant ':id', sinon « settings » serait lu comme un identifiant.
   @Get('settings')
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   findSettings(
     @Req() req: { user: JwtUser },
@@ -59,6 +61,7 @@ export class TaxesController {
   }
 
   @Get(':id')
+  @AuthenticatedOnly()
   @UseGuards(JwtAuthGuard)
   findOne(@Param('id') id: string) {
     return this.taxesService.findOne(id);

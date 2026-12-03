@@ -102,12 +102,12 @@ export const getContactById = async (id: string): Promise<Contact> => {
 };
 
 /**
- * Récupère les informations publiques d'un contact (sans authentification).
+ * Coordonnées d'un client pour le suivi des créances (personnel autorisé).
  * @param id - L'ID du contact.
  * @returns Les informations de base du contact.
  */
 export const getPublicContact = async (id: string): Promise<Contact> => {
-  const { data } = await api.get<Contact>(`/crm/contacts/public/${id}`);
+  const { data } = await api.get<Contact>(`/crm/contacts/summary/${id}`);
   return data;
 };
 

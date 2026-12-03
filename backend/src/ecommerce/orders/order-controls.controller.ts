@@ -15,6 +15,7 @@ import { ContactJwtAuthGuard } from '../../common/auth/jwt/contact-jwt.guard';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import type { JwtUser } from '../../common/auth/jwt/jwt-user.interface';
 import {
+  CustomerAuth,
   Roles,
   SUPER_ADMIN_READ_ONLY_KEY,
   SuperAdminReadOnly,
@@ -87,6 +88,7 @@ export class OrderControlsController {
   }
 
   @Post(':id/bat/customer-response')
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   respondToBatAsCustomer(
     @Param('id') id: string,

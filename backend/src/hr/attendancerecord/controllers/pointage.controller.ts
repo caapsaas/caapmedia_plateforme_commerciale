@@ -1,8 +1,10 @@
 import { Body, Controller, Get, GoneException, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { Public } from '../../../common/auth/role/role.decorator';
 import { SecurePointageDto } from '../dto/secure-pointage.dto';
 import { AttendanceSecurityService } from '../services/attendance-security.service';
 
+@Public()
 @Controller('pointage')
 export class PointageController {
   constructor(private readonly security: AttendanceSecurityService) {}

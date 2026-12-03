@@ -12,9 +12,11 @@ import { ImmobilisationsService } from './immobilisations.service';
 import { DisposeFixedAssetDto } from './dto/dispose-fixed-asset.dto';
 import { GenerateDepreciationDto } from './dto/generate-depreciation.dto';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
+import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard, AccountingAccessGuard)
 @Controller('accounting/immobilisations')
 export class ImmobilisationsController {

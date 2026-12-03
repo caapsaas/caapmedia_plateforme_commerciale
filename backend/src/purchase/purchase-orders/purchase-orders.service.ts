@@ -32,7 +32,11 @@ import {
   User,
 } from '@prisma/client';
 import { paginate } from 'src/common/pagination/pagination';
-import { endOfDateInput, lastCalendarDays, startOfDateInput } from 'src/common/utils/date-period.util';
+import {
+  endOfDateInput,
+  lastCalendarDays,
+  startOfDateInput,
+} from 'src/common/utils/date-period.util';
 import { Decimal } from '@prisma/client/runtime/library';
 import {
   FindAllPurchaseOrdersDto,
@@ -255,7 +259,10 @@ export class PurchaseOrdersService {
           throw new BadRequestException(
             'Pour une période personnalisée, les dates de début et de fin sont requises.',
           );
-        dateFilter = { gte: startOfDateInput(startDate), lte: endOfDateInput(endDate) };
+        dateFilter = {
+          gte: startOfDateInput(startDate),
+          lte: endOfDateInput(endDate),
+        };
       }
       where.orderDate = dateFilter;
     }
@@ -529,7 +536,8 @@ export class PurchaseOrdersService {
           Number(orderItem.purchasePrice) * nc.quantityRejected;
         if (
           nc.createCreditNote &&
-          nc.actionTaken !== PurchaseNonConformityAction.ACCEPTED_WITH_DISCOUNT &&
+          nc.actionTaken !==
+            PurchaseNonConformityAction.ACCEPTED_WITH_DISCOUNT &&
           primaryDebt &&
           creditAmount > 0
         ) {
@@ -574,7 +582,8 @@ export class PurchaseOrdersService {
         (item) => item.quantityReceived >= item.quantity,
       );
       const allResolved = updatedOrderItems.every(
-        (item) => item.quantityReceived + item.quantityReturned >= item.quantity,
+        (item) =>
+          item.quantityReceived + item.quantityReturned >= item.quantity,
       );
       const someActivity = updatedOrderItems.some(
         (item) => item.quantityReceived > 0 || item.quantityReturned > 0,
@@ -596,8 +605,11 @@ export class PurchaseOrdersService {
       });
 
       const parts: string[] = [];
-      const receivedLines = itemsInput.filter((i) => i.quantityReceived > 0).length;
-      if (receivedLines > 0) parts.push(`Réception de ${receivedLines} ligne(s)`);
+      const receivedLines = itemsInput.filter(
+        (i) => i.quantityReceived > 0,
+      ).length;
+      if (receivedLines > 0)
+        parts.push(`Réception de ${receivedLines} ligne(s)`);
       if (nonConformitiesInput.length > 0) {
         parts.push(`${nonConformitiesInput.length} non-conformité(s)`);
       }

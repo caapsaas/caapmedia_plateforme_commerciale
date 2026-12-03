@@ -42,7 +42,11 @@ import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 import { paginate, PaginatedResult } from 'src/common/pagination/pagination';
-import { withSubsidiaryScope } from 'src/common/utils/subsidiary-scope';
+import {
+  resolveScopeContext,
+  ScopableUser,
+  withSubsidiaryScope,
+} from 'src/common/utils/subsidiary-scope';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { ProformaPdfService } from '../proformas/proforma-pdf.service';
 import { InvoicePdfService } from 'src/ecommerce/invoices/invoice-pdf.service';
@@ -68,10 +72,7 @@ export class ContactsService {
     },
   >(
     contact: T,
-  ): Omit<
-    T,
-    'passwordHash' | 'passwordResetToken' | 'passwordResetExpires'
-  > {
+  ): Omit<T, 'passwordHash' | 'passwordResetToken' | 'passwordResetExpires'> {
     const {
       passwordHash: _passwordHash,
       passwordResetToken: _resetToken,
@@ -595,7 +596,9 @@ export class ContactsService {
 
   async verifyPasswordResetOtp(dto: VerifyContactOtpDto) {
     const email = dto.email.trim();
-    const tokenHash = createHash('sha256').update(dto.code.trim()).digest('hex');
+    const tokenHash = createHash('sha256')
+      .update(dto.code.trim())
+      .digest('hex');
     const contact = await this.prisma.contact.findFirst({
       where: {
         email: { equals: email, mode: 'insensitive' },
@@ -767,7 +770,9 @@ export class ContactsService {
       paginationQuery,
     );
 
-    const orders = result.data as Array<{ id: string } & Record<string, unknown>>;
+    const orders = result.data as Array<
+      { id: string } & Record<string, unknown>
+    >;
     const orderIds = orders.map((o) => o.id);
     const payments =
       orderIds.length > 0 && this.prisma.financialTransaction?.findMany
@@ -901,7 +906,9 @@ export class ContactsService {
 
   async getContactProformaPdf(proformaId: string, contactId: string) {
     if (!this.proformaPdf) {
-      throw new ServiceUnavailableException('Service PDF proforma indisponible.');
+      throw new ServiceUnavailableException(
+        'Service PDF proforma indisponible.',
+      );
     }
     const proforma = await this.prisma.proforma.findFirst({
       where: {
@@ -948,16 +955,21 @@ export class ContactsService {
     });
     if (this.notifications) {
       await this.notifications
-        .notifyUsersByRole(proforma.subsidiaryId, UserRole.COMMERCIAL, {
-          title: 'Proforma acceptée par le client',
-          message: `La proforma ${proforma.proformaNumber} (${proforma.clientName}) a été acceptée en ligne.`,
-          type: NotificationType.SYSTEM_ALERT,
-          data: {
-            event: 'proforma.accepted',
-            proformaId: proforma.id,
-            subsidiaryId: proforma.subsidiaryId,
+        .notifyUsersByRole(
+          proforma.subsidiaryId,
+          UserRole.COMMERCIAL,
+          {
+            title: 'Proforma acceptée par le client',
+            message: `La proforma ${proforma.proformaNumber} (${proforma.clientName}) a été acceptée en ligne.`,
+            type: NotificationType.SYSTEM_ALERT,
+            data: {
+              event: 'proforma.accepted',
+              proformaId: proforma.id,
+              subsidiaryId: proforma.subsidiaryId,
+            },
           },
-        }, proforma.createdBy)
+          proforma.createdBy,
+        )
         .catch(() => {});
     }
     return updated;
@@ -992,16 +1004,21 @@ export class ContactsService {
     });
     if (this.notifications) {
       await this.notifications
-        .notifyUsersByRole(proforma.subsidiaryId, UserRole.COMMERCIAL, {
-          title: 'Proforma refusée par le client',
-          message: `La proforma ${proforma.proformaNumber} (${proforma.clientName}) a été refusée${reason?.trim() ? ` : ${reason.trim()}` : '.'}`,
-          type: NotificationType.SYSTEM_ALERT,
-          data: {
-            event: 'proforma.rejected',
-            proformaId: proforma.id,
-            subsidiaryId: proforma.subsidiaryId,
+        .notifyUsersByRole(
+          proforma.subsidiaryId,
+          UserRole.COMMERCIAL,
+          {
+            title: 'Proforma refusée par le client',
+            message: `La proforma ${proforma.proformaNumber} (${proforma.clientName}) a été refusée${reason?.trim() ? ` : ${reason.trim()}` : '.'}`,
+            type: NotificationType.SYSTEM_ALERT,
+            data: {
+              event: 'proforma.rejected',
+              proformaId: proforma.id,
+              subsidiaryId: proforma.subsidiaryId,
+            },
           },
-        }, proforma.createdBy)
+          proforma.createdBy,
+        )
         .catch(() => {});
     }
     return updated;
@@ -1009,7 +1026,9 @@ export class ContactsService {
 
   async getContactInvoicePdf(invoiceId: string, contactId: string) {
     if (!this.invoicePdf) {
-      throw new ServiceUnavailableException('Service PDF facture indisponible.');
+      throw new ServiceUnavailableException(
+        'Service PDF facture indisponible.',
+      );
     }
     const invoice = await this.prisma.customerInvoice.findFirst({
       where: { id: invoiceId, customerId: contactId },
@@ -1095,7 +1114,9 @@ export class ContactsService {
 
   markContactNotificationAsRead(id: string, contactId: string) {
     if (!this.notifications) {
-      throw new ServiceUnavailableException('Service notifications indisponible.');
+      throw new ServiceUnavailableException(
+        'Service notifications indisponible.',
+      );
     }
     return this.notifications.markClientAsRead(id, contactId);
   }
@@ -1199,9 +1220,16 @@ export class ContactsService {
    * @param id - L'ID du contact.
    * @returns Les informations de base du contact.
    */
-  async findPublic(id: string) {
-    const contact = await this.prisma.contact.findUnique({
-      where: { id },
+  async findSummary(id: string, user: ScopableUser) {
+    const ctx = resolveScopeContext(user);
+    // Les comptes créés depuis la boutique peuvent ne pas avoir de filiale.
+    const contact = await this.prisma.contact.findFirst({
+      where: ctx.hasGlobalScope
+        ? { id }
+        : {
+            id,
+            OR: [{ subsidiaryId: ctx.subsidiaryId }, { subsidiaryId: null }],
+          },
       select: {
         id: true,
         contactName: true,

@@ -25,6 +25,49 @@ export interface SettleReceivablesPayload {
     transactionReference?: string;
 }
 
+export type OrderReceiptKind = 'ACOMPTE' | 'PARTIEL' | 'SOLDE';
+
+export interface OrderPaymentReceiptItem {
+    transactionId: string;
+    orderId: string;
+    receiptNumber: string;
+    receiptKind: OrderReceiptKind;
+    installmentIndex: number;
+    totalInstallments: number;
+    transactionDate: string;
+    amount: number;
+    status: string;
+    reference: string | null;
+    accountName: string;
+    accountType: string;
+    cashierName: string | null;
+    orderTotalAmount: number;
+    orderNetToPay: number;
+    previousPaid: number;
+    cumulativePaid: number;
+    remainingAfter: number;
+}
+
+export const getOrderReceipts = async (orderId: string): Promise<OrderPaymentReceiptItem[]> => {
+    const { data } = await api.get<OrderPaymentReceiptItem[]>(`/ecommerce/orders/staff/${orderId}/receipts`);
+    return data;
+};
+
+export const downloadOrderReceiptPdf = async (transactionId: string, receiptNumber?: string): Promise<void> => {
+    const response = await api.get<Blob>(`/ecommerce/orders/receipts/${transactionId}/pdf`, {
+        responseType: 'blob',
+    });
+    const blob = new Blob([response.data], { type: 'application/pdf' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(receiptNumber ?? `recu_${transactionId.slice(0, 8)}`).replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+};
+
 export const settleReceivables = async (payload: SettleReceivablesPayload) => {
     const { data } = await api.post('/ecommerce/orders/settle-receivables', payload);
     return data;

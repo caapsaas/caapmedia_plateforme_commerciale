@@ -23,7 +23,9 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
 
   it('records non-conformities with optional supplier credit note and updates CMP only on accepted qty', async () => {
     const tx = {
-      user: { findUnique: jest.fn().mockResolvedValue({ userName: 'Paul Achats' }) },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ userName: 'Paul Achats' }),
+      },
       purchaseOrder: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'PO-1',
@@ -66,7 +68,9 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
         ]),
       },
       itemStock: {
-        findUnique: jest.fn().mockResolvedValue({ stock: 2, averageCost: 4000 }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ stock: 2, averageCost: 4000 }),
         upsert: jest.fn(),
       },
       stockMovement: { create: jest.fn() },
@@ -77,8 +81,12 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
       purchaseOrderHistory: { create: jest.fn() },
     };
 
-    const prisma = { $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)) };
-    const service = new PurchaseOrdersService(prisma as unknown as PrismaService);
+    const prisma = {
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    };
+    const service = new PurchaseOrdersService(
+      prisma as unknown as PrismaService,
+    );
 
     const res = await service.receiveItems(
       'PO-1',
@@ -130,7 +138,9 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
 
   it('closes remainder on PARTIALLY_RECEIVED order and adjusts totalAmount + supplierDebt', async () => {
     const tx = {
-      user: { findUnique: jest.fn().mockResolvedValue({ userName: 'Paul Achats' }) },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ userName: 'Paul Achats' }),
+      },
       purchaseOrder: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'PO-2',
@@ -138,9 +148,16 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
           status: PurchaseOrderStatus.PARTIALLY_RECEIVED,
           amountPaid: 10000,
           purchaseOrderItems: [
-            { id: 'POI-2', quantity: 10, quantityReceived: 6, purchasePrice: 5000 },
+            {
+              id: 'POI-2',
+              quantity: 10,
+              quantityReceived: 6,
+              purchasePrice: 5000,
+            },
           ],
-          supplierDebts: [{ id: 'DEB-2', status: DebtStatus.PARTIELLEMENT_PAYE }],
+          supplierDebts: [
+            { id: 'DEB-2', status: DebtStatus.PARTIELLEMENT_PAYE },
+          ],
         }),
         update: jest.fn().mockResolvedValue({
           id: 'PO-2',
@@ -157,8 +174,12 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
       purchaseOrderHistory: { create: jest.fn() },
     };
 
-    const prisma = { $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)) };
-    const service = new PurchaseOrdersService(prisma as unknown as PrismaService);
+    const prisma = {
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    };
+    const service = new PurchaseOrdersService(
+      prisma as unknown as PrismaService,
+    );
 
     const closed = await service.closeRemainder(
       'PO-2',

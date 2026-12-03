@@ -47,19 +47,13 @@ export class StockTransfersController {
 
   @Get()
   @Roles(...READ_ROLES)
-  list(
-    @Req() req: { user: JwtUser },
-    @Query() query: FindStockTransfersDto,
-  ) {
+  list(@Req() req: { user: JwtUser }, @Query() query: FindStockTransfersDto) {
     return this.transfersService.list(req.user, query);
   }
 
   @Post()
   @Roles(...WRITE_ROLES)
-  dispatch(
-    @Body() dto: CreateStockTransferDto,
-    @Req() req: { user: JwtUser },
-  ) {
+  dispatch(@Body() dto: CreateStockTransferDto, @Req() req: { user: JwtUser }) {
     return this.transfersService.dispatch(dto, req.user);
   }
 

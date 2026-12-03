@@ -2,7 +2,9 @@ import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { StorefrontContactService } from './contact.service';
 import { ContactMessageDto } from './dto/contact-message.dto';
+import { Public } from '../../common/auth/role/role.decorator';
 
+@Public()
 @Controller('storefront/contact')
 export class StorefrontContactController {
   constructor(private readonly contact: StorefrontContactService) {}

@@ -80,13 +80,17 @@ export class CameroonPayrollCalculatorService {
   calculate(input: CameroonPayrollInput): CameroonPayrollResult {
     const config = input.payrollConfig;
     const cnpsCap = config?.cnpsCap ?? this.CNPS_CAP;
-    const cnpsEmployeeRate = config?.cnpsEmployeeRate ?? this.CNPS_EMPLOYEE_RATE;
-    const cnpsEmployerRate = config?.cnpsEmployerRate ?? this.CNPS_EMPLOYER_PENSION;
+    const cnpsEmployeeRate =
+      config?.cnpsEmployeeRate ?? this.CNPS_EMPLOYEE_RATE;
+    const cnpsEmployerRate =
+      config?.cnpsEmployerRate ?? this.CNPS_EMPLOYER_PENSION;
     const cfcEmployeeRate = config?.cfcEmployeeRate ?? this.CFC_EMPLOYEE;
     const cfcEmployerRate = config?.cfcEmployerRate ?? this.CFC_EMPLOYER;
     const fneRate = config?.fneRate ?? this.FNE_RATE;
-    const professionalExpenseRate = config?.professionalExpenseRate ?? this.PROFESSIONAL_EXPENSE_RATE;
-    const fixedAbatementAnnual = config?.fixedAbatementAnnual ?? this.FIXED_ABATEMENT_ANNUAL;
+    const professionalExpenseRate =
+      config?.professionalExpenseRate ?? this.PROFESSIONAL_EXPENSE_RATE;
+    const fixedAbatementAnnual =
+      config?.fixedAbatementAnnual ?? this.FIXED_ABATEMENT_ANNUAL;
     const gross =
       (input.baseSalary || 0) +
       (input.bonus || 0) +
@@ -110,9 +114,7 @@ export class CameroonPayrollCalculatorService {
       input.applyCfc !== false ? this.round(gross * cfcEmployeeRate) : 0;
 
     // Base imposable IRPP
-    const professionalExpense = this.round(
-      gross * professionalExpenseRate,
-    );
+    const professionalExpense = this.round(gross * professionalExpenseRate);
     // Cumul brut annuel pour base taxable progressive
     const grossCumulativeAnnual = (input.previousGrossCumulative || 0) + gross;
     const cnpsCumulativeAnnual =
@@ -130,22 +132,20 @@ export class CameroonPayrollCalculatorService {
     const netSalary = this.round(gross - totalDeductions);
 
     // === Charges patronales ===
-    const cnpsEmployerPension = this.round(
-      cnpsBase * cnpsEmployerRate,
-    );
+    const cnpsEmployerPension = this.round(cnpsBase * cnpsEmployerRate);
     const cnpsFamilyBenefits = this.round(cnpsBase * this.CNPS_FAMILY);
-    const riskRate = input.riskGroup === 'B'
-      ? config?.riskGroupBRate ?? this.RISK_RATES.B
-      : input.riskGroup === 'C'
-        ? config?.riskGroupCRate ?? this.RISK_RATES.C
-        : config?.riskGroupARate ?? this.RISK_RATES.A;
+    const riskRate =
+      input.riskGroup === 'B'
+        ? (config?.riskGroupBRate ?? this.RISK_RATES.B)
+        : input.riskGroup === 'C'
+          ? (config?.riskGroupCRate ?? this.RISK_RATES.C)
+          : (config?.riskGroupARate ?? this.RISK_RATES.A);
     // The CNPS occupational risk contribution has no salary cap (unlike
     // pension and family benefits, which use the monthly cap).
     const cnpsAccidentRisk = this.round(gross * riskRate);
     const cfcEmployer =
       input.applyCfc !== false ? this.round(gross * cfcEmployerRate) : 0;
-    const fne =
-      input.applyFne !== false ? this.round(gross * fneRate) : 0;
+    const fne = input.applyFne !== false ? this.round(gross * fneRate) : 0;
 
     const totalEmployerCharges =
       cnpsEmployerPension +

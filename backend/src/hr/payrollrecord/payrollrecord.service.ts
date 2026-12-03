@@ -491,7 +491,9 @@ export class PayrollRecordService {
     // Si forceRegenerate, supprimer les fiches existantes et traiter tous les employés
     if (options?.forceRegenerate && existingPayrolls.length > 0) {
       const protectedPayrolls = existingPayrolls.filter((payroll) =>
-        ([PayrollStatus.SIGNED, PayrollStatus.PAID] as PayrollStatus[]).includes(payroll.status),
+        (
+          [PayrollStatus.SIGNED, PayrollStatus.PAID] as PayrollStatus[]
+        ).includes(payroll.status),
       );
       if (protectedPayrolls.length > 0) {
         throw new ConflictException(
@@ -538,11 +540,23 @@ export class PayrollRecordService {
         payrollPeriod: { gte: `${year}-01`, lt: period },
         employeeId: { in: employeesToProcess.map((e) => e.id) },
       },
-      select: { employeeId: true, grossSalary: true, cnpsEmployee: true, irpp: true },
+      select: {
+        employeeId: true,
+        grossSalary: true,
+        cnpsEmployee: true,
+        irpp: true,
+      },
     });
-    const cumulativesMap = new Map<string, { gross: number; cnps: number; irpp: number }>();
+    const cumulativesMap = new Map<
+      string,
+      { gross: number; cnps: number; irpp: number }
+    >();
     previousPayrolls.forEach((payroll) => {
-      const previous = cumulativesMap.get(payroll.employeeId) ?? { gross: 0, cnps: 0, irpp: 0 };
+      const previous = cumulativesMap.get(payroll.employeeId) ?? {
+        gross: 0,
+        cnps: 0,
+        irpp: 0,
+      };
       previous.gross += Number(payroll.grossSalary);
       previous.cnps += Number(payroll.cnpsEmployee);
       previous.irpp += Number(payroll.irpp);
@@ -691,20 +705,32 @@ export class PayrollRecordService {
         // relancer le traitement d'une période ne double jamais les montants.
         const year = payroll.payrollPeriod.substring(0, 4);
         const annualRecords = await this.prisma.payrollRecord.findMany({
-          where: { employeeId: payroll.employeeId, payrollPeriod: { startsWith: year } },
+          where: {
+            employeeId: payroll.employeeId,
+            payrollPeriod: { startsWith: year },
+          },
           orderBy: { payrollPeriod: 'desc' },
         });
-        const totals = annualRecords.reduce((acc, record) => ({
-          gross: acc.gross + Number(record.grossSalary),
-          deductions: acc.deductions + Number(record.deductions),
-          net: acc.net + Number(record.netSalary),
-          cnps: acc.cnps + Number(record.cnpsEmployee),
-          cfc: acc.cfc + Number(record.cfcEmployee),
-          irpp: acc.irpp + Number(record.irpp),
-          cac: acc.cac + Number(record.cac),
-        }), { gross: 0, deductions: 0, net: 0, cnps: 0, cfc: 0, irpp: 0, cac: 0 });
+        const totals = annualRecords.reduce(
+          (acc, record) => ({
+            gross: acc.gross + Number(record.grossSalary),
+            deductions: acc.deductions + Number(record.deductions),
+            net: acc.net + Number(record.netSalary),
+            cnps: acc.cnps + Number(record.cnpsEmployee),
+            cfc: acc.cfc + Number(record.cfcEmployee),
+            irpp: acc.irpp + Number(record.irpp),
+            cac: acc.cac + Number(record.cac),
+          }),
+          { gross: 0, deductions: 0, net: 0, cnps: 0, cfc: 0, irpp: 0, cac: 0 },
+        );
         await this.prisma.payrollCumulative.upsert({
-          where: { employeeId_year_month: { employeeId: payroll.employeeId, year, month: null } },
+          where: {
+            employeeId_year_month: {
+              employeeId: payroll.employeeId,
+              year,
+              month: null,
+            },
+          },
           create: {
             id: generateId(ID_PREFIXES.PAYROLL_CUMULATIVE),
             employeeId: payroll.employeeId,
@@ -733,7 +759,9 @@ export class PayrollRecordService {
         });
 
         // Créer les détails de déductions
-        await this.prisma.payrollDeductionDetail.deleteMany({ where: { payrollRecordId: payroll.id } });
+        await this.prisma.payrollDeductionDetail.deleteMany({
+          where: { payrollRecordId: payroll.id },
+        });
         await this.cumulative.createDeductionDetails(
           this.prisma as unknown as Prisma.TransactionClient,
           payroll.id,
@@ -804,19 +832,25 @@ export class PayrollRecordService {
   /**
    * Récupère les fiches de paie d'un employé
    */
-  async findByEmployee(employeeId: string, subsidiaryId?: string): Promise<PayrollRecord[]> {
+  async findByEmployee(
+    employeeId: string,
+    subsidiaryId?: string,
+  ): Promise<PayrollRecord[]> {
     return this.prisma.payrollRecord.findMany({
       where: { employeeId, ...(subsidiaryId ? { subsidiaryId } : {}) },
       orderBy: { payrollPeriod: 'desc' },
     });
   }
 
-  async findEmployeeForScope(employeeId: string): Promise<{ subsidiaryId: string }> {
+  async findEmployeeForScope(
+    employeeId: string,
+  ): Promise<{ subsidiaryId: string }> {
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
       select: { subsidiaryId: true },
     });
-    if (!employee) throw new NotFoundException(`Employé ${employeeId} introuvable`);
+    if (!employee)
+      throw new NotFoundException(`Employé ${employeeId} introuvable`);
     return employee;
   }
 
@@ -846,19 +880,21 @@ export class PayrollRecordService {
     });
   }
 
-  private getCalculatorConfig(config: {
-    cnpsEmployeeRate: Prisma.Decimal;
-    cnpsEmployerRate: Prisma.Decimal;
-    cfcEmployeeRate: Prisma.Decimal;
-    cfcEmployerRate: Prisma.Decimal;
-    fneRate: Prisma.Decimal;
-    cnpsCap: Prisma.Decimal;
-    professionalExpenseRate: Prisma.Decimal;
-    fixedAbatementAnnual: Prisma.Decimal;
-    riskGroupARate: Prisma.Decimal;
-    riskGroupBRate: Prisma.Decimal;
-    riskGroupCRate: Prisma.Decimal;
-  } | null) {
+  private getCalculatorConfig(
+    config: {
+      cnpsEmployeeRate: Prisma.Decimal;
+      cnpsEmployerRate: Prisma.Decimal;
+      cfcEmployeeRate: Prisma.Decimal;
+      cfcEmployerRate: Prisma.Decimal;
+      fneRate: Prisma.Decimal;
+      cnpsCap: Prisma.Decimal;
+      professionalExpenseRate: Prisma.Decimal;
+      fixedAbatementAnnual: Prisma.Decimal;
+      riskGroupARate: Prisma.Decimal;
+      riskGroupBRate: Prisma.Decimal;
+      riskGroupCRate: Prisma.Decimal;
+    } | null,
+  ) {
     if (!config) return undefined;
     return {
       cnpsEmployeeRate: Number(config.cnpsEmployeeRate),

@@ -131,6 +131,23 @@ describe('OrdersService.settleReceivables', () => {
           id: `TRX-${data.relatedDocumentId}`,
           ...data,
         })),
+        update: jest.fn().mockImplementation(async ({ where, data }) => ({
+          id: where.id,
+          ...data,
+        })),
+      },
+      subsidiary: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          id: 'SUB-1',
+          code: 'DOU',
+          subsidiaryName: 'Douala',
+        }),
+      },
+      fiscalDocumentSequence: {
+        upsert: jest
+          .fn()
+          .mockResolvedValueOnce({ lastSequence: 1 })
+          .mockResolvedValueOnce({ lastSequence: 2 }),
       },
       sale: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
@@ -175,6 +192,16 @@ describe('OrdersService.settleReceivables', () => {
     expect(result.totalSettled).toBe(13000);
     expect(result.invoices).toHaveLength(1);
     expect(tx.financialTransaction.create).toHaveBeenCalledTimes(2);
+    // Chaque encaissement reçoit un numéro de reçu définitif et distinct.
+    const year = new Intl.DateTimeFormat('en', {
+      year: 'numeric',
+      timeZone: 'Africa/Douala',
+    }).format(new Date());
+    expect(
+      tx.financialTransaction.update.mock.calls.map(
+        ([arg]) => arg.data.receiptNumber,
+      ),
+    ).toEqual([`RC-DOU-${year}-000001`, `RC-DOU-${year}-000002`]);
     expect(outboxEnqueue).toHaveBeenCalledTimes(2);
     expect(outboxEnqueue).toHaveBeenCalledWith(
       tx,

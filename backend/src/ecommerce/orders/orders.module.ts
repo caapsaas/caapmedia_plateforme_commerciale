@@ -5,6 +5,7 @@ import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { OrderControlsController } from './order-controls.controller';
 import { OrderControlsService } from './order-controls.service';
+import { OrderReceiptPdfService } from './order-receipt-pdf.service';
 import { ProductSpecsModule } from '../products/product-specs/product-specs.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
 
@@ -16,6 +17,6 @@ import { NotificationsModule } from '../../notifications/notifications.module';
     AccountingOutboxModule,
   ],
   controllers: [OrdersController, OrderControlsController],
-  providers: [OrdersService, OrderControlsService],
+  providers: [OrdersService, OrderControlsService, OrderReceiptPdfService],
 })
 export class OrdersModule {}

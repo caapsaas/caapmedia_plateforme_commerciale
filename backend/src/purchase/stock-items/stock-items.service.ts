@@ -56,7 +56,7 @@ export class StockItemsService {
       latestCostPrice != null ? latestCostPrice.toNumber() : null;
     const effectiveLast = lastPrice > 0 ? lastPrice : fallbackLast;
     const effectiveCmp =
-      avgCost > 0 ? avgCost : (effectiveLast != null ? effectiveLast : 0);
+      avgCost > 0 ? avgCost : effectiveLast != null ? effectiveLast : 0;
     const totalValue =
       level && Number(level.totalValue ?? 0) > 0
         ? Number(level.totalValue)
@@ -88,7 +88,9 @@ export class StockItemsService {
       stockLevels.reduce((sum, lvl) => {
         const val = Number(lvl.totalValue ?? 0);
         if (val > 0) return sum + val;
-        return sum + Math.max(0, Number(lvl.stock)) * Number(lvl.averageCost ?? 0);
+        return (
+          sum + Math.max(0, Number(lvl.stock)) * Number(lvl.averageCost ?? 0)
+        );
       }, 0),
     );
     const maxLastPurchase = stockLevels.reduce(
@@ -99,9 +101,7 @@ export class StockItemsService {
       latestCostPrice != null ? latestCostPrice.toNumber() : null;
     const effectiveLast = maxLastPurchase > 0 ? maxLastPurchase : fallbackLast;
     const consolidatedCmp =
-      totalStock > 0
-        ? round4(totalValue / totalStock)
-        : effectiveLast ?? 0;
+      totalStock > 0 ? round4(totalValue / totalStock) : (effectiveLast ?? 0);
 
     return {
       ...rest,
@@ -132,7 +132,9 @@ export class StockItemsService {
         purchaseUnitId: true,
         product: {
           select: {
-            packagingUnits: { select: { unitId: true, conversionFactor: true } },
+            packagingUnits: {
+              select: { unitId: true, conversionFactor: true },
+            },
           },
         },
       },
@@ -222,7 +224,9 @@ export class StockItemsService {
     const isConsolidated = isSuperAdmin && !subsidiaryId;
     const effectiveSid =
       isSuperAdmin && subsidiaryId ? subsidiaryId : user.subsidiaryId;
-    const stockLevelsWhere = isConsolidated ? {} : { subsidiaryId: effectiveSid };
+    const stockLevelsWhere = isConsolidated
+      ? {}
+      : { subsidiaryId: effectiveSid };
 
     const where: Prisma.ItemWhereInput = { type: ItemType.STOCK_PRODUCT };
     if (paginationQuery.search) {

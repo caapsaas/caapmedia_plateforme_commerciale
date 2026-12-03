@@ -11,10 +11,12 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Req,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ContactsService } from './contacts.service';
+import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { RoleGuard } from 'src/common/auth/role/role.guard';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
@@ -37,6 +39,7 @@ import {
   VerifyContactOtpDto,
 } from './dto/portal-auth.dto';
 import { ContactJwtAuthGuard } from 'src/common/auth/jwt/contact-jwt.guard';
+import { CustomerAuth, Public } from 'src/common/auth/role/role.decorator';
 import { PaginationQueryDto } from 'src/common/pagination/dto/pagination-query.dto';
 import { proformaFilename } from '../proformas/proforma-pdf.service';
 
@@ -47,6 +50,7 @@ export class ContactsController {
 
   // --- Routes pour le portail client (publiques ou avec leur propre garde) ---
 
+  @Public()
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   async registerContact(@Body() registerContactDto: RegisterContactDto) {
@@ -54,18 +58,21 @@ export class ContactsController {
     return this.contactsService.register(registerContactDto);
   }
 
+  @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async loginContact(@Body() contactLoginDto: ContactLoginDto) {
     return this.contactsService.loginContact(contactLoginDto);
   }
 
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logoutContact() {
     return this.contactsService.logoutContact();
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('profile')
   getContactProfile(@CurrentUser() contact: any) {
@@ -73,6 +80,7 @@ export class ContactsController {
     return this.contactsService.getContactProfile(contact);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Patch('profile')
   updateContactProfile(
@@ -82,6 +90,7 @@ export class ContactsController {
     return this.contactsService.updateOwnProfile(contact.id, dto);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Patch('change-password')
   changeContactPassword(
@@ -91,6 +100,7 @@ export class ContactsController {
     return this.contactsService.changeOwnPassword(contact.id, dto);
   }
 
+  @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -98,6 +108,7 @@ export class ContactsController {
     return this.contactsService.forgotPassword(dto);
   }
 
+  @Public()
   @Post('verify-reset-otp')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -105,6 +116,7 @@ export class ContactsController {
     return this.contactsService.verifyPasswordResetOtp(dto);
   }
 
+  @Public()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -112,6 +124,7 @@ export class ContactsController {
     return this.contactsService.resetPasswordWithToken(dto);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('orders')
   getContactOrders(
@@ -122,6 +135,7 @@ export class ContactsController {
     return this.contactsService.getContactOrders(contact.id, paginationQuery);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('notifications')
   getContactNotifications(
@@ -136,18 +150,21 @@ export class ContactsController {
     );
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('notifications/unread-count')
   getContactUnreadCount(@CurrentUser() contact: { id: string }) {
     return this.contactsService.getContactUnreadNotificationsCount(contact.id);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Patch('notifications/read-all')
   markAllContactNotificationsAsRead(@CurrentUser() contact: { id: string }) {
     return this.contactsService.markAllContactNotificationsAsRead(contact.id);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Patch('notifications/:id/read')
   markContactNotificationAsRead(
@@ -157,6 +174,7 @@ export class ContactsController {
     return this.contactsService.markContactNotificationAsRead(id, contact.id);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('proformas')
   getContactProformas(
@@ -169,6 +187,7 @@ export class ContactsController {
     );
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('proformas/:id/pdf')
   async downloadContactProformaPdf(
@@ -187,6 +206,7 @@ export class ContactsController {
     response.send(buffer);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Post('proformas/:id/accept')
   acceptContactProforma(
@@ -196,6 +216,7 @@ export class ContactsController {
     return this.contactsService.acceptContactProforma(id, contact.id);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Post('proformas/:id/reject')
   rejectContactProforma(
@@ -210,6 +231,7 @@ export class ContactsController {
     );
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('invoices/:id/pdf')
   async downloadContactInvoicePdf(
@@ -229,6 +251,7 @@ export class ContactsController {
     response.send(buffer);
   }
 
+  @CustomerAuth()
   @UseGuards(ContactJwtAuthGuard)
   @Get('credit-notes/:id/pdf')
   async downloadContactCreditNotePdf(
@@ -317,10 +340,17 @@ export class ContactsController {
     return this.contactsService.searchGlobal(query, paginationQuery);
   }
 
-  @Get('public/:id')
-  // Endpoint public pour récupérer les informations de base d'un contact
-  findPublic(@Param('id') id: string) {
-    return this.contactsService.findPublic(id);
+  // Coordonnées d'un client pour le suivi des créances : jamais publiques.
+  @Get('summary/:id')
+  @UseGuards(JwtAuthGuard, RoleGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.CAISSIER,
+  )
+  findSummary(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    return this.contactsService.findSummary(id, req.user);
   }
 
   @Get(':id')

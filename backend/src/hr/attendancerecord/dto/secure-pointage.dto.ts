@@ -1,8 +1,4 @@
-import {
-  IsIn,
-  IsString,
-  Length,
-} from 'class-validator';
+import { IsIn, IsString, Length } from 'class-validator';
 
 export class SecurePointageDto {
   @IsString() @Length(20, 128) token: string;

@@ -11,8 +11,10 @@ import {
 import { PeriodsService } from './periods.service';
 import type { CreateFiscalYearDto } from './periods.service';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
+import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
 
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard, AccountingAccessGuard)
 @Controller('accounting/periods')
 export class PeriodsController {

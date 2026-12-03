@@ -46,6 +46,7 @@ import SecuritySettings from './Pages/SecuritySettings';
 import PayrollSigningPage from './Pages/PayrollSigningPage';
 import BonusManagement from './components/hr/BonusManagement';
 import { getDefaultViewForRole, ANALYTICS_ALLOWED_ROLES } from './utils/roleViews';
+import { canAccessRoute } from './utils/rbac';
 import { UserRole } from './types';
 import PreHireTrainingManagement from './components/hr/PreHireTrainingManagement';
 
@@ -169,11 +170,18 @@ const dashboardRoute = createRoute({
         },
       });
     }
+    const activeRole = context.auth.authLive.current.activeRole;
     if (
-      context.auth.authLive.current.activeRole === UserRole.PRE_HIRE_MANAGER &&
+      activeRole === UserRole.PRE_HIRE_MANAGER &&
       location.pathname !== '/dashboard/hr/pre-hire-training'
     ) {
       throw redirect({ to: '/dashboard/hr/pre-hire-training' });
+    }
+    if (
+      location.pathname !== '/dashboard/mes-commandes' &&
+      !canAccessRoute(activeRole, location.pathname)
+    ) {
+      throw redirect({ to: getDefaultViewForRole(activeRole) });
     }
   },
   // Meme raisonnement que waitForAuthResolved ci-dessus: on lit

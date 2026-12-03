@@ -1,7 +1,10 @@
 import { Controller, Sse, UseGuards, MessageEvent } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
-import { CurrentUser } from 'src/common/auth/role/role.decorator';
+import {
+  AuthenticatedOnly,
+  CurrentUser,
+} from 'src/common/auth/role/role.decorator';
 import type { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { NotificationsSseService } from './notifications-sse.service';
 
@@ -11,6 +14,7 @@ import { NotificationsSseService } from './notifications-sse.service';
  * frontend), pas de token en query string : contrairement à un JWT porté en
  * Bearer, le cookie part automatiquement avec la requête EventSource.
  */
+@AuthenticatedOnly()
 @UseGuards(JwtAuthGuard)
 @Controller('notifications')
 export class NotificationsSseController {

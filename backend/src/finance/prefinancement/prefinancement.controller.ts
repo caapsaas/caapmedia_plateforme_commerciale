@@ -42,6 +42,11 @@ export class PrefinancementController {
     });
   }
 
+  @ActiveRoles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   @Get('account')
   findAccount(
     @CurrentUser() user: JwtUser,
@@ -106,6 +111,11 @@ export class PrefinancementController {
     });
   }
 
+  @ActiveRoles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   @Get('transactions')
   findTransactions(
     @CurrentUser() user: JwtUser,
@@ -120,6 +130,11 @@ export class PrefinancementController {
     });
   }
 
+  @ActiveRoles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   @Get('transactions/:id')
   findTransactionById(@Param('id') id: string, @CurrentUser() user: JwtUser) {
     return this.prefenancementService.findTransactionById(
@@ -189,6 +204,11 @@ export class PrefinancementController {
   }
 
   // --- Statistics Route ---
+  @ActiveRoles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.SUPER_ADMIN,
+  )
   @Get('statistics')
   getStatistics(
     @CurrentUser() user: JwtUser,
