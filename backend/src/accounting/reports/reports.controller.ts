@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ReportsService } from './reports.service';
+import { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
 import { AuthenticatedOnly } from 'src/common/auth/role/role.decorator';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
@@ -64,6 +65,19 @@ export class ReportsController {
       subsidiaryId,
       startDate,
       endDate,
+    );
+  }
+
+  @Get('cash-flow/:fiscalYearId')
+  getCashFlow(
+    @Param('fiscalYearId') fiscalYearId: string,
+    @Req() req: { user: JwtUser },
+    @Query('subsidiaryId') subsidiaryId?: string,
+  ) {
+    return this.reportsService.getCashFlowStatement(
+      req.user,
+      fiscalYearId,
+      subsidiaryId,
     );
   }
 

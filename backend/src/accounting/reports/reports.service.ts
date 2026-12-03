@@ -3,6 +3,7 @@ import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { JournalEntryStatus, Prisma } from '@prisma/client';
 import { AccountTotals, buildTrialBalance } from './trial-balance';
+import { buildCashFlowStatement, TREASURY_PREFIXES } from './cash-flow';
 import {
   resolveScopeContext,
   resolveEffectiveSubsidiaryId,
@@ -379,6 +380,72 @@ export class ReportsService {
    * (calculée directement par préfixe de compte, pas encore template-driven —
    * voir Phase 6 du plan pour la version BalanceSheetTemplate/Value).
    */
+  /**
+   * Tableau des flux de trésorerie (méthode directe) sur l'exercice : flux
+   * d'exploitation, d'investissement et de financement.
+   */
+  async getCashFlowStatement(
+    user: JwtUser,
+    fiscalYearId: string,
+    subsidiaryIdFilter?: string,
+  ) {
+    const ctx = resolveScopeContext(user, ACCOUNTING_GLOBAL_SCOPE_ROLES);
+    const fiscalYear = await this.resolveFiscalYearPeriod(fiscalYearId, ctx);
+    const subsidiaryId = resolveEffectiveSubsidiaryId(ctx, subsidiaryIdFilter);
+    const treasuryAccount = {
+      OR: TREASURY_PREFIXES.map((prefix) => ({
+        accountNumber: { startsWith: prefix },
+      })),
+    };
+    const entryScope: Prisma.JournalEntryWhereInput = {
+      status: JournalEntryStatus.POSTED,
+      fiscalYearId: fiscalYear.id,
+      ...(subsidiaryId ? { subsidiaryId } : {}),
+    };
+    const [opening, entries] = await Promise.all([
+      this.prisma.journalEntryLine.aggregate({
+        where: {
+          account: treasuryAccount,
+          journalEntry: {
+            ...entryScope,
+            journal: { code: OPENING_JOURNAL_CODE },
+          },
+        },
+        _sum: { debitAmount: true, creditAmount: true },
+      }),
+      this.prisma.journalEntry.findMany({
+        where: {
+          ...entryScope,
+          journal: { code: { not: OPENING_JOURNAL_CODE } },
+          lines: { some: { account: treasuryAccount } },
+        },
+        select: {
+          lines: {
+            select: {
+              debitAmount: true,
+              creditAmount: true,
+              account: { select: { accountNumber: true } },
+            },
+          },
+        },
+      }),
+    ]);
+    const openingCash =
+      Number(opening._sum.debitAmount ?? 0) -
+      Number(opening._sum.creditAmount ?? 0);
+    const statement = buildCashFlowStatement(
+      entries.map((entry) =>
+        entry.lines.map((line) => ({
+          accountNumber: line.account.accountNumber,
+          debit: Number(line.debitAmount),
+          credit: Number(line.creditAmount),
+        })),
+      ),
+      openingCash,
+    );
+    return { fiscalYear: fiscalYear.name, ...statement };
+  }
+
   async getSyscohadaStatements(
     user: JwtUser,
     fiscalYearId: string,
