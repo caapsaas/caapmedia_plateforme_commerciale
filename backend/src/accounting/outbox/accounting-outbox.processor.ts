@@ -145,6 +145,8 @@ export class AccountingOutboxProcessor {
       case 'FIXED_ASSET_ACQUISITION':
       case 'CASH_REMITTANCE_WITH_DISCREPANCY':
       case 'SUPPLIER_CREDIT_NOTE':
+      case 'PURCHASE_RECEIPT':
+      case 'TAX_DECLARATION_PAYMENT':
       case 'PREFINANCEMENT_USAGE':
       case 'EXTERNAL_TRANSACTION':
       case 'TRANSACTION_REVERSAL': {

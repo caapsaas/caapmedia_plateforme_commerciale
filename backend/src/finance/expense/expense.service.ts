@@ -36,6 +36,8 @@ import {
   resolveScopeContext,
   withSubsidiaryScope,
 } from '../../common/utils/subsidiary-scope';
+import { resolveVat } from 'src/ecommerce/taxes/tax-settings';
+import { vatFromInclusive } from 'src/ecommerce/taxes/purchase-vat';
 
 const paymentDetails = {
   paymentTransaction: {
@@ -65,7 +67,9 @@ export class ExpensesService {
       'You do not have permission to create an expense.',
     );
 
-    const { isPendingInvoice, proofFilePath, ...rest } = createExpenseDto;
+    const { isPendingInvoice, proofFilePath, applyTax, ...rest } =
+      createExpenseDto;
+    const vat = await resolveVat(this.prisma, user.subsidiaryId, applyTax);
     const status = isPendingInvoice
       ? ExpenseStatus.PENDING_INVOICE
       : ExpenseStatus.DRAFT;
@@ -79,6 +83,9 @@ export class ExpensesService {
         subsidiaryId: user.subsidiaryId,
         status,
         proofFilePath: proofFilePath ?? null,
+        applyTax: vat.applyTax,
+        taxRate: vat.applyTax ? vat.rate : null,
+        vatDeductible: vat.applyTax,
         createdById: user.id,
       },
     });
@@ -202,6 +209,11 @@ export class ExpensesService {
       );
     }
 
+    // Montant définitif connu à l'approbation : on fige le détail HT / TVA.
+    const vat = vatFromInclusive(
+      Number(expense.amount),
+      expense.applyTax ? Number(expense.taxRate ?? 0) : 0,
+    );
     return this.prisma.$transaction(async (tx) => {
       const claim = await tx.expenseRecord.updateMany({
         where: { id, status: ExpenseStatus.DRAFT },
@@ -209,6 +221,8 @@ export class ExpensesService {
           status: ExpenseStatus.APPROVED,
           approvedById: user.id,
           approvedAt: new Date(),
+          subtotal: vat.subtotal,
+          taxAmount: vat.taxAmount,
         },
       });
       if (claim.count !== 1) {
@@ -225,7 +239,8 @@ export class ExpensesService {
           description: expense.description,
           sourceId: expense.id,
           expenseCategory: expense.category,
-          withTva: true,
+          taxAmount: vat.taxAmount,
+          vatDeductible: expense.vatDeductible,
         },
       });
 
@@ -625,6 +640,11 @@ export class ExpensesService {
 
     if (expense.paymentTransactionId)
       throw new ConflictException('Cette charge est déjà réglée.');
+    const { applyTax, ...changes } = updateExpenseDto;
+    const vat =
+      applyTax === undefined
+        ? undefined
+        : await resolveVat(this.prisma, expense.subsidiaryId, applyTax);
     const updated = await this.prisma.expenseRecord.updateMany({
       where: {
         id,
@@ -632,11 +652,18 @@ export class ExpensesService {
         subsidiaryId: expense.subsidiaryId,
       },
       data: {
-        ...updateExpenseDto,
-        amount: updateExpenseDto.amount,
-        expenseDate: updateExpenseDto.expenseDate
-          ? new Date(updateExpenseDto.expenseDate)
+        ...changes,
+        amount: changes.amount,
+        expenseDate: changes.expenseDate
+          ? new Date(changes.expenseDate)
           : undefined,
+        ...(vat
+          ? {
+              applyTax: vat.applyTax,
+              taxRate: vat.applyTax ? vat.rate : null,
+              vatDeductible: vat.applyTax,
+            }
+          : {}),
       },
     });
     if (updated.count !== 1)

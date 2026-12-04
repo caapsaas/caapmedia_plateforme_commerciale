@@ -2837,7 +2837,9 @@
       "allTypes": "Tous les types"
     },
     "form": {
-      "pendingInvoiceToggle": "Facture en attente de montant réel"
+      "pendingInvoiceToggle": "Facture en attente de montant réel",
+      "applyVat": "La pièce mentionne une TVA (montant saisi TTC)",
+      "includedVat": "Dont TVA déductible"
     },
     "status": {
       "PENDING_INVOICE": "Facture à saisir",
@@ -3331,7 +3333,12 @@
       "purchaseUnit": "Unité d'achat",
       "purchasePrice": "Prix d'achat unitaire",
       "total": "Total",
-      "orderSummary": "Résumé de la commande"
+      "orderSummary": "Résumé de la commande",
+      "applyVat": "TVA applicable",
+      "applyVatHint": "Prix saisis hors taxe. Décochez si le fournisseur ne facture pas de TVA.",
+      "subtotal": "Total HT",
+      "vat": "TVA",
+      "totalTtc": "Total TTC"
     }
   },
   "stockMovements": {

@@ -4,6 +4,7 @@ import { ExpenseRecord, ExpenseCategory, ExpenseType } from '../../types';
 import { useI18n } from '../../i18n';
 import { getPayrollPaymentSummary } from '../../services/apihr/apiPayroll';
 import FormSelect from '../ui/FormSelect';
+import { useVat } from '../../hooks/useVat';
 
 interface ExpenseFormModalProps {
     isOpen: boolean;
@@ -34,12 +35,19 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
         amount: 0,
         period: new Date().toISOString().slice(0, 7),
         isPendingInvoice: false,
+        applyTax: true,
     };
 
     const [formData, setFormData] = useState(initialFormState);
     const [isLoadingAmount, setIsLoadingAmount] = useState(false);
 
     const isSalaryCategory = SALARY_CATEGORIES.includes(formData.category as ExpenseCategory);
+    const vat = useVat();
+    // Un salaire ne porte jamais de TVA ; sinon, réglage de la filiale + choix de la pièce.
+    const applyTax = vat.isAvailable && !isSalaryCategory && formData.applyTax;
+    const includedVat = applyTax
+        ? Math.round((formData.amount - formData.amount / (1 + vat.rate)) * 100) / 100
+        : 0;
 
     // Récupérer les charges accumulées
     const { data: chargesData, isLoading: isLoadingCharges } = useQuery({
@@ -74,6 +82,7 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
                 amount: expense.amount,
                 period: new Date(expense.date).toISOString().slice(0, 7),
                 isPendingInvoice: expense.status === 'PENDING_INVOICE',
+                applyTax: expense.applyTax ?? false,
             });
         } else {
             setFormData(initialFormState);
@@ -104,7 +113,7 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
         e.preventDefault();
         if (!formData.category || !formData.type) return;
         const { period, ...dataToSave } = formData;
-        onSave(dataToSave);
+        onSave({ ...dataToSave, applyTax });
     };
 
     if (!isOpen) return null;
@@ -188,6 +197,24 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
                                     <input type="date" name="date" id="date" value={formData.date} onChange={handleChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm" />
                                 </div>
                             </div>
+                            {vat.isAvailable && !isSalaryCategory && (
+                                <label className="flex items-start gap-2 text-sm text-slate-700 pt-1">
+                                    <input
+                                        type="checkbox"
+                                        className="mt-0.5"
+                                        checked={formData.applyTax}
+                                        onChange={(e) => setFormData((prev) => ({ ...prev, applyTax: e.target.checked }))}
+                                    />
+                                    <span>
+                                        {t('expenses.form.applyVat')}
+                                        {applyTax && formData.amount > 0 && (
+                                            <span className="block text-xs text-slate-500">
+                                                {t('expenses.form.includedVat')} : {formatCurrency(includedVat)}
+                                            </span>
+                                        )}
+                                    </span>
+                                </label>
+                            )}
                             {!expense && !isSalaryCategory && (
                                 <label className="flex items-center gap-2 text-sm text-slate-700 pt-1">
                                     <input

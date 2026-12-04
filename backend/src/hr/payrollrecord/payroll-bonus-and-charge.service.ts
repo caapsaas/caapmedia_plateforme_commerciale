@@ -19,6 +19,10 @@ import { CameroonPayrollCalculatorService } from './cameroonpayrollcalculator.se
 import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
 import { generateId } from '../../common/utils/generate-id.util';
 import { ID_PREFIXES } from '../../common/constants/id-prefixes.const';
+import {
+  CNPS_DUE_DAY,
+  DGI_DUE_DAY,
+} from 'src/common/constants/cameroon-payroll.const';
 
 /**
  * Service unifié de gestion des bonus et charges patronales
@@ -32,6 +36,7 @@ import { ID_PREFIXES } from '../../common/constants/id-prefixes.const';
  * - Écritures comptables automatiques (via JournalizationService)
  * - Audit trail complet
  */
+
 @Injectable()
 export class PayrollBonusAndChargeService {
   private readonly logger = new Logger(PayrollBonusAndChargeService.name);
@@ -1100,19 +1105,8 @@ export class PayrollBonusAndChargeService {
         },
       });
 
-      // Enqueue l'intention comptable (atomique avec la création)
-      await this.outbox.enqueue(tx, {
-        eventType: 'CHARGE_PAYMENT_ENTRY',
-        subsidiaryId,
-        payload: {
-          userId: 'system',
-          operationDate: new Date().toISOString(),
-          amount: salaryAmount,
-          description: `Charge salaire ${paymentMethod} - ${month}`,
-          sourceId: created.id,
-        },
-      });
-
+      // Pas d'écriture ici : la dette de salaire naît de la fiche de paie et
+      // seul le paiement effectif de cette charge est comptabilisé.
       return created;
     });
 
@@ -1290,27 +1284,11 @@ export class PayrollBonusAndChargeService {
     return bonusType.id;
   }
 
-  private calculateDueDate(chargeType: string, month: string): Date {
-    const [year, monthNum] = month.split('-');
-    const nextMonthDate = new Date(parseInt(year), parseInt(monthNum), 1);
-    nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
-
-    switch (chargeType) {
-      case 'CNPS':
-        nextMonthDate.setDate(7);
-        break;
-      case 'IRPP':
-      case 'CAC':
-        nextMonthDate.setDate(15);
-        break;
-      case 'CFC':
-      case 'FNE':
-        nextMonthDate.setDate(0);
-        break;
-      default:
-        nextMonthDate.setDate(0);
-    }
-
-    return nextMonthDate;
+  /** Échéance au mois M+1 : le 7 pour la CNPS, le 15 pour les impôts DGI. */
+  calculateDueDate(chargeType: string, month: string): Date {
+    const [year, monthNum] = month.split('-').map(Number);
+    const day = chargeType === 'CNPS' ? CNPS_DUE_DAY : DGI_DUE_DAY;
+    // Le mois JavaScript commence à 0 : `monthNum` désigne déjà le mois suivant.
+    return new Date(year, monthNum, day);
   }
 }

@@ -17,6 +17,8 @@ export interface CreatePurchaseOrderDto {
     supplierId: string;
     expectedDeliveryDate: string;
     paymentTerms: PaymentTerms;
+    /** TVA sur la facture fournisseur ; absent = réglage de la filiale. */
+    applyTax?: boolean;
     items: {
         productId: string;
         quantity: number;

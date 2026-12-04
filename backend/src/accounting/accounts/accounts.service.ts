@@ -28,6 +28,16 @@ export interface CreateAccountDto {
 // préfixe que son ancien équivalent court pour ne rien casser (ex : 101 → 101000,
 // 4431 → 443100, 601 → 601000). Ne pas changer un préfixe sans vérifier
 // getAccountBalanceByPrefix() dans accounting-balance.service.ts et ses appelants.
+// Comptes de tiers (40 fournisseurs, 41 clients) et de banque (52) : seuls
+// ceux-ci se lettrent ou se rapprochent avec un relevé.
+const RECONCILABLE_PREFIXES = ['40', '41', '52'];
+
+export function isReconcilableAccount(accountNumber: string): boolean {
+  return RECONCILABLE_PREFIXES.some((prefix) =>
+    accountNumber.startsWith(prefix),
+  );
+}
+
 export const SYSCOHADA_SEED_ACCOUNTS = [
   // CLASSE 1 — CAPITAUX
   { num: '101000', name: 'Capital social', type: 'EQUITY', class: 1 },
@@ -98,6 +108,12 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
   },
   {
     num: '421000',
+    name: 'Personnel — Avances et acomptes',
+    type: 'ASSET',
+    class: 4,
+  },
+  {
+    num: '422000',
     name: 'Personnel — Rémunérations dues',
     type: 'LIABILITY',
     class: 4,
@@ -110,7 +126,13 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
   },
   {
     num: '431000',
-    name: 'Sécurité sociale — Cotisations (CNSS)',
+    name: 'CNPS — Cotisations sociales',
+    type: 'LIABILITY',
+    class: 4,
+  },
+  {
+    num: '465000',
+    name: 'Associés — Dividendes à payer',
     type: 'LIABILITY',
     class: 4,
   },
@@ -147,8 +169,14 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
     class: 4,
   },
   {
+    num: '447200',
+    name: 'État — IRPP et CAC retenus sur salaires',
+    type: 'LIABILITY',
+    class: 4,
+  },
+  {
     num: '447300',
-    name: 'État — TPA à verser',
+    name: 'État — CFC et FNE à verser',
     type: 'LIABILITY',
     class: 4,
   },
@@ -306,6 +334,25 @@ export const SYSCOHADA_SEED_ACCOUNTS = [
   },
   { num: '659000', name: 'Charges diverses', type: 'EXPENSE', class: 6 },
   { num: '661000', name: 'Intérêts sur emprunts', type: 'EXPENSE', class: 6 },
+  { num: '631800', name: 'Frais bancaires', type: 'EXPENSE', class: 6 },
+  {
+    num: '647100',
+    name: 'Pénalités et amendes fiscales',
+    type: 'EXPENSE',
+    class: 6,
+  },
+  {
+    num: '661100',
+    name: 'Salaires et appointements',
+    type: 'EXPENSE',
+    class: 6,
+  },
+  {
+    num: '664100',
+    name: 'Charges sociales patronales',
+    type: 'EXPENSE',
+    class: 6,
+  },
   {
     num: '671000',
     name: "Valeurs comptables des cessions d'actif",
@@ -379,11 +426,13 @@ export class AccountsService {
           accountType: acc.type as AccountingAccountType,
           class: acc.class,
           isActive: true,
+          isReconcilable: isReconcilableAccount(acc.num),
         },
         update: {
           accountName: acc.name,
           accountType: acc.type as AccountingAccountType,
           class: acc.class,
+          isReconcilable: isReconcilableAccount(acc.num),
         },
       });
     }
@@ -399,7 +448,11 @@ export class AccountsService {
       );
 
     return this.prisma.accountingAccount.create({
-      data: { id: generateId(ID_PREFIXES.ACCOUNTINGACCOUNT), ...dto },
+      data: {
+        id: generateId(ID_PREFIXES.ACCOUNTINGACCOUNT),
+        ...dto,
+        isReconcilable: isReconcilableAccount(dto.accountNumber),
+      },
     });
   }
 

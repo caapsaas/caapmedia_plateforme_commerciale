@@ -1075,6 +1075,9 @@ export interface ExpenseRecord {
   category: ExpenseCategory;
   type: ExpenseType;
   amount: number;
+  /** La pièce porte une TVA (récupérable si la filiale est assujettie). */
+  applyTax?: boolean;
+  taxAmount?: number | string;
   status?: ExpenseStatus;
   proofFilePath?: string | null;
   rejectionReason?: string | null;

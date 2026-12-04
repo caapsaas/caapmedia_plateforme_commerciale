@@ -9,10 +9,11 @@ import { getMappings, updateMapping, seedMappings, AccountMapping } from '../../
 import { getJournals, seedJournals, AccountingJournal } from '../../services/apiAccounting/apiJournals';
 import { getAccountsPaginated, AccountingAccount } from '../../services/apiAccounting/apiAccounts';
 import {
-  getFiscalYears, createFiscalYear, closeFiscalYear, reopenFiscalYear,
+  getFiscalYears, createFiscalYear, reopenFiscalYear,
   FiscalYear, CreateFiscalYearDto,
 } from '../../services/apiAccounting/apiPeriods';
 import ConfirmationModal from '../common/ConfirmationModal';
+import YearEndClosingDialog from './YearEndClosingDialog';
 import { AsyncSelect } from '../ui/AsyncSelect';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
@@ -28,7 +29,7 @@ const MAPPING_GROUPS: { label: string; icon: React.ReactNode; keys: string[] }[]
   { label: 'Achats', icon: <BookOpen className="w-4 h-4" />, keys: ['PURCHASE_SUPPLIER', 'PURCHASE_EXPENSE', 'PURCHASE_COST', 'TVA_DEDUCTIBLE_ACHAT', 'STOCK_VARIATION'] },
   { label: 'Trésorerie', icon: <Wallet className="w-4 h-4" />, keys: ['CASH_ACCOUNT', 'SAFE_ACCOUNT', 'EXPENSE_BOX_ACCOUNT', 'BANK_ACCOUNT', 'OPENING_BALANCE', 'BANK_WITHDRAWAL', 'CASH_REFILL'] },
   { label: 'Fiscalité', icon: <DollarSign className="w-4 h-4" />, keys: ['TVA_RETENUE_ACHAT', 'BIC_COLLECTEE'] },
-  { label: 'Paie', icon: <Users className="w-4 h-4" />, keys: ['PAYROLL_EXPENSE', 'PAYROLL_BONUS_EXPENSE', 'PAYROLL_CHARGES_EXPENSE', 'PAYROLL_TPA_EXPENSE', 'PAYROLL_NET_PAYABLE', 'PAYROLL_CNSS_LIABILITY', 'PAYROLL_IUTS_LIABILITY', 'PAYROLL_TPA_LIABILITY', 'PAYROLL_ROSALAIRE_LIABILITY', 'PAYROLL_ADVANCES'] },
+  { label: 'Paie', icon: <Users className="w-4 h-4" />, keys: ['PAYROLL_EXPENSE', 'PAYROLL_BONUS_EXPENSE', 'PAYROLL_CHARGES_EXPENSE', 'PAYROLL_NET_PAYABLE', 'PAYROLL_CNPS_LIABILITY', 'PAYROLL_INCOME_TAX_LIABILITY', 'PAYROLL_OTHER_TAX_LIABILITY', 'PAYROLL_ADVANCES'] },
   { label: 'Dépenses', icon: <Building2 className="w-4 h-4" />, keys: ['SUPPLIER_PAYMENT', 'TAX_PAYMENT', 'TAXES_EXPENSE', 'HAO_EXPENSE', 'RENT_EXPENSE', 'UTILITIES_EXPENSE', 'MARKETING_EXPENSE', 'SUPPLIES_EXPENSE', 'NEED_EXPRESSION_EXPENSE', 'SALARIES_EXPENSE', 'TRANSPORT_EXPENSE', 'TRANSPORT_CLIENT_DELIVERY_EXPENSE', 'TRANSPORT_SUPPLIER_PICKUP_EXPENSE', 'OTHER_EXPENSE'] },
   { label: 'Immobilisations', icon: <Calendar className="w-4 h-4" />, keys: ['FIXED_ASSET', 'AMORTIZATION_EXPENSE', 'AMORTIZATION_ACCOUNT', 'DISPOSAL_RECEIVABLE', 'DISPOSAL_PROCEEDS', 'DISPOSAL_NBV_CHARGE'] },
   { label: 'Dettes long terme', icon: <DollarSign className="w-4 h-4" />, keys: ['LONG_TERM_DEBT'] },
@@ -69,12 +70,10 @@ const MAPPING_KEY_LABELS: Record<string, string> = {
   PAYROLL_EXPENSE: 'Enregistrement des salaires bruts lors de la paie',
   PAYROLL_BONUS_EXPENSE: 'Enregistrement des primes et gratifications de paie',
   PAYROLL_CHARGES_EXPENSE: 'Enregistrement des charges sociales patronales',
-  PAYROLL_TPA_EXPENSE: 'Enregistrement de la TPA (taxe sur salaires)',
   PAYROLL_NET_PAYABLE: 'Calcul du net à payer aux salariés',
-  PAYROLL_CNSS_LIABILITY: 'Calcul des cotisations CNSS à verser',
-  PAYROLL_IUTS_LIABILITY: "Calcul de l'IUTS (impôt sur salaires) à verser",
-  PAYROLL_TPA_LIABILITY: 'Calcul de la TPA à verser',
-  PAYROLL_ROSALAIRE_LIABILITY: 'Calcul du Rosalaire à verser',
+  PAYROLL_CNPS_LIABILITY: 'Cotisations CNPS (salariale et patronale) à verser',
+  PAYROLL_INCOME_TAX_LIABILITY: 'IRPP et CAC retenus sur salaires à verser',
+  PAYROLL_OTHER_TAX_LIABILITY: 'CFC et FNE à verser',
   PAYROLL_ADVANCES: 'Récupération des avances et acomptes sur salaires',
 
   // --- DÉPENSES & PAIEMENTS ---
@@ -339,16 +338,6 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
     onError: (e: any) => toast.error(e?.response?.data?.message || 'Erreur lors de la création.'),
   });
 
-  const closeMutation = useMutation({
-    mutationFn: (id: string) => closeFiscalYear(id),
-    onSuccess: () => {
-      toast.success('Exercice fiscal clôturé avec succès.');
-      queryClient.invalidateQueries({ queryKey: ['accounting-periods'] });
-      setConfirmClose(null);
-    },
-    onError: (e: any) => toast.error(e?.response?.data?.message || 'Erreur lors de la clôture.'),
-  });
-
   const reopenMutation = useMutation({
     mutationFn: (id: string) => reopenFiscalYear(id),
     onSuccess: () => {
@@ -430,15 +419,7 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
 
       <Pagination meta={meta} onPageChange={setPage} />
 
-      <ConfirmationModal
-        isOpen={!!confirmClose}
-        onClose={() => setConfirmClose(null)}
-        onConfirm={() => confirmClose && closeMutation.mutate(confirmClose.id)}
-        title={confirmClose ? `Clôturer l'exercice ${confirmClose.name} ?` : ''}
-        message="Toutes les écritures en brouillon doivent être validées ou supprimées avant la clôture."
-        confirmButtonText={closeMutation.isPending ? 'Clôture...' : 'Confirmer la clôture'}
-        isDangerous
-      />
+      {confirmClose && <YearEndClosingDialog fiscalYear={confirmClose} onClose={() => setConfirmClose(null)} />}
       <ConfirmationModal
         isOpen={!!confirmReopen}
         onClose={() => setConfirmReopen(null)}

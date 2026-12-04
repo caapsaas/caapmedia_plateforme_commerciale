@@ -24,7 +24,9 @@ export type OperationSource =
   | 'FIXED_ASSET_ACQUISITION'
   | 'PAYROLL_ACCRUAL'
   | 'PAYROLL_CHARGE_PAYMENT'
-  | 'BONUS_PAYMENT';
+  | 'BONUS_PAYMENT'
+  | 'PURCHASE_RECEIPT'
+  | 'TAX_DECLARATION_PAYMENT';
 
 export interface JournalizationContext {
   subsidiaryId: string;
@@ -39,7 +41,8 @@ export interface JournalizationContext {
   destinationAccountType?: AccountType; // virement inter-comptes (TREASURY_TRANSFER)
   expenseCategory?: ExpenseCategory; // pour dépenses : catégorie SYSCOHADA
   withTva?: boolean; // inclure TVA dans l'écriture
-  taxAmount?: number; // vente : TVA réellement facturée (absente = aucune TVA)
+  taxAmount?: number; // TVA réellement facturée (absente = aucune TVA)
+  vatDeductible?: boolean; // achat / dépense : TVA récupérable (filiale assujettie)
   airAmount?: number; // vente / avoir : acompte impôt sur revenu retenu à la source
   tvaRetainedAmount?: number; // vente / avoir : TVA retenue à la source
   feesAmount?: number; // frais bancaires / opérateur retenus sur encaissement différé
@@ -48,7 +51,118 @@ export interface JournalizationContext {
   externalType?: string; // INVESTMENT, INVESTMENT_RETURN, LOAN, DONATION
   reversedSourceType?: OperationSource; // pour contre-passation générique
   reversedSourceId?: string;
+  payroll?: PayrollBreakdown; // engagement de paie : détail de la fiche
+  chargeType?: string; // paiement de charge : CNPS, IRPP, CAC, CFC, FNE, SALAIRE_*
+  vatCollected?: number; // déclaration TVA : TVA collectée du mois soldée
+  deductibleUsed?: number; // déclaration TVA : TVA déductible imputée
+  penaltyAmount?: number; // déclaration : pénalité de retard payée
 }
+
+export interface PayrollBreakdown {
+  grossSalary: number;
+  netSalary: number;
+  cnpsEmployee: number;
+  cnpsEmployer: number;
+  cfcEmployee: number;
+  cfcEmployer: number;
+  irpp: number;
+  cac: number;
+  fne: number;
+  otherDeductions: number;
+}
+
+/**
+ * Facture d'achat TTC : charge HT et TVA déductible si récupérable ; sinon la
+ * TVA reste dans la charge (filiale non assujettie).
+ */
+function purchaseInvoiceLines(
+  ctx: JournalizationContext,
+  mappings: Record<string, string>,
+  chargeAccount: string,
+): BuiltLine[] {
+  const deductibleVat = ctx.vatDeductible ? (ctx.taxAmount ?? 0) : 0;
+  const lines: BuiltLine[] = [
+    {
+      accountNumber: chargeAccount,
+      description: ctx.description,
+      debitAmount: ctx.amount - deductibleVat,
+      creditAmount: 0,
+    },
+  ];
+  if (deductibleVat > 0) {
+    lines.push({
+      accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445100',
+      description: 'TVA déductible sur achats',
+      debitAmount: deductibleVat,
+      creditAmount: 0,
+    });
+  }
+  lines.push({
+    accountNumber: mappings['PURCHASE_SUPPLIER'] || '401000',
+    description: 'Dette fournisseur',
+    debitAmount: 0,
+    creditAmount: ctx.amount,
+  });
+  return lines;
+}
+
+/**
+ * Règlement d'une déclaration : solde la TVA collectée contre la déductible,
+ * paie le net et l'éventuelle pénalité de retard depuis la trésorerie.
+ */
+function declarationPaymentLines(
+  ctx: JournalizationContext,
+  mappings: Record<string, string>,
+  treasuryAccount: string,
+): BuiltLine[] {
+  const collected = ctx.vatCollected ?? 0;
+  const deductibleUsed = ctx.deductibleUsed ?? 0;
+  const penalty = ctx.penaltyAmount ?? 0;
+  const candidates: BuiltLine[] = [
+    {
+      accountNumber: mappings['TVA_COLLECTEE'] || '443100',
+      description: 'TVA collectée du mois',
+      debitAmount: collected,
+      creditAmount: 0,
+    },
+    {
+      accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445100',
+      description: 'TVA déductible imputée',
+      debitAmount: 0,
+      creditAmount: deductibleUsed,
+    },
+    {
+      accountNumber: mappings['TAX_PENALTY_EXPENSE'] || '647100',
+      description: 'Pénalité de retard',
+      debitAmount: penalty,
+      creditAmount: 0,
+    },
+    {
+      accountNumber: treasuryAccount,
+      description: ctx.description,
+      debitAmount: 0,
+      creditAmount: ctx.amount,
+    },
+  ];
+  return candidates.filter(
+    (line) => line.debitAmount > 0 || line.creditAmount > 0,
+  );
+}
+
+// Écart toléré dû aux arrondis au centime.
+const BALANCE_TOLERANCE = 0.01;
+
+// Compte de dette soldé par le paiement de chaque type de charge.
+const CHARGE_LIABILITY_MAPPING: Record<string, [string, string]> = {
+  CNPS: ['PAYROLL_CNPS_LIABILITY', '431000'],
+  IRPP: ['PAYROLL_INCOME_TAX_LIABILITY', '447200'],
+  CAC: ['PAYROLL_INCOME_TAX_LIABILITY', '447200'],
+  CFC: ['PAYROLL_OTHER_TAX_LIABILITY', '447300'],
+  FNE: ['PAYROLL_OTHER_TAX_LIABILITY', '447300'],
+  SALAIRE_VIREMENT_BANCAIRE: ['PAYROLL_NET_PAYABLE', '422000'],
+  SALAIRE_CHEQUE: ['PAYROLL_NET_PAYABLE', '422000'],
+  SALAIRE_ESPECE: ['PAYROLL_NET_PAYABLE', '422000'],
+};
 
 interface BuiltLine {
   accountNumber: string;
@@ -68,7 +182,7 @@ const CASH_FAMILY_ACCOUNT_TYPES: AccountType[] = [
 // Mapping des catégories de dépenses → numéros de comptes SYSCOHADA
 const EXPENSE_CATEGORY_ACCOUNT: Record<string, string> = {
   RENT: '613000',
-  SALARIES: '641000',
+  SALARIES: '661100',
   ADVERTISING: '627000',
   TRANSPORT: '624000',
   SERVICES: '628000',
@@ -145,7 +259,11 @@ export class JournalizationService {
     const tvaRate = this.requiresTvaRate(ctx)
       ? await this.getDefaultTvaRate()
       : 0;
-    const { journalCode, lines } = this.buildLines(ctx, mappings, tvaRate);
+    const { journalCode, lines } = this.buildLines(
+      await this.loadPayrollDetails(ctx),
+      mappings,
+      tvaRate,
+    );
     if (!lines || lines.length === 0) return;
 
     await this.entriesService.createAutomaticEntry({
@@ -160,9 +278,43 @@ export class JournalizationService {
     });
   }
 
+  /** La fiche de paie et la charge payée portent le détail que l'événement ne transporte pas. */
+  private async loadPayrollDetails(
+    ctx: JournalizationContext,
+  ): Promise<JournalizationContext> {
+    if (ctx.sourceType === 'PAYROLL_ACCRUAL') {
+      const record = await this.prisma.payrollRecord.findUniqueOrThrow({
+        where: { id: ctx.sourceId },
+      });
+      return {
+        ...ctx,
+        payroll: {
+          grossSalary: Number(record.grossSalary),
+          netSalary: Number(record.netSalary),
+          cnpsEmployee: Number(record.cnpsEmployee),
+          cnpsEmployer: Number(record.cnpsEmployer),
+          cfcEmployee: Number(record.cfcEmployee),
+          cfcEmployer: Number(record.cfcEmployer),
+          irpp: Number(record.irpp),
+          cac: Number(record.cac),
+          fne: Number(record.fne),
+          otherDeductions: Number(record.otherDeductions),
+        },
+      };
+    }
+    if (ctx.sourceType === 'PAYROLL_CHARGE_PAYMENT') {
+      const charge = await this.prisma.payrollChargePayment.findUniqueOrThrow({
+        where: { id: ctx.sourceId },
+        select: { chargeType: true },
+      });
+      return { ...ctx, chargeType: charge.chargeType };
+    }
+    return ctx;
+  }
+
   private requiresTvaRate(ctx: JournalizationContext): boolean {
     return (
-      ctx.sourceType === 'EXPENSE_RECORD' ||
+      (ctx.sourceType === 'EXPENSE_RECORD' && ctx.taxAmount === undefined) ||
       (ctx.sourceType === 'TREASURY_EXPENSE' && !!ctx.withTva)
     );
   }
@@ -247,7 +399,7 @@ export class JournalizationService {
         ];
         if (fees > 0) {
           lines.splice(1, 0, {
-            accountNumber: mappings['BANK_FEES'] || '627000',
+            accountNumber: mappings['BANK_FEES'] || '631800',
             description: 'Frais bancaires / commission opérateur',
             debitAmount: fees,
             creditAmount: 0,
@@ -370,6 +522,13 @@ export class JournalizationService {
       case 'EXPENSE_RECORD': {
         const chargeNum =
           EXPENSE_CATEGORY_ACCOUNT[expenseCategory ?? 'OTHER'] ?? '659000';
+        if (ctx.taxAmount !== undefined) {
+          return {
+            journalCode: 'JOD',
+            lines: purchaseInvoiceLines(ctx, mappings, chargeNum),
+          };
+        }
+        // Événements antérieurs à la TVA paramétrable : TVA déduite d'office.
         const amountHT = amount / (1 + tvaRate);
         const tvaAmount = amount - amountHT;
         return {
@@ -382,7 +541,7 @@ export class JournalizationService {
               creditAmount: 0,
             },
             {
-              accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445200',
+              accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445100',
               description: `TVA déductible ${(tvaRate * 100).toFixed(2)}%`,
               debitAmount: tvaAmount,
               creditAmount: 0,
@@ -506,23 +665,37 @@ export class JournalizationService {
       }
 
       // ── AVOIR FOURNISSEUR (Lot 2) ─────────────────────────────────────
-      case 'SUPPLIER_CREDIT_NOTE': {
+      case 'TAX_DECLARATION_PAYMENT': {
+        return {
+          journalCode: isCashFamily ? 'JC' : 'JB',
+          lines: declarationPaymentLines(ctx, mappings, treasuryAccount),
+        };
+      }
+
+      case 'PURCHASE_RECEIPT': {
         return {
           journalCode: 'JA',
-          lines: [
-            {
-              accountNumber: mappings['PURCHASE_SUPPLIER'] || '401000',
-              description: 'Avoir fournisseur obtenu',
-              debitAmount: amount,
-              creditAmount: 0,
-            },
-            {
-              accountNumber: mappings['PURCHASE_COST'] || '601000',
-              description: 'Rabais / avoir sur achats',
-              debitAmount: 0,
-              creditAmount: amount,
-            },
-          ],
+          lines: purchaseInvoiceLines(
+            ctx,
+            mappings,
+            mappings['PURCHASE_COST'] || '601000',
+          ),
+        };
+      }
+
+      case 'SUPPLIER_CREDIT_NOTE': {
+        // L'avoir contre-passe la facture : mêmes comptes, sens inversé.
+        return {
+          journalCode: 'JA',
+          lines: purchaseInvoiceLines(
+            ctx,
+            mappings,
+            mappings['PURCHASE_COST'] || '601000',
+          ).map((line) => ({
+            ...line,
+            debitAmount: line.creditAmount,
+            creditAmount: line.debitAmount,
+          })),
         };
       }
 
@@ -597,8 +770,122 @@ export class JournalizationService {
         };
       }
 
+      // ── ENGAGEMENT DE PAIE (signature de la fiche) ───────────────────
+      case 'PAYROLL_ACCRUAL': {
+        const p = ctx.payroll;
+        if (!p) throw new Error('Détail de paie manquant.');
+        const employerCharges = p.cnpsEmployer + p.cfcEmployer + p.fne;
+        const lines: BuiltLine[] = [
+          {
+            accountNumber: mappings['PAYROLL_EXPENSE'] || '661100',
+            description: 'Salaire brut',
+            debitAmount: p.grossSalary,
+            creditAmount: 0,
+          },
+          {
+            accountNumber: mappings['PAYROLL_CHARGES_EXPENSE'] || '664100',
+            description: 'Charges patronales',
+            debitAmount: employerCharges,
+            creditAmount: 0,
+          },
+          {
+            accountNumber: mappings['PAYROLL_NET_PAYABLE'] || '422000',
+            description: 'Net à payer',
+            debitAmount: 0,
+            creditAmount: p.netSalary,
+          },
+          {
+            accountNumber: mappings['PAYROLL_CNPS_LIABILITY'] || '431000',
+            description: 'CNPS salariale et patronale',
+            debitAmount: 0,
+            creditAmount: p.cnpsEmployee + p.cnpsEmployer,
+          },
+          {
+            accountNumber: mappings['PAYROLL_INCOME_TAX_LIABILITY'] || '447200',
+            description: 'IRPP et CAC retenus',
+            debitAmount: 0,
+            creditAmount: p.irpp + p.cac,
+          },
+          {
+            accountNumber: mappings['PAYROLL_OTHER_TAX_LIABILITY'] || '447300',
+            description: 'CFC et FNE',
+            debitAmount: 0,
+            creditAmount: p.cfcEmployee + p.cfcEmployer + p.fne,
+          },
+          {
+            accountNumber: mappings['PAYROLL_ADVANCES'] || '421000',
+            description: 'Avances et retenues',
+            debitAmount: 0,
+            creditAmount: p.otherDeductions,
+          },
+        ].filter((line) => line.debitAmount > 0 || line.creditAmount > 0);
+        const debit = lines.reduce((sum, line) => sum + line.debitAmount, 0);
+        const credit = lines.reduce((sum, line) => sum + line.creditAmount, 0);
+        // Une fiche incohérente ne doit pas produire une écriture fausse.
+        if (Math.abs(debit - credit) > BALANCE_TOLERANCE) {
+          throw new Error(
+            `Fiche de paie ${ctx.sourceId} déséquilibrée (débit ${debit}, crédit ${credit}).`,
+          );
+        }
+        return { journalCode: 'JOD', lines };
+      }
+
+      // ── PAIEMENT D'UNE CHARGE DE PAIE (CNPS, DGI, salaires) ──────────
+      case 'PAYROLL_CHARGE_PAYMENT': {
+        const liability = CHARGE_LIABILITY_MAPPING[ctx.chargeType ?? ''];
+        if (!liability) {
+          throw new Error(
+            `Type de charge de paie inconnu : ${ctx.chargeType}.`,
+          );
+        }
+        const isCash = ctx.chargeType === 'SALAIRE_ESPECE';
+        return {
+          journalCode: isCash ? 'JC' : 'JB',
+          lines: [
+            {
+              accountNumber: mappings[liability[0]] || liability[1],
+              description: ctx.description,
+              debitAmount: amount,
+              creditAmount: 0,
+            },
+            {
+              accountNumber: isCash
+                ? mappings['CASH_ACCOUNT'] || '571000'
+                : mappings['BANK_ACCOUNT'] || '521000',
+              description: 'Paiement',
+              debitAmount: 0,
+              creditAmount: amount,
+            },
+          ],
+        };
+      }
+
+      // ── PAIEMENT D'UNE PRIME HORS BULLETIN ────────────────────────────
+      case 'BONUS_PAYMENT':
+        return {
+          journalCode: 'JB',
+          lines: [
+            {
+              accountNumber: mappings['PAYROLL_BONUS_EXPENSE'] || '661100',
+              description: 'Prime versée',
+              debitAmount: amount,
+              creditAmount: 0,
+            },
+            {
+              accountNumber: mappings['BANK_ACCOUNT'] || '521000',
+              description: 'Paiement prime',
+              debitAmount: 0,
+              creditAmount: amount,
+            },
+          ],
+        };
+
       default:
-        return { journalCode: 'JOD', lines: [] };
+        // Sans règle comptable, l'événement doit rester en échec dans l'outbox
+        // plutôt que d'être marqué traité sans aucune écriture.
+        throw new Error(
+          `Aucune règle de journalisation pour ${ctx.sourceType} : écriture non générée.`,
+        );
     }
   }
 }

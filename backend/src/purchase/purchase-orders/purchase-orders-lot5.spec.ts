@@ -10,6 +10,9 @@ import {
 } from '@prisma/client';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
+import { AccountingOutboxService } from 'src/accounting/outbox/accounting-outbox.service';
+
+const outbox = { enqueue: jest.fn() };
 
 describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remainder)', () => {
   const user = {
@@ -86,6 +89,7 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
     };
     const service = new PurchaseOrdersService(
       prisma as unknown as PrismaService,
+      outbox as unknown as AccountingOutboxService,
     );
 
     const res = await service.receiveItems(
@@ -179,6 +183,7 @@ describe('PurchaseOrdersService (Lot 5 — CMP, Non-Conformities & Close Remaind
     };
     const service = new PurchaseOrdersService(
       prisma as unknown as PrismaService,
+      outbox as unknown as AccountingOutboxService,
     );
 
     const closed = await service.closeRemainder(

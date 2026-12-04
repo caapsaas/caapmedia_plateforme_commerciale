@@ -13,6 +13,10 @@ import GrandLivre from '../components/accounting/GrandLivre';
 import BalanceGenerale from '../components/accounting/BalanceGenerale';
 import JournalCentralisateur from '../components/accounting/JournalCentralisateur';
 import SyscohadaStatements from '../components/accounting/SyscohadaStatements';
+import Lettrage from '../components/accounting/Lettrage';
+import CashFlowStatementView from '../components/accounting/CashFlowStatementView';
+import BankReconciliationView from '../components/accounting/BankReconciliationView';
+import TaxDeclarations from '../components/accounting/TaxDeclarations';
 import AccountingSettings from '../components/accounting/AccountingSettings';
 import AccountingAccessRequestView from '../components/accounting/AccountingAccessRequestView';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
@@ -27,7 +31,11 @@ type AccountingTab =
   | 'plan-comptable'
   | 'immobilisations'
   | 'parametres'
-  | 'etats-financiers';
+  | 'etats-financiers'
+  | 'declarations-fiscales'
+  | 'lettrage'
+  | 'flux-tresorerie'
+  | 'rapprochement';
 
 const TAB_LABELS: Record<AccountingTab, string> = {
   dashboard: 'Tableau de bord',
@@ -35,10 +43,14 @@ const TAB_LABELS: Record<AccountingTab, string> = {
   'journal-centralisateur': 'Journal centralisateur',
   'grand-livre': 'Grand livre',
   balance: 'Balance générale',
+  lettrage: 'Lettrage',
+  rapprochement: 'Rapprochement bancaire',
+  'flux-tresorerie': 'Flux de trésorerie',
   'plan-comptable': 'Plan comptable',
   immobilisations: 'Immobilisations',
   parametres: 'Paramètres',
   'etats-financiers': 'États financiers',
+  'declarations-fiscales': 'Déclarations fiscales',
 };
 
 /** Badge d'accès JIT actif — recalculé toutes les 30s, cf. Accounting.tsx (gmo) `AccessCountdown`. */
@@ -95,11 +107,13 @@ const Accounting: React.FC = () => {
       'journal-centralisateur',
       'grand-livre',
       'balance',
+      'lettrage',
+      'rapprochement',
       'plan-comptable',
       'immobilisations',
       'parametres',
     ];
-    if (canSeeStatements) tabs.push('etats-financiers');
+    if (canSeeStatements) tabs.push('etats-financiers', 'flux-tresorerie', 'declarations-fiscales');
     return tabs;
   }, [canSeeStatements]);
 
@@ -132,6 +146,14 @@ const Accounting: React.FC = () => {
         return <JournalCentralisateur fiscalPeriods={fiscalPeriods} />;
       case 'etats-financiers':
         return <SyscohadaStatements fiscalPeriods={fiscalPeriods} />;
+      case 'flux-tresorerie':
+        return <CashFlowStatementView fiscalPeriods={fiscalPeriods} />;
+      case 'rapprochement':
+        return <BankReconciliationView />;
+      case 'lettrage':
+        return <Lettrage />;
+      case 'declarations-fiscales':
+        return <TaxDeclarations />;
       case 'parametres':
         return <AccountingSettings fiscalPeriods={fiscalPeriods} />;
     }

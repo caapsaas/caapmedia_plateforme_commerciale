@@ -52,6 +52,16 @@ import {
 import { CloseRemainderDto, ReceiveItemsDto } from './dto/receive-items.dto';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
+import { randomUUID } from 'crypto';
+import { AccountingOutboxService } from 'src/accounting/outbox/accounting-outbox.service';
+import { resolveVat } from 'src/ecommerce/taxes/tax-settings';
+import { vatOnTop } from 'src/ecommerce/taxes/purchase-vat';
+
+/** Taux de TVA figé sur le bon de commande (0 si non assujetti). */
+const orderVatRate = (order: {
+  applyTax: boolean;
+  taxRate: Decimal | null;
+}): number => (order.applyTax ? Number(order.taxRate ?? 0) : 0);
 
 // Include partagé entre findAll/findOne — sert aussi à typer précisément
 // l'entrée de mapToResponse (voir plus bas) sans recourir à `any`.
@@ -81,6 +91,7 @@ type PurchaseOrderWithRelations = Prisma.PurchaseOrderGetPayload<{
 export class PurchaseOrdersService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly accountingOutbox: AccountingOutboxService,
     @Optional() private readonly audit?: SystemAuditService,
   ) {}
 
@@ -138,10 +149,18 @@ export class PurchaseOrdersService {
         );
       }
 
-      const totalAmount = items.reduce((sum, item) => {
+      const subtotal = items.reduce((sum, item) => {
         const itemTotal = new Decimal(item.purchasePrice).mul(item.quantity);
         return sum.add(itemTotal);
       }, new Decimal(0));
+      // Prix saisis HT ; la TVA dépend du réglage de la filiale (Configuration).
+      const vat = await resolveVat(
+        tx,
+        subsidiaryId,
+        createPurchaseOrderDto.applyTax,
+      );
+      const amounts = vatOnTop(Number(subtotal), Number(vat.rate));
+      const totalAmount = new Decimal(amounts.total);
 
       // 3. Créer le bon de commande et ses dépendances
       const purchaseOrder = await tx.purchaseOrder.create({
@@ -150,6 +169,11 @@ export class PurchaseOrdersService {
           orderDate: new Date(),
           expectedDeliveryDate: new Date(expectedDeliveryDate),
           totalAmount,
+          subtotal: amounts.subtotal,
+          taxAmount: amounts.taxAmount,
+          applyTax: vat.applyTax,
+          taxRate: vat.applyTax ? vat.rate : null,
+          vatDeductible: vat.applyTax,
           amountPaid: 0,
           status: PurchaseOrderStatus.ORDERED,
           paymentStatus: PaymentStatus.UNPAID,
@@ -396,6 +420,7 @@ export class PurchaseOrdersService {
         );
       }
 
+      let receivedSubtotal = 0;
       for (const item of itemsInput) {
         if (item.quantityReceived <= 0) continue;
         const orderItem = order.purchaseOrderItems.find(
@@ -422,6 +447,8 @@ export class PurchaseOrdersService {
           data: { quantityReceived: { increment: item.quantityReceived } },
         });
         orderItem.quantityReceived += item.quantityReceived;
+        receivedSubtotal +=
+          Number(orderItem.purchasePrice) * item.quantityReceived;
 
         let conversionFactor = new Decimal(1);
         if (orderItem.purchaseUnitId) {
@@ -532,8 +559,11 @@ export class PurchaseOrdersService {
         const primaryDebt = order.supplierDebts.find(
           (d) => d.status !== DebtStatus.PAYER,
         );
-        const creditAmount =
-          Number(orderItem.purchasePrice) * nc.quantityRejected;
+        // L'avoir réduit une dette TTC : il porte donc la TVA du bon.
+        const creditAmount = vatOnTop(
+          Number(orderItem.purchasePrice) * nc.quantityRejected,
+          orderVatRate(order),
+        ).total;
         if (
           nc.createCreditNote &&
           nc.actionTaken !==
@@ -572,6 +602,10 @@ export class PurchaseOrdersService {
             createdById: authenticatedUser.id,
           },
         });
+      }
+
+      if (receivedSubtotal > 0) {
+        await this.bookReceipt(tx, order, receivedSubtotal, authenticatedUser);
       }
 
       const updatedOrderItems = await tx.purchaseOrderItem.findMany({
@@ -642,6 +676,39 @@ export class PurchaseOrdersService {
   }
 
   /**
+   * Facture fournisseur constatée à la réception : charge HT, TVA déductible
+   * si la filiale y est assujettie, dette fournisseur TTC.
+   */
+  private async bookReceipt(
+    tx: Prisma.TransactionClient,
+    order: {
+      id: string;
+      subsidiaryId: string;
+      supplierName: string;
+      applyTax: boolean;
+      taxRate: Decimal | null;
+      vatDeductible: boolean;
+    },
+    receivedSubtotal: number,
+    user: User,
+  ): Promise<void> {
+    const amounts = vatOnTop(receivedSubtotal, orderVatRate(order));
+    await this.accountingOutbox.enqueue(tx, {
+      eventType: 'PURCHASE_RECEIPT',
+      subsidiaryId: order.subsidiaryId,
+      payload: {
+        userId: user.id,
+        operationDate: new Date().toISOString(),
+        amount: amounts.total,
+        taxAmount: amounts.taxAmount,
+        vatDeductible: order.vatDeductible,
+        description: `Réception BC ${order.id.slice(0, 8)} — ${order.supplierName}`,
+        sourceId: `${order.id}:${randomUUID()}`,
+      },
+    });
+  }
+
+  /**
    * Clôture le reliquat d'un bon de commande partiellement reçu (ou en attente),
    * recale le total du BC et sa dette fournisseur impayée sur le livré réel.
    */
@@ -676,11 +743,16 @@ export class PurchaseOrdersService {
       });
       const actorName = fullUser?.userName ?? authenticatedUser.email;
 
-      const deliveredTotal = order.purchaseOrderItems.reduce(
+      const deliveredSubtotal = order.purchaseOrderItems.reduce(
         (sum, item) =>
           sum.add(new Decimal(item.purchasePrice).mul(item.quantityReceived)),
         new Decimal(0),
       );
+      const delivered = vatOnTop(
+        Number(deliveredSubtotal),
+        orderVatRate(order),
+      );
+      const deliveredTotal = new Decimal(delivered.total);
       const paid = new Decimal(order.amountPaid);
       const nextPaymentStatus = paid.gte(deliveredTotal)
         ? PaymentStatus.PAID
@@ -711,6 +783,8 @@ export class PurchaseOrdersService {
         data: {
           status: PurchaseOrderStatus.CLOSED,
           totalAmount: deliveredTotal,
+          subtotal: delivered.subtotal,
+          taxAmount: delivered.taxAmount,
           paymentStatus: nextPaymentStatus,
           remainderClosedAt: new Date(),
           remainderCloseReason: dto.reason.trim(),

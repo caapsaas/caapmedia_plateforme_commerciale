@@ -118,3 +118,7 @@ export function isValidCNPSFormat(cnpsNumber: string): boolean {
   const cleaned = cnpsNumber.replace(/\D/g, '');
   return cleaned.length === 16;
 }
+
+/** Jour d'échéance au mois M+1 : CNPS, puis impôts DGI (IRPP, CAC, CFC, FNE, TVA). */
+export const CNPS_DUE_DAY = 7;
+export const DGI_DUE_DAY = 15;

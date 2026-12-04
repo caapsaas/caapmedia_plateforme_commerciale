@@ -2837,7 +2837,9 @@
       "allTypes": "All types"
     },
     "form": {
-      "pendingInvoiceToggle": "Invoice pending actual amount"
+      "pendingInvoiceToggle": "Invoice pending actual amount",
+      "applyVat": "The receipt shows VAT (amount entered incl. VAT)",
+      "includedVat": "Including deductible VAT"
     },
     "status": {
       "PENDING_INVOICE": "Pending invoice",
@@ -3331,7 +3333,12 @@
       "purchaseUnit": "Purchase unit",
       "purchasePrice": "Unit Purchase Price",
       "total": "Total",
-      "orderSummary": "Order Summary"
+      "orderSummary": "Order Summary",
+      "applyVat": "VAT applies",
+      "applyVatHint": "Prices are entered before tax. Untick if the supplier charges no VAT.",
+      "subtotal": "Subtotal (excl. VAT)",
+      "vat": "VAT",
+      "totalTtc": "Total (incl. VAT)"
     }
   },
   "stockMovements": {

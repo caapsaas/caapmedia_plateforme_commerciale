@@ -125,6 +125,9 @@ export const saveExpense = async (
     ...(expenseData.isPendingInvoice !== undefined
       ? { isPendingInvoice: expenseData.isPendingInvoice }
       : {}),
+    ...(expenseData.applyTax !== undefined
+      ? { applyTax: expenseData.applyTax }
+      : {}),
   };
 
   if (expenseData.id) {

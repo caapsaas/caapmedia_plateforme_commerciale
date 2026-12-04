@@ -22,6 +22,8 @@ export type OutboxEventType =
   // Tiers
   | 'SUPPLIER_DEBT_PAYMENT'
   | 'SUPPLIER_CREDIT_NOTE'
+  | 'PURCHASE_RECEIPT'
+  | 'TAX_DECLARATION_PAYMENT'
   // Financement & Externe
   | 'LONG_TERM_DEBT_RECEIPT'
   | 'PREFINANCEMENT_USAGE'
@@ -46,6 +48,10 @@ export interface AccountingOutboxPayload {
   expenseCategory?: ExpenseCategory;
   withTva?: boolean;
   taxAmount?: number;
+  vatDeductible?: boolean;
+  vatCollected?: number;
+  deductibleUsed?: number;
+  penaltyAmount?: number;
   airAmount?: number;
   tvaRetainedAmount?: number;
   feesAmount?: number;

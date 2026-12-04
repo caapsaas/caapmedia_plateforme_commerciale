@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -52,6 +53,11 @@ export class CreatePurchaseOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CreatePurchaseOrderItemDto)
   items: CreatePurchaseOrderItemDto[];
+
+  /** TVA sur la facture fournisseur ; par défaut, réglage de la filiale. */
+  @IsOptional()
+  @IsBoolean()
+  applyTax?: boolean;
 }
 
 export class UpdatePurchaseOrderStatusDto {

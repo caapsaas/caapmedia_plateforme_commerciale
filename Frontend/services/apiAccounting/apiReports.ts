@@ -47,6 +47,8 @@ export interface BalanceGeneraleLine {
   accountNumber: string;
   accountName: string;
   accountType: string;
+  soldeOuvertureDebiteur: number;
+  soldeOuvertureCrediteur: number;
   mouvDebit: number;
   mouvCredit: number;
   soldeDebiteur: number;
@@ -56,6 +58,8 @@ export interface BalanceGeneraleLine {
 export interface BalanceGeneraleResponse {
   balance: BalanceGeneraleLine[];
   totaux: {
+    totalSoldeOuvertureDebiteur: number;
+    totalSoldeOuvertureCrediteur: number;
     totalMouvDebit: number;
     totalMouvCredit: number;
     totalSoldeDebiteur: number;
@@ -177,6 +181,32 @@ export const getSyscohadaStatements = async (
   const params = subsidiaryId ? { subsidiaryId } : {};
   const { data } = await api.get<SyscohadaStatements>(
     `/accounting/reports/states/${fiscalYearId}`,
+    { params },
+  );
+  return data;
+};
+
+// ===================== TABLEAU DES FLUX DE TRÉSORERIE =====================
+
+export type CashFlowActivity = 'operating' | 'investing' | 'financing';
+
+export interface CashFlowStatement {
+  operating: number;
+  investing: number;
+  financing: number;
+  netChange: number;
+  openingCash: number;
+  closingCash: number;
+  details: Record<CashFlowActivity, Record<string, number>>;
+}
+
+export const getCashFlowStatement = async (
+  fiscalYearId: string,
+  subsidiaryId?: string,
+): Promise<CashFlowStatement> => {
+  const params = subsidiaryId ? { subsidiaryId } : {};
+  const { data } = await api.get<CashFlowStatement>(
+    `/accounting/reports/cash-flow/${fiscalYearId}`,
     { params },
   );
   return data;

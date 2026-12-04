@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { PurchaseOrdersService } from './purchase-orders.service';
+import { AccountingOutboxModule } from 'src/accounting/outbox/accounting-outbox.module';
 
 @Module({
+  imports: [AccountingOutboxModule],
   controllers: [PurchaseOrdersController],
   providers: [PurchaseOrdersService],
   exports: [PurchaseOrdersService],
