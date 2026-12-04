@@ -7,6 +7,7 @@ import { getSuppliersPaginated } from '../../services/apiPurchasing/apiSupplier'
 import { getStockItemsPaginated } from '../../services/apiPurchasing/apiStockItems';
 import { AsyncSelect } from '../ui/AsyncSelect';
 import ErpSelect from '../ui/ErpSelect';
+import { useVat } from '../../hooks/useVat';
 
 interface PurchaseOrderFormModalProps {
     isOpen: boolean;
@@ -27,6 +28,9 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
     const [quantity, setQuantity] = useState(1);
     const [purchasePrice, setPurchasePrice] = useState(0);
     const [purchaseUnitId, setPurchaseUnitId] = useState('');
+    const vat = useVat();
+    const [vatRequested, setVatRequested] = useState(true);
+    const applyTax = vat.isAvailable && vatRequested;
 
     // Unité de base (pas de conversion) + unités d'emballage disponibles pour ce produit (Chantier 2).
     const availablePurchaseUnits = selectedProductData
@@ -68,7 +72,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
         setItems(prev => prev.filter(item => item.productId !== productId));
     };
 
-    const totalAmount = items.reduce((sum, item) => sum + (item.quantity * item.purchasePrice), 0);
+    const subtotal = items.reduce((sum, item) => sum + (item.quantity * item.purchasePrice), 0);
+    // Même arrondi que le serveur (purchase-vat.ts) pour afficher le montant qui sera dû.
+    const taxAmount = applyTax ? Math.round(subtotal * vat.rate * 100) / 100 : 0;
+    const totalAmount = subtotal + taxAmount;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -79,6 +86,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
             expectedDeliveryDate,
             paymentTerms,
             items,
+            applyTax,
         });
         onClose();
     };
@@ -177,6 +185,21 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
                              <button type="button" onClick={handleAddProduct} className="w-full py-2 bg-[#c6e911] text-white rounded-md hover:bg-[#a8c70f] transition-colors">{t('purchasing.form.addProduct')}</button>
                         </div>
 
+                        {vat.isAvailable && (
+                            <label className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3 cursor-pointer">
+                                <span>
+                                    <span className="block text-sm font-semibold text-slate-900">{t('purchasing.form.applyVat')} ({(vat.rate * 100).toFixed(2)} %)</span>
+                                    <span className="block text-xs text-slate-500">{t('purchasing.form.applyVatHint')}</span>
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    checked={applyTax}
+                                    onChange={e => setVatRequested(e.target.checked)}
+                                    className="h-4 w-4 rounded border-slate-300 text-[#c6e911] focus:ring-[#c6e911]"
+                                />
+                            </label>
+                        )}
+
                         {/* Items Table */}
                         <div>
                             <h4 className="font-semibold text-slate-700 mb-2">{t('purchasing.form.orderSummary')}</h4>
@@ -207,8 +230,22 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
                                         ))}
                                     </tbody>
                                     <tfoot>
+                                        {applyTax && (
+                                            <>
+                                                <tr className="text-slate-600">
+                                                    <td colSpan={3} className="text-right px-4 py-1">{t('purchasing.form.subtotal')}</td>
+                                                    <td className="text-right px-4 py-1">{formatCurrency(subtotal)}</td>
+                                                    <td></td>
+                                                </tr>
+                                                <tr className="text-slate-600">
+                                                    <td colSpan={3} className="text-right px-4 py-1">{t('purchasing.form.vat')}</td>
+                                                    <td className="text-right px-4 py-1">{formatCurrency(taxAmount)}</td>
+                                                    <td></td>
+                                                </tr>
+                                            </>
+                                        )}
                                         <tr className="font-bold bg-slate-100">
-                                            <td colSpan={3} className="text-right px-4 py-2">{t('purchasing.form.total')}</td>
+                                            <td colSpan={3} className="text-right px-4 py-2">{t(applyTax ? 'purchasing.form.totalTtc' : 'purchasing.form.total')}</td>
                                             <td className="text-right px-4 py-2">{formatCurrency(totalAmount)}</td>
                                             <td></td>
                                         </tr>
