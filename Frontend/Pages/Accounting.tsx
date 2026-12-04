@@ -13,6 +13,7 @@ import GrandLivre from '../components/accounting/GrandLivre';
 import BalanceGenerale from '../components/accounting/BalanceGenerale';
 import JournalCentralisateur from '../components/accounting/JournalCentralisateur';
 import SyscohadaStatements from '../components/accounting/SyscohadaStatements';
+import TaxDeclarations from '../components/accounting/TaxDeclarations';
 import AccountingSettings from '../components/accounting/AccountingSettings';
 import AccountingAccessRequestView from '../components/accounting/AccountingAccessRequestView';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
@@ -27,7 +28,8 @@ type AccountingTab =
   | 'plan-comptable'
   | 'immobilisations'
   | 'parametres'
-  | 'etats-financiers';
+  | 'etats-financiers'
+  | 'declarations-fiscales';
 
 const TAB_LABELS: Record<AccountingTab, string> = {
   dashboard: 'Tableau de bord',
@@ -39,6 +41,7 @@ const TAB_LABELS: Record<AccountingTab, string> = {
   immobilisations: 'Immobilisations',
   parametres: 'Paramètres',
   'etats-financiers': 'États financiers',
+  'declarations-fiscales': 'Déclarations fiscales',
 };
 
 /** Badge d'accès JIT actif — recalculé toutes les 30s, cf. Accounting.tsx (gmo) `AccessCountdown`. */
@@ -99,7 +102,7 @@ const Accounting: React.FC = () => {
       'immobilisations',
       'parametres',
     ];
-    if (canSeeStatements) tabs.push('etats-financiers');
+    if (canSeeStatements) tabs.push('etats-financiers', 'declarations-fiscales');
     return tabs;
   }, [canSeeStatements]);
 
@@ -132,6 +135,8 @@ const Accounting: React.FC = () => {
         return <JournalCentralisateur fiscalPeriods={fiscalPeriods} />;
       case 'etats-financiers':
         return <SyscohadaStatements fiscalPeriods={fiscalPeriods} />;
+      case 'declarations-fiscales':
+        return <TaxDeclarations />;
       case 'parametres':
         return <AccountingSettings fiscalPeriods={fiscalPeriods} />;
     }
