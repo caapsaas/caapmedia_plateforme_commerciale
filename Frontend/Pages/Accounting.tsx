@@ -15,6 +15,7 @@ import JournalCentralisateur from '../components/accounting/JournalCentralisateu
 import SyscohadaStatements from '../components/accounting/SyscohadaStatements';
 import Lettrage from '../components/accounting/Lettrage';
 import CashFlowStatementView from '../components/accounting/CashFlowStatementView';
+import BankReconciliationView from '../components/accounting/BankReconciliationView';
 import TaxDeclarations from '../components/accounting/TaxDeclarations';
 import AccountingSettings from '../components/accounting/AccountingSettings';
 import AccountingAccessRequestView from '../components/accounting/AccountingAccessRequestView';
@@ -33,7 +34,8 @@ type AccountingTab =
   | 'etats-financiers'
   | 'declarations-fiscales'
   | 'lettrage'
-  | 'flux-tresorerie';
+  | 'flux-tresorerie'
+  | 'rapprochement';
 
 const TAB_LABELS: Record<AccountingTab, string> = {
   dashboard: 'Tableau de bord',
@@ -42,6 +44,7 @@ const TAB_LABELS: Record<AccountingTab, string> = {
   'grand-livre': 'Grand livre',
   balance: 'Balance générale',
   lettrage: 'Lettrage',
+  rapprochement: 'Rapprochement bancaire',
   'flux-tresorerie': 'Flux de trésorerie',
   'plan-comptable': 'Plan comptable',
   immobilisations: 'Immobilisations',
@@ -105,6 +108,7 @@ const Accounting: React.FC = () => {
       'grand-livre',
       'balance',
       'lettrage',
+      'rapprochement',
       'plan-comptable',
       'immobilisations',
       'parametres',
@@ -144,6 +148,8 @@ const Accounting: React.FC = () => {
         return <SyscohadaStatements fiscalPeriods={fiscalPeriods} />;
       case 'flux-tresorerie':
         return <CashFlowStatementView fiscalPeriods={fiscalPeriods} />;
+      case 'rapprochement':
+        return <BankReconciliationView />;
       case 'lettrage':
         return <Lettrage />;
       case 'declarations-fiscales':
