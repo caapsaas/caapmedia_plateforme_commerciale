@@ -185,3 +185,29 @@ export const getSyscohadaStatements = async (
   );
   return data;
 };
+
+// ===================== TABLEAU DES FLUX DE TRÉSORERIE =====================
+
+export type CashFlowActivity = 'operating' | 'investing' | 'financing';
+
+export interface CashFlowStatement {
+  operating: number;
+  investing: number;
+  financing: number;
+  netChange: number;
+  openingCash: number;
+  closingCash: number;
+  details: Record<CashFlowActivity, Record<string, number>>;
+}
+
+export const getCashFlowStatement = async (
+  fiscalYearId: string,
+  subsidiaryId?: string,
+): Promise<CashFlowStatement> => {
+  const params = subsidiaryId ? { subsidiaryId } : {};
+  const { data } = await api.get<CashFlowStatement>(
+    `/accounting/reports/cash-flow/${fiscalYearId}`,
+    { params },
+  );
+  return data;
+};
