@@ -9,10 +9,11 @@ import { getMappings, updateMapping, seedMappings, AccountMapping } from '../../
 import { getJournals, seedJournals, AccountingJournal } from '../../services/apiAccounting/apiJournals';
 import { getAccountsPaginated, AccountingAccount } from '../../services/apiAccounting/apiAccounts';
 import {
-  getFiscalYears, createFiscalYear, closeFiscalYear, reopenFiscalYear,
+  getFiscalYears, createFiscalYear, reopenFiscalYear,
   FiscalYear, CreateFiscalYearDto,
 } from '../../services/apiAccounting/apiPeriods';
 import ConfirmationModal from '../common/ConfirmationModal';
+import YearEndClosingDialog from './YearEndClosingDialog';
 import { AsyncSelect } from '../ui/AsyncSelect';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
@@ -337,16 +338,6 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
     onError: (e: any) => toast.error(e?.response?.data?.message || 'Erreur lors de la création.'),
   });
 
-  const closeMutation = useMutation({
-    mutationFn: (id: string) => closeFiscalYear(id),
-    onSuccess: () => {
-      toast.success('Exercice fiscal clôturé avec succès.');
-      queryClient.invalidateQueries({ queryKey: ['accounting-periods'] });
-      setConfirmClose(null);
-    },
-    onError: (e: any) => toast.error(e?.response?.data?.message || 'Erreur lors de la clôture.'),
-  });
-
   const reopenMutation = useMutation({
     mutationFn: (id: string) => reopenFiscalYear(id),
     onSuccess: () => {
@@ -428,15 +419,7 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
 
       <Pagination meta={meta} onPageChange={setPage} />
 
-      <ConfirmationModal
-        isOpen={!!confirmClose}
-        onClose={() => setConfirmClose(null)}
-        onConfirm={() => confirmClose && closeMutation.mutate(confirmClose.id)}
-        title={confirmClose ? `Clôturer l'exercice ${confirmClose.name} ?` : ''}
-        message="Toutes les écritures en brouillon doivent être validées ou supprimées avant la clôture."
-        confirmButtonText={closeMutation.isPending ? 'Clôture...' : 'Confirmer la clôture'}
-        isDangerous
-      />
+      {confirmClose && <YearEndClosingDialog fiscalYear={confirmClose} onClose={() => setConfirmClose(null)} />}
       <ConfirmationModal
         isOpen={!!confirmReopen}
         onClose={() => setConfirmReopen(null)}
