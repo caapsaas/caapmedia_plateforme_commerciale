@@ -6,6 +6,7 @@ import { TreasuryModule } from './treasury/treasury.module';
 import { BankModule } from './bank/bank.module';
 import { CashRemittanceModule } from './cash-remittance/cash-remittance.module';
 import { DebtsModule } from './debts/debts.module';
+import { TaxDeclarationsModule } from './tax-declarations/tax-declarations.module';
 import { AssetsModule } from './assets/assets.module';
 import { ExternalTransactionModule } from './external-transaction/external-transaction.module';
 import { FinancialPilotageModule } from './pilotage/financial-pilotage.module';
@@ -21,6 +22,7 @@ import { JournalizationModule } from '../accounting/journalization/journalizatio
     BankModule,
     CashRemittanceModule,
     DebtsModule,
+    TaxDeclarationsModule,
     AssetsModule,
     ExternalTransactionModule,
     FinancialPilotageModule,

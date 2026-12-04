@@ -19,6 +19,10 @@ import { CameroonPayrollCalculatorService } from './cameroonpayrollcalculator.se
 import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
 import { generateId } from '../../common/utils/generate-id.util';
 import { ID_PREFIXES } from '../../common/constants/id-prefixes.const';
+import {
+  CNPS_DUE_DAY,
+  DGI_DUE_DAY,
+} from 'src/common/constants/cameroon-payroll.const';
 
 /**
  * Service unifié de gestion des bonus et charges patronales
@@ -32,8 +36,6 @@ import { ID_PREFIXES } from '../../common/constants/id-prefixes.const';
  * - Écritures comptables automatiques (via JournalizationService)
  * - Audit trail complet
  */
-const CNPS_DUE_DAY = 7;
-const DGI_DUE_DAY = 15;
 
 @Injectable()
 export class PayrollBonusAndChargeService {

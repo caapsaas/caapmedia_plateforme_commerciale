@@ -25,7 +25,8 @@ export type OperationSource =
   | 'PAYROLL_ACCRUAL'
   | 'PAYROLL_CHARGE_PAYMENT'
   | 'BONUS_PAYMENT'
-  | 'PURCHASE_RECEIPT';
+  | 'PURCHASE_RECEIPT'
+  | 'TAX_DECLARATION_PAYMENT';
 
 export interface JournalizationContext {
   subsidiaryId: string;
@@ -52,6 +53,9 @@ export interface JournalizationContext {
   reversedSourceId?: string;
   payroll?: PayrollBreakdown; // engagement de paie : détail de la fiche
   chargeType?: string; // paiement de charge : CNPS, IRPP, CAC, CFC, FNE, SALAIRE_*
+  vatCollected?: number; // déclaration TVA : TVA collectée du mois soldée
+  deductibleUsed?: number; // déclaration TVA : TVA déductible imputée
+  penaltyAmount?: number; // déclaration : pénalité de retard payée
 }
 
 export interface PayrollBreakdown {
@@ -100,6 +104,49 @@ function purchaseInvoiceLines(
     creditAmount: ctx.amount,
   });
   return lines;
+}
+
+/**
+ * Règlement d'une déclaration : solde la TVA collectée contre la déductible,
+ * paie le net et l'éventuelle pénalité de retard depuis la trésorerie.
+ */
+function declarationPaymentLines(
+  ctx: JournalizationContext,
+  mappings: Record<string, string>,
+  treasuryAccount: string,
+): BuiltLine[] {
+  const collected = ctx.vatCollected ?? 0;
+  const deductibleUsed = ctx.deductibleUsed ?? 0;
+  const penalty = ctx.penaltyAmount ?? 0;
+  const candidates: BuiltLine[] = [
+    {
+      accountNumber: mappings['TVA_COLLECTEE'] || '443100',
+      description: 'TVA collectée du mois',
+      debitAmount: collected,
+      creditAmount: 0,
+    },
+    {
+      accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445100',
+      description: 'TVA déductible imputée',
+      debitAmount: 0,
+      creditAmount: deductibleUsed,
+    },
+    {
+      accountNumber: mappings['TAX_PENALTY_EXPENSE'] || '647100',
+      description: 'Pénalité de retard',
+      debitAmount: penalty,
+      creditAmount: 0,
+    },
+    {
+      accountNumber: treasuryAccount,
+      description: ctx.description,
+      debitAmount: 0,
+      creditAmount: ctx.amount,
+    },
+  ];
+  return candidates.filter(
+    (line) => line.debitAmount > 0 || line.creditAmount > 0,
+  );
 }
 
 // Écart toléré dû aux arrondis au centime.
@@ -618,6 +665,13 @@ export class JournalizationService {
       }
 
       // ── AVOIR FOURNISSEUR (Lot 2) ─────────────────────────────────────
+      case 'TAX_DECLARATION_PAYMENT': {
+        return {
+          journalCode: isCashFamily ? 'JC' : 'JB',
+          lines: declarationPaymentLines(ctx, mappings, treasuryAccount),
+        };
+      }
+
       case 'PURCHASE_RECEIPT': {
         return {
           journalCode: 'JA',
