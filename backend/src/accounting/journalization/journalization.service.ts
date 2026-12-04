@@ -24,7 +24,8 @@ export type OperationSource =
   | 'FIXED_ASSET_ACQUISITION'
   | 'PAYROLL_ACCRUAL'
   | 'PAYROLL_CHARGE_PAYMENT'
-  | 'BONUS_PAYMENT';
+  | 'BONUS_PAYMENT'
+  | 'PURCHASE_RECEIPT';
 
 export interface JournalizationContext {
   subsidiaryId: string;
@@ -39,7 +40,8 @@ export interface JournalizationContext {
   destinationAccountType?: AccountType; // virement inter-comptes (TREASURY_TRANSFER)
   expenseCategory?: ExpenseCategory; // pour dépenses : catégorie SYSCOHADA
   withTva?: boolean; // inclure TVA dans l'écriture
-  taxAmount?: number; // vente : TVA réellement facturée (absente = aucune TVA)
+  taxAmount?: number; // TVA réellement facturée (absente = aucune TVA)
+  vatDeductible?: boolean; // achat / dépense : TVA récupérable (filiale assujettie)
   airAmount?: number; // vente / avoir : acompte impôt sur revenu retenu à la source
   tvaRetainedAmount?: number; // vente / avoir : TVA retenue à la source
   feesAmount?: number; // frais bancaires / opérateur retenus sur encaissement différé
@@ -63,6 +65,41 @@ export interface PayrollBreakdown {
   cac: number;
   fne: number;
   otherDeductions: number;
+}
+
+/**
+ * Facture d'achat TTC : charge HT et TVA déductible si récupérable ; sinon la
+ * TVA reste dans la charge (filiale non assujettie).
+ */
+function purchaseInvoiceLines(
+  ctx: JournalizationContext,
+  mappings: Record<string, string>,
+  chargeAccount: string,
+): BuiltLine[] {
+  const deductibleVat = ctx.vatDeductible ? (ctx.taxAmount ?? 0) : 0;
+  const lines: BuiltLine[] = [
+    {
+      accountNumber: chargeAccount,
+      description: ctx.description,
+      debitAmount: ctx.amount - deductibleVat,
+      creditAmount: 0,
+    },
+  ];
+  if (deductibleVat > 0) {
+    lines.push({
+      accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445100',
+      description: 'TVA déductible sur achats',
+      debitAmount: deductibleVat,
+      creditAmount: 0,
+    });
+  }
+  lines.push({
+    accountNumber: mappings['PURCHASE_SUPPLIER'] || '401000',
+    description: 'Dette fournisseur',
+    debitAmount: 0,
+    creditAmount: ctx.amount,
+  });
+  return lines;
 }
 
 // Écart toléré dû aux arrondis au centime.
@@ -230,7 +267,7 @@ export class JournalizationService {
 
   private requiresTvaRate(ctx: JournalizationContext): boolean {
     return (
-      ctx.sourceType === 'EXPENSE_RECORD' ||
+      (ctx.sourceType === 'EXPENSE_RECORD' && ctx.taxAmount === undefined) ||
       (ctx.sourceType === 'TREASURY_EXPENSE' && !!ctx.withTva)
     );
   }
@@ -438,6 +475,13 @@ export class JournalizationService {
       case 'EXPENSE_RECORD': {
         const chargeNum =
           EXPENSE_CATEGORY_ACCOUNT[expenseCategory ?? 'OTHER'] ?? '659000';
+        if (ctx.taxAmount !== undefined) {
+          return {
+            journalCode: 'JOD',
+            lines: purchaseInvoiceLines(ctx, mappings, chargeNum),
+          };
+        }
+        // Événements antérieurs à la TVA paramétrable : TVA déduite d'office.
         const amountHT = amount / (1 + tvaRate);
         const tvaAmount = amount - amountHT;
         return {
@@ -450,7 +494,7 @@ export class JournalizationService {
               creditAmount: 0,
             },
             {
-              accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445200',
+              accountNumber: mappings['TVA_DEDUCTIBLE_ACHAT'] || '445100',
               description: `TVA déductible ${(tvaRate * 100).toFixed(2)}%`,
               debitAmount: tvaAmount,
               creditAmount: 0,
@@ -574,23 +618,30 @@ export class JournalizationService {
       }
 
       // ── AVOIR FOURNISSEUR (Lot 2) ─────────────────────────────────────
-      case 'SUPPLIER_CREDIT_NOTE': {
+      case 'PURCHASE_RECEIPT': {
         return {
           journalCode: 'JA',
-          lines: [
-            {
-              accountNumber: mappings['PURCHASE_SUPPLIER'] || '401000',
-              description: 'Avoir fournisseur obtenu',
-              debitAmount: amount,
-              creditAmount: 0,
-            },
-            {
-              accountNumber: mappings['PURCHASE_COST'] || '601000',
-              description: 'Rabais / avoir sur achats',
-              debitAmount: 0,
-              creditAmount: amount,
-            },
-          ],
+          lines: purchaseInvoiceLines(
+            ctx,
+            mappings,
+            mappings['PURCHASE_COST'] || '601000',
+          ),
+        };
+      }
+
+      case 'SUPPLIER_CREDIT_NOTE': {
+        // L'avoir contre-passe la facture : mêmes comptes, sens inversé.
+        return {
+          journalCode: 'JA',
+          lines: purchaseInvoiceLines(
+            ctx,
+            mappings,
+            mappings['PURCHASE_COST'] || '601000',
+          ).map((line) => ({
+            ...line,
+            debitAmount: line.creditAmount,
+            creditAmount: line.debitAmount,
+          })),
         };
       }
 

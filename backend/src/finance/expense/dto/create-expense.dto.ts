@@ -37,4 +37,9 @@ export class CreateExpenseDto {
   @IsOptional()
   @IsString()
   proofFilePath?: string;
+
+  /** La pièce mentionne une TVA ; par défaut, réglage de la filiale. */
+  @IsOptional()
+  @IsBoolean()
+  applyTax?: boolean;
 }

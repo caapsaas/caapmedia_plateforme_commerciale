@@ -521,17 +521,9 @@ export class DebtsService {
         },
       });
 
-      await this.accountingOutbox.enqueue(tx, {
-        eventType: 'SUPPLIER_CREDIT_NOTE',
-        subsidiaryId: debt.subsidiaryId,
-        payload: {
-          userId: user.id,
-          operationDate: new Date().toISOString(),
-          amount: Number(appliedNow),
-          description: `Imputation avoir fournisseur ${note.creditNoteNumber} — ${debt.supplierName}`,
-          sourceId: updatedNote.id,
-        },
-      });
+      // Pas d'écriture : l'avoir porte sur des articles refusés à la livraison,
+      // jamais comptabilisés (PURCHASE_RECEIPT ne compte que le reçu). Le
+      // passer en 401/601 débiterait la dette une seconde fois.
 
       await this.systemAudit?.log({
         actorId: user.id,

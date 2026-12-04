@@ -76,7 +76,7 @@ describe('DebtsService (Bank payments, thresholds & Supplier Credit Notes)', () 
     );
   });
 
-  it('applies an active supplier credit note against supplier debt and enqueues SUPPLIER_CREDIT_NOTE', async () => {
+  it('applies an active supplier credit note against supplier debt without booking an entry', async () => {
     const enqueue = jest.fn();
     const tx = {
       supplierCreditNote: {
@@ -128,12 +128,7 @@ describe('DebtsService (Bank payments, thresholds & Supplier Credit Notes)', () 
     const res = await service.applySupplierCreditNote('cn-1', daf);
 
     expect(res.creditNote.status).toBe(SupplierCreditNoteStatus.APPLIED);
-    expect(enqueue).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({
-        eventType: 'SUPPLIER_CREDIT_NOTE',
-        subsidiaryId: 'branch',
-      }),
-    );
+    // Articles refusés jamais comptabilisés : aucune écriture à l'imputation.
+    expect(enqueue).not.toHaveBeenCalled();
   });
 });
