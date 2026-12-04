@@ -15,6 +15,7 @@ import {
 } from '../../services/apiFinance/apiTaxDeclarations';
 import { getTreasuryAccounts } from '../../services/apiFinance/apiTreasury';
 import { useToast } from '../../context/ToastContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Badge, Button, DataTable, ErpSelect, RowActionMenu } from '../ui';
 import type { BadgeVariant, DataTableColumn, RowActionItem } from '../ui';
 
@@ -212,7 +213,9 @@ const DialogShell: React.FC<{ title: string; onClose: () => void; children: Reac
   title,
   onClose,
   children,
-}) => (
+}) => {
+  useEscapeKey(onClose);
+  return (
   <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
     <div
       role="dialog"
@@ -225,7 +228,8 @@ const DialogShell: React.FC<{ title: string; onClose: () => void; children: Reac
       {children}
     </div>
   </div>
-);
+  );
+};
 
 const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none';
 

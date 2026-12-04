@@ -8,6 +8,7 @@ import {
 } from '../../services/apiAccounting/apiClosing';
 import { FiscalYear } from '../../services/apiAccounting/apiPeriods';
 import { useToast } from '../../context/ToastContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Button } from '../ui';
 
 const fmt = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
@@ -72,19 +73,22 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
     onError: (e) => toast.error(errorMessage(e)),
   });
 
+  useEscapeKey(onClose);
   const isProfit = (plan?.result ?? 0) > 0;
+  const resultLabel = (result: number) =>
+    result === 0 ? 'Résultat nul' : `${result > 0 ? 'Bénéfice' : 'Perte'} de ${fmt(Math.abs(result))} FCFA`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Clôturer l'exercice ${fiscalYear.name}`}
+        aria-label={`Clôture — ${fiscalYear.name}`}
         className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-xl bg-white p-5 shadow-xl sm:rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div>
-          <h4 className="text-base font-semibold text-slate-800">Clôturer l'exercice {fiscalYear.name}</h4>
+          <h4 className="text-base font-semibold text-slate-800">Clôture — {fiscalYear.name}</h4>
           <p className="text-sm text-slate-500">
             Solde les comptes de gestion, affecte le résultat et reporte les soldes de bilan sur l'exercice suivant.
           </p>
@@ -93,7 +97,7 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
         <div className={`rounded-lg p-3 ${isProfit ? 'bg-emerald-50' : 'bg-amber-50'}`}>
           <p className="text-xs text-slate-500">Résultat de l'exercice</p>
           <p className={`text-lg font-semibold tabular-nums ${isProfit ? 'text-emerald-700' : 'text-amber-700'}`}>
-            {plan ? `${isProfit ? 'Bénéfice' : 'Perte'} de ${fmt(Math.abs(plan.result))} FCFA` : '…'}
+            {plan ? resultLabel(plan.result) : '…'}
           </p>
         </div>
 
