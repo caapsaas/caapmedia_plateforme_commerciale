@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AppropriationInput,
   ClosingLine,
@@ -10,6 +10,8 @@ import { FiscalYear } from '../../services/apiAccounting/apiPeriods';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Button } from '../ui';
+
+const PREVIEW_DEBOUNCE_MS = 400;
 
 const fmt = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const errorMessage = (e: unknown) =>
@@ -52,14 +54,25 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
   const queryClient = useQueryClient();
   const [legalReserve, setLegalReserve] = useState('');
   const [dividends, setDividends] = useState('');
-  const appropriation: AppropriationInput = {
-    legalReserve: Number(legalReserve) || 0,
-    dividends: Number(dividends) || 0,
-  };
+  const [appropriation, setAppropriation] = useState<AppropriationInput>({ legalReserve: 0, dividends: 0 });
 
+  // L'aperçu n'est recalculé qu'après une pause de saisie, pas à chaque chiffre tapé.
+  useEffect(() => {
+    const handle = setTimeout(
+      () => setAppropriation({ legalReserve: Number(legalReserve) || 0, dividends: Number(dividends) || 0 }),
+      PREVIEW_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(handle);
+  }, [legalReserve, dividends]);
+  const isTyping =
+    appropriation.legalReserve !== (Number(legalReserve) || 0) || appropriation.dividends !== (Number(dividends) || 0);
+
+  // keepPreviousData : sans lui, `plan` repasse à undefined pendant le chargement et
+  // les champs d'affectation disparaissent en pleine saisie.
   const { data: plan, isFetching, error } = useQuery({
     queryKey: ['closing-preview', fiscalYear.id, appropriation.legalReserve, appropriation.dividends],
     queryFn: () => previewClosing(fiscalYear.id, appropriation),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
@@ -73,10 +86,17 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
     onError: (e) => toast.error(errorMessage(e)),
   });
 
+  // Le résultat ne dépend pas de l'affectation : on garde le dernier connu pour que
+  // les champs restent affichés (et corrigeables) quand une affectation est refusée.
+  const [result, setResult] = useState<number | null>(null);
+  useEffect(() => {
+    if (plan) setResult(plan.result);
+  }, [plan]);
+
   useEscapeKey(onClose);
-  const isProfit = (plan?.result ?? 0) > 0;
-  const resultLabel = (result: number) =>
-    result === 0 ? 'Résultat nul' : `${result > 0 ? 'Bénéfice' : 'Perte'} de ${fmt(Math.abs(result))} FCFA`;
+  const isProfit = (result ?? 0) > 0;
+  const resultLabel = (value: number) =>
+    value === 0 ? 'Résultat nul' : `${value > 0 ? 'Bénéfice' : 'Perte'} de ${fmt(Math.abs(value))} FCFA`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
@@ -97,7 +117,7 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
         <div className={`rounded-lg p-3 ${isProfit ? 'bg-emerald-50' : 'bg-amber-50'}`}>
           <p className="text-xs text-slate-500">Résultat de l'exercice</p>
           <p className={`text-lg font-semibold tabular-nums ${isProfit ? 'text-emerald-700' : 'text-amber-700'}`}>
-            {plan ? resultLabel(plan.result) : '…'}
+            {result === null ? '…' : resultLabel(result)}
           </p>
         </div>
 
@@ -117,7 +137,7 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
 
         {error && <p className="text-sm text-red-600">{errorMessage(error)}</p>}
 
-        {plan && (
+        {plan && !error && (
           <div className="space-y-2">
             <LinesTable title="Détermination du résultat" lines={plan.resultLines} />
             <LinesTable title="Affectation du résultat" lines={plan.appropriationLines} />
@@ -127,7 +147,7 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
 
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Annuler</Button>
-          <Button variant="destructive" onClick={() => closeMutation.mutate()} disabled={!plan || Boolean(error) || isFetching || closeMutation.isPending}>
+          <Button variant="destructive" onClick={() => closeMutation.mutate()} disabled={!plan || Boolean(error) || isFetching || isTyping || closeMutation.isPending}>
             {closeMutation.isPending ? 'Clôture…' : 'Clôturer définitivement'}
           </Button>
         </div>

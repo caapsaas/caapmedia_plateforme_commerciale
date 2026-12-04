@@ -23,8 +23,9 @@ import type { DataTableColumn } from '../ui';
 const BANK_ACCOUNT_TYPE = 'BANQUE';
 const AMOUNT_TOLERANCE = 0.01;
 
+// `|| 0` évite l'affichage « -0 » quand un total négatif s'annule.
 const fmt = (value: string | number) =>
-  Number(value).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  (Number(value) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const fmtDate = (value: string) => new Date(value).toLocaleDateString('fr-FR');
 const errorMessage = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Opération impossible.';
