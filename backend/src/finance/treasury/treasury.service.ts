@@ -42,6 +42,7 @@ import {
   withSubsidiaryScope,
   assertSubsidiaryAccess,
 } from 'src/common/utils/subsidiary-scope';
+import { ensureBankLedgerAccount } from 'src/accounting/accounts/bank-ledger-account';
 import {
   AccountingOutboxService,
   type ThirdPartyRef,
@@ -251,7 +252,10 @@ export class TreasuryService {
       ),
       include: { bank: true },
     });
-    return { ...created, balance: Number(created.balance) };
+    const accountCode =
+      (await ensureBankLedgerAccount(this.prisma, created.id)) ??
+      created.accountCode;
+    return { ...created, accountCode, balance: Number(created.balance) };
   }
 
   async findAllAccounts(user: JwtUser, subsidiaryId?: string) {

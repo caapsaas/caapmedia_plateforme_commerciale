@@ -47,6 +47,7 @@ describe('Treasury account funding', () => {
     subsidiary: { findUnique: jest.fn() },
     treasuryAccount: {
       findFirst: jest.fn(),
+      findUnique: jest.fn().mockResolvedValue(null),
       create: jest.fn<unknown, [Prisma.TreasuryAccountCreateArgs]>(),
       update: jest.fn(),
       updateMany: jest.fn(),
