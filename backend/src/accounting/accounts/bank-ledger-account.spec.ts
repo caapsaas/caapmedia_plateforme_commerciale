@@ -1,4 +1,4 @@
-import { AccountType } from '@prisma/client';
+import { AccountType, Prisma } from '@prisma/client';
 import { ensureBankLedgerAccount } from './bank-ledger-account';
 
 function buildDb(
@@ -20,7 +20,9 @@ function buildDb(
         .fn()
         .mockResolvedValue(existingNumbers.map((n) => ({ accountNumber: n }))),
       findUnique: jest.fn().mockResolvedValue({ id: 'ACO-521' }),
-      create: jest.fn().mockResolvedValue({}),
+      create: jest
+        .fn<Promise<unknown>, [Prisma.AccountingAccountCreateArgs]>()
+        .mockResolvedValue({}),
     },
   };
 }
@@ -34,13 +36,13 @@ describe('ensureBankLedgerAccount', () => {
     await expect(ensureBankLedgerAccount(db as never, 'TRS-1')).resolves.toBe(
       '521102',
     );
-    expect(db.accountingAccount.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(db.accountingAccount.create.mock.calls[0]?.[0]).toMatchObject({
+      data: {
         accountNumber: '521102',
         accountName: 'Banque — Compte BOA',
         parentAccountId: 'ACO-521',
         isReconcilable: true,
-      }),
+      },
     });
     expect(db.treasuryAccount.updateMany).toHaveBeenCalledWith({
       where: { id: 'TRS-1', accountCode: null },
