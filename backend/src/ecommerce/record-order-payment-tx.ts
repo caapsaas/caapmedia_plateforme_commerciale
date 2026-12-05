@@ -15,6 +15,7 @@ import type { AccountingOutboxService } from '../accounting/outbox/accounting-ou
 import { creditCashRegister } from './credit-cash-register';
 import { nextFiscalNumber } from './invoices/fiscal-number';
 import { deriveSubsidiaryCode } from '../common/subsidiaries/subsidiaries/subsidiary-code';
+import { orderCustomerRef } from './order-third-party';
 
 export const BANKING_PAYMENT_METHODS: CustomerPaymentMethod[] = [
   CustomerPaymentMethod.BANK_TRANSFER,
@@ -222,6 +223,7 @@ async function createTreasuryReceipt(
           description,
           sourceId: transaction.id,
           accountType: account.accountType,
+          thirdParty: await orderCustomerRef(tx, orderId),
         },
       });
     }

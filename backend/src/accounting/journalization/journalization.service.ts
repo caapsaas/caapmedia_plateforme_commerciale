@@ -5,6 +5,7 @@ import { PeriodsService } from '../periods/periods.service';
 import { MappingsService } from '../accounts/mappings.service';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { DEFAULT_VAT_WHERE } from '../../ecommerce/taxes/tax-settings';
+import type { ThirdPartyRef } from '../outbox/accounting-outbox.service';
 
 export type OperationSource =
   | 'TREASURY_INCOME'
@@ -56,6 +57,7 @@ export interface JournalizationContext {
   vatCollected?: number; // déclaration TVA : TVA collectée du mois soldée
   deductibleUsed?: number; // déclaration TVA : TVA déductible imputée
   penaltyAmount?: number; // déclaration : pénalité de retard payée
+  thirdParty?: ThirdPartyRef; // client/fournisseur, reporté sur les lignes 411/401
 }
 
 export interface PayrollBreakdown {
@@ -274,7 +276,7 @@ export class JournalizationService {
       subsidiaryId,
       sourceType,
       sourceId,
-      lines,
+      lines: attachThirdParty(lines, ctx.thirdParty),
     });
   }
 
@@ -888,4 +890,32 @@ export class JournalizationService {
         );
     }
   }
+}
+
+const THIRD_PARTY_ACCOUNT_PREFIX: Record<ThirdPartyRef['type'], string> = {
+  CUSTOMER: '411',
+  SUPPLIER: '401',
+};
+
+/** Le tiers ne s'attache qu'aux comptes de tiers qui lui correspondent, pour le lettrage et la balance âgée. */
+export function attachThirdParty<T extends { accountNumber: string }>(
+  lines: T[],
+  thirdParty?: ThirdPartyRef,
+): (T & {
+  thirdPartyType?: ThirdPartyRef['type'];
+  thirdPartyId?: string;
+  thirdPartyName?: string;
+})[] {
+  if (!thirdParty) return lines;
+  const prefix = THIRD_PARTY_ACCOUNT_PREFIX[thirdParty.type];
+  return lines.map((line) =>
+    line.accountNumber.startsWith(prefix)
+      ? {
+          ...line,
+          thirdPartyType: thirdParty.type,
+          thirdPartyId: thirdParty.id,
+          thirdPartyName: thirdParty.name,
+        }
+      : line,
+  );
 }

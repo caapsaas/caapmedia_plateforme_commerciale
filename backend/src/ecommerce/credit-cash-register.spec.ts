@@ -24,6 +24,11 @@ describe('creditCashRegister', () => {
           ...data,
         })),
       },
+      order: {
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ customerId: 'cus-1', customerName: 'Client A' }),
+      },
     };
   }
 
@@ -84,6 +89,7 @@ describe('creditCashRegister', () => {
         amount: 10000,
         sourceId: result.id,
         accountType: AccountType.CASH_REGISTER,
+        thirdParty: { type: 'CUSTOMER', id: 'cus-1', name: 'Client A' },
       }),
     });
   });

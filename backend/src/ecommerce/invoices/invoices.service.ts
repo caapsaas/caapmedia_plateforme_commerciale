@@ -308,6 +308,11 @@ export class InvoicesService {
         tvaRetainedAmount: invoice.tvaRetainedAmount.toNumber(),
         description: `Facture ${invoiceNumber}`,
         sourceId: id,
+        thirdParty: {
+          type: 'CUSTOMER',
+          id: invoice.customerId,
+          name: invoice.customerName,
+        },
       },
     });
     await this.audit.log(

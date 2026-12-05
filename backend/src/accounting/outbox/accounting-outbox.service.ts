@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AccountType, ExpenseCategory, Prisma } from '@prisma/client';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
+import type { ThirdPartyType } from 'src/accounting/entries/entries.service';
 
 // Types d'événements qu'on peut enqueuer dans l'Outbox
 export type OutboxEventType =
@@ -62,6 +63,14 @@ export interface AccountingOutboxPayload {
   reason?: string;
   reversedSourceId?: string;
   originalSourceId?: string;
+  /** Client ou fournisseur de l'opération, reporté sur les lignes 411/401. */
+  thirdParty?: ThirdPartyRef;
+}
+
+export interface ThirdPartyRef {
+  type: ThirdPartyType;
+  id: string;
+  name: string;
 }
 
 export interface EnqueueAccountingEventDto {

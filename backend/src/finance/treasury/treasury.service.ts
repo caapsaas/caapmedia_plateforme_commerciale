@@ -42,7 +42,10 @@ import {
   withSubsidiaryScope,
   assertSubsidiaryAccess,
 } from 'src/common/utils/subsidiary-scope';
-import { AccountingOutboxService } from 'src/accounting/outbox/accounting-outbox.service';
+import {
+  AccountingOutboxService,
+  type ThirdPartyRef,
+} from 'src/accounting/outbox/accounting-outbox.service';
 
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
@@ -834,6 +837,7 @@ export class TreasuryService {
           sourceId: transaction.id,
           accountType: source.accountType,
           destinationAccountType: destination?.accountType,
+          thirdParty: await this.resolveThirdParty(tx, transaction, isIncome),
         },
       });
 
@@ -1813,5 +1817,42 @@ export class TreasuryService {
     // adaptée — sinon on double-compte (un mouvement de trésorerie générique
     // EN PLUS de l'écriture métier précise).
     return { transaction, accountType: account.accountType };
+  }
+
+  /** Tiers de l'opération validée : client de la commande encaissée ou fournisseur de la dette réglée. */
+  private async resolveThirdParty(
+    tx: Prisma.TransactionClient,
+    transaction: {
+      relatedDocumentId: string | null;
+      supplierDebtId: string | null;
+    },
+    isIncome: boolean,
+  ): Promise<ThirdPartyRef | undefined> {
+    if (isIncome && transaction.relatedDocumentId) {
+      const order = await tx.order.findUnique({
+        where: { id: transaction.relatedDocumentId },
+        select: { customerId: true, customerName: true },
+      });
+      return order
+        ? { type: 'CUSTOMER', id: order.customerId, name: order.customerName }
+        : undefined;
+    }
+    if (transaction.supplierDebtId) {
+      const debt = await tx.supplierDebt.findUnique({
+        where: { id: transaction.supplierDebtId },
+        select: {
+          supplierName: true,
+          purchaseOrder: { select: { supplierId: true } },
+        },
+      });
+      return debt
+        ? {
+            type: 'SUPPLIER',
+            id: debt.purchaseOrder.supplierId,
+            name: debt.supplierName,
+          }
+        : undefined;
+    }
+    return undefined;
   }
 }

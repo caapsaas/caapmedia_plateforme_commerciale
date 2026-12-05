@@ -6,6 +6,7 @@ import {
   TransactionType,
 } from '@prisma/client';
 import type { AccountingOutboxService } from '../accounting/outbox/accounting-outbox.service';
+import { orderCustomerRef } from './order-third-party';
 
 export async function creditCashRegister(
   tx: Prisma.TransactionClient,
@@ -67,6 +68,7 @@ export async function creditCashRegister(
         description,
         sourceId: transaction.id,
         accountType: AccountType.CASH_REGISTER,
+        thirdParty: await orderCustomerRef(tx, orderId),
       },
     });
   }

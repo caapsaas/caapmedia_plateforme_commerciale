@@ -39,7 +39,13 @@ export interface AutomaticEntryLineInput {
   description?: string;
   debitAmount: number;
   creditAmount: number;
+  /** Tiers porté par les lignes 401/411, pour le lettrage et la balance âgée. */
+  thirdPartyType?: ThirdPartyType;
+  thirdPartyId?: string;
+  thirdPartyName?: string;
 }
+
+export type ThirdPartyType = 'CUSTOMER' | 'SUPPLIER';
 
 export interface CreateAutomaticEntryDto {
   date: Date;
@@ -385,6 +391,9 @@ export class EntriesService {
         description: line.description ?? dto.description,
         debitAmount: line.debitAmount,
         creditAmount: line.creditAmount,
+        thirdPartyType: line.thirdPartyType,
+        thirdPartyId: line.thirdPartyId,
+        thirdPartyName: line.thirdPartyName,
       };
     });
 
@@ -424,6 +433,9 @@ export class EntriesService {
               description: line.description,
               debitAmount: new Prisma.Decimal(line.debitAmount),
               creditAmount: new Prisma.Decimal(line.creditAmount),
+              thirdPartyType: line.thirdPartyType,
+              thirdPartyId: line.thirdPartyId,
+              thirdPartyName: line.thirdPartyName,
             })),
           },
         },
