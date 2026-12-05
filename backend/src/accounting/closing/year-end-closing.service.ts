@@ -189,7 +189,92 @@ export class YearEndClosingService {
     );
   }
 
-  /** Référence stable : relancer une clôture interrompue ne double rien. */
+  /**
+   * Réouverture : la clôture, l'affectation et les à-nouveaux sont extournés à
+   * leur propre date, pour que les soldes de l'exercice et du suivant
+   * redeviennent ceux d'avant clôture.
+   */
+  async reopen(user: JwtUser, fiscalYearId: string) {
+    const fiscalYear = await this.prisma.fiscalYear.findUnique({
+      where: { id: fiscalYearId },
+    });
+    if (!fiscalYear) throw new NotFoundException('Exercice introuvable.');
+    const ctx = resolveScopeContext(user, ACCOUNTING_GLOBAL_SCOPE_ROLES);
+    assertSubsidiaryAccess(fiscalYear.subsidiaryId, ctx);
+    if (!fiscalYear.isClosed) {
+      throw new BadRequestException('Cet exercice est déjà ouvert.');
+    }
+    await this.assertNextYearOpen(fiscalYear);
+    const closingEntries = await this.prisma.journalEntry.findMany({
+      where: {
+        sourceType: CLOSING_SOURCE,
+        sourceId: fiscalYear.id,
+        status: JournalEntryStatus.POSTED,
+        reversalOfEntryId: null,
+        reversedByEntries: { none: {} },
+      },
+      include: { lines: true },
+    });
+    return this.prisma.$transaction(async (tx) => {
+      for (const entry of closingEntries) {
+        await this.entries.reversePostedEntry(
+          tx,
+          entry,
+          user.id,
+          true,
+          entry.entryDate,
+        );
+      }
+      return tx.fiscalYear.update({
+        where: { id: fiscalYear.id },
+        data: {
+          isClosed: false,
+          isActive: true,
+          closedAt: null,
+          closedById: null,
+          closingEntryId: null,
+          appropriationEntryId: null,
+          openingEntryId: null,
+        },
+      });
+    });
+  }
+
+  /** Les à-nouveaux à extourner vivent dans l'exercice suivant : il doit être ouvert. */
+  private async assertNextYearOpen(fiscalYear: FiscalYear) {
+    const nextStart = new Date(fiscalYear.endDate.getTime() + DAY_MS);
+    const nextYear = await this.prisma.fiscalYear.findFirst({
+      where: {
+        subsidiaryId: fiscalYear.subsidiaryId,
+        startDate: { lte: nextStart },
+        endDate: { gte: nextStart },
+      },
+      select: { isClosed: true, name: true },
+    });
+    if (nextYear?.isClosed) {
+      throw new BadRequestException(
+        `Rouvrez d'abord l'exercice suivant (${nextYear.name}).`,
+      );
+    }
+  }
+
+  /**
+   * Référence stable par clôture : relancer une clôture interrompue ne double
+   * rien, et une clôture refaite après réouverture prend la génération suivante.
+   */
+  private async closingReference(fiscalYear: FiscalYear, kind: string) {
+    const base = `${kind}-${fiscalYear.id}`;
+    const reopenings = await this.prisma.journalEntry.count({
+      where: {
+        sourceType: CLOSING_SOURCE,
+        sourceId: fiscalYear.id,
+        entryNumber: { startsWith: base },
+        reversedByEntries: { some: {} },
+      },
+    });
+    return reopenings === 0 ? base : `${base}-${reopenings + 1}`;
+  }
+
   private async book(
     fiscalYear: FiscalYear,
     kind: string,
@@ -201,7 +286,7 @@ export class YearEndClosingService {
     if (!lines.length) return undefined;
     return this.entries.createAutomaticEntry({
       date,
-      reference: `${kind}-${fiscalYear.id}`,
+      reference: await this.closingReference(fiscalYear, kind),
       description,
       journalCode,
       subsidiaryId: fiscalYear.subsidiaryId,

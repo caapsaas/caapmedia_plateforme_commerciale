@@ -277,6 +277,8 @@ export class EntriesService {
     original: Prisma.JournalEntryGetPayload<{ include: { lines: true } }>,
     userId?: string,
     allowExisting = false,
+    // Une extourne de clôture reste datée dans l'exercice qu'elle annule.
+    reversalDate = new Date(),
   ) {
     const { id } = original;
     const alreadyReversed = await tx.journalEntry.findFirst({
@@ -289,7 +291,6 @@ export class EntriesService {
       );
     }
 
-    const reversalDate = new Date();
     // `description` est un champ requis (non-nullable) sur JournalEntryLine —
     // toujours fournir une valeur définie, jamais `undefined` (Prisma rejette
     // l'écriture avec une erreur trompeuse sans rapport si on omet un champ requis).

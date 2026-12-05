@@ -34,9 +34,4 @@ export class PeriodsController {
   close(@Param('id') id: string, @Req() req: any) {
     return this.periodsService.close(id, req.user);
   }
-
-  @Patch(':id/reopen')
-  reopen(@Param('id') id: string, @Req() req: any) {
-    return this.periodsService.reopen(id, req.user);
-  }
 }
