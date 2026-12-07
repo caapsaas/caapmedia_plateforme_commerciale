@@ -16,7 +16,6 @@ const ViewSignatureModal: React.FC<ViewSignatureModalProps> = ({ isOpen, onClose
     return (
         <div 
             className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
-            onClick={onClose}
             role="dialog"
         >
             <div className="bg-white rounded-lg shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>

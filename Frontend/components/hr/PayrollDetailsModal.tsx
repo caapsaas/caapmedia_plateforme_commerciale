@@ -136,7 +136,6 @@ const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
 
       <div
         className="print-modal-overlay fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
-        onClick={onClose}
         role="dialog"
         aria-modal="true"
       >
@@ -550,7 +549,7 @@ const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded hover:bg-blue-700 transition-colors flex items-center gap-2"
+                className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-xs font-semibold rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter] flex items-center gap-2"
                 title="Télécharger le bulletin en PDF"
               >
                 📥 Télécharger PDF
@@ -558,7 +557,7 @@ const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="px-4 py-2 bg-[#166534] text-white text-sm font-semibold rounded hover:bg-green-900 transition-colors flex items-center gap-2"
+                className="h-9 px-4 border border-slate-200 bg-white text-slate-700 text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-slate-50 transition-colors flex items-center gap-2"
                 title="Ouvrir l’aperçu d’impression"
               >
                 🖨️ Imprimer

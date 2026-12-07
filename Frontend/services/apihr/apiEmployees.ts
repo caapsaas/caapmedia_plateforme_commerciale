@@ -263,3 +263,16 @@ export const addPositionHistoryToEmployee = async (
     const { data } = await api.post(`/hr/employees/${employeeId}/position-history`, position);
     return data;
 };
+
+export const getMyEmployeeProfile = async (): Promise<(Employee & { hasPin: boolean; pinUpdatedAt?: string | null; subsidiary?: Record<string, any> }) | null> => {
+    const { data } = await api.get('/hr/employees/me');
+    return data;
+};
+
+export const setEmployeePin = async (
+    employeeId: string,
+    pin: string,
+): Promise<{ success: boolean; employeeId: string; updatedAt: string }> => {
+    const { data } = await api.put(`/hr/employees/${employeeId}/pin`, { pin });
+    return data;
+};

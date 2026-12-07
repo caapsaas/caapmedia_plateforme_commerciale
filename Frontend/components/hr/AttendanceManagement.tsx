@@ -249,7 +249,7 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ subsidiary,
                                     {status !== 'AT_WORK' && status !== 'DEPARTED' && (
                                         <button
                                             onClick={() => handleArrivalSignature(employee)}
-                                            className="flex-1 flex items-center justify-center space-x-1 px-3 py-2 bg-green-500 text-white text-sm font-medium rounded-md hover:bg-green-600 transition-colors"
+                                            className="flex-1 flex items-center justify-center space-x-1 px-3 py-2 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter]"
                                         >
                                             <IconSignature className="h-4 w-4" />
                                             <span>Pointer l'arrivée</span>

@@ -272,8 +272,9 @@ const Sidebar: React.FC = () => {
         return [
           {
             groupLabel: t('navV3.cockpit'),
-            groupIcon: <IconCurrency className="h-5 w-5" />,
+            groupIcon: <IconAnalytics className="h-5 w-5" />,
             items: [
+              { to: '/dashboard/', label: t('cockpit.title'), icon: <IconAnalytics className="h-5 w-5" /> },
               { to: '/dashboard/sales-analytics', label: t('sidebar.salesAnalytics'), icon: <IconCurrency className="h-5 w-5" /> },
             ],
           },
@@ -306,6 +307,13 @@ const Sidebar: React.FC = () => {
       case UserRole.CAISSIER:
         return [
           {
+            groupLabel: t('navV3.cockpit'),
+            groupIcon: <IconAnalytics className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/', label: t('cockpit.title'), icon: <IconAnalytics className="h-5 w-5" /> },
+            ],
+          },
+          {
             groupLabel: t('navV3.commerceClients'),
             groupIcon: <Calculator className="h-5 w-5" />,
             items: [
@@ -334,6 +342,14 @@ const Sidebar: React.FC = () => {
 
       case UserRole.PURCHASING_MANAGER:
         return [
+          {
+            groupLabel: t('navV3.cockpit'),
+            groupIcon: <IconAnalytics className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/', label: t('cockpit.title'), icon: <IconAnalytics className="h-5 w-5" /> },
+              { to: '/dashboard/purchase-analytics', label: t('sidebar.purchaseAnalytics'), icon: <IconDocumentChartBar className="h-5 w-5" /> },
+            ],
+          },
           {
             groupLabel: t('navV3.operationsProduction'),
             groupIcon: <IconTruck className="h-5 w-5" />,
@@ -417,6 +433,13 @@ const Sidebar: React.FC = () => {
       case UserRole.SECRETARY:
         return [
           {
+            groupLabel: t('navV3.cockpit'),
+            groupIcon: <IconAnalytics className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/', label: t('cockpit.title'), icon: <IconAnalytics className="h-5 w-5" /> },
+            ],
+          },
+          {
             groupLabel: t('navV3.hrProjectsAdmin'),
             groupIcon: <IconClipboardList className="h-5 w-5" />,
             items: [
@@ -436,6 +459,13 @@ const Sidebar: React.FC = () => {
 
       case UserRole.HR_MANAGER:
         return [
+          {
+            groupLabel: t('navV3.cockpit'),
+            groupIcon: <IconAnalytics className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/', label: t('cockpit.title'), icon: <IconAnalytics className="h-5 w-5" /> },
+            ],
+          },
           {
             groupLabel: t('navV3.hrProjectsAdmin'),
             groupIcon: <IconBriefcase className="h-5 w-5" />,
@@ -466,6 +496,13 @@ const Sidebar: React.FC = () => {
 
       case UserRole.PRODUCTION_DIRECTOR:
         return [
+          {
+            groupLabel: t('navV3.cockpit'),
+            groupIcon: <IconAnalytics className="h-5 w-5" />,
+            items: [
+              { to: '/dashboard/', label: t('cockpit.title'), icon: <IconAnalytics className="h-5 w-5" /> },
+            ],
+          },
           {
             groupLabel: t('navV3.operationsProduction'),
             groupIcon: <IconFactory className="h-5 w-5" />,

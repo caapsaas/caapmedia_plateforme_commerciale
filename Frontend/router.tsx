@@ -209,19 +209,7 @@ const dashboardIndexRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: '/',
   component: Analytics,
-  // La page Analyses n'est accessible qu'a un sous-ensemble de roles cote
-  // backend (@Roles sur GET /analytics/*, voir ANALYTICS_ALLOWED_ROLES) - un
-  // role hors de cette liste qui atterrit ici (lien direct, retour
-  // navigateur, filiale sans autre route par defaut) ne voyait rien: ses
-  // requetes analytics etaient rejetees en 403 sans que la page ne le
-  // signale. On redirige plutot vers la page par defaut de son role, meme
-  // logique que gmo (chaque role a une page d'atterrissage dediee).
   beforeLoad: ({ context }) => {
-    // authLive.current (pas context.auth.user): meme raison que
-    // waitForAuthResolved plus haut - context.auth est un instantane fige,
-    // et un switchRole() suivi d'un router.navigate() immediat (voir
-    // Header.tsx::handleRoleChange) peut atteindre ce beforeLoad avant que
-    // React n'ait re-rendu AuthProvider avec le nouveau role.
     const role = context.auth.authLive.current.activeRole;
     if (!role || !ANALYTICS_ALLOWED_ROLES.includes(role)) {
       throw redirect({ to: getDefaultViewForRole(role) });

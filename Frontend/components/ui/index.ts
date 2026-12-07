@@ -32,6 +32,8 @@ export type { QuickActionItem } from './QuickActionsBar';
 export { default as DataTable } from './DataTable';
 export type { DataTableColumn } from './DataTable';
 export { default as ProgressiveFormSection } from './ProgressiveFormSection';
+export { default as ModalShell } from './ModalShell';
+export type { ModalShellProps } from './ModalShell';
 export { default as IconSwap } from './IconSwap';
 export type { IconSwapProps } from './IconSwap';
 export { Plus, BarChart, FileText, Eye, Edit, Trash, Users, CheckCircle, Umbrella, Sparkles } from './Icons';

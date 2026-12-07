@@ -174,6 +174,13 @@ export interface Subsidiary {
   expenseBoxUnitLimit?: number;
   expenseBoxImprestCeiling?: number;
   safeMakerCheckerThreshold?: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  geofenceRadius?: number | null;
+  attendanceRequirePin?: boolean;
+  attendanceRequireGeofence?: boolean;
+  attendanceStartTime?: string;
+  lateToleranceMinutes?: number;
 }
 
 export interface User {
@@ -1243,6 +1250,10 @@ export interface Employee {
     cnpsNumber?: string;
     categoryCodeCNPS?: string;
     taxIdNTif?: string;
+    userId?: string | null;
+    isActive?: boolean;
+    hasPin?: boolean;
+    pinUpdatedAt?: string | null;
 }
 
 export enum LeaveType {
@@ -1297,8 +1308,12 @@ export interface AttendanceRecord {
 }
 
 export enum PayrollStatus {
+  DRAFT = 'DRAFT',
   PENDING = 'PENDING',
+  VALIDATED = 'VALIDATED',
+  IN_PAYMENT = 'IN_PAYMENT',
   PAID = 'PAID',
+  SIGNED = 'SIGNED',
   CANCELLED = 'CANCELLED',
 }
 
@@ -1319,6 +1334,7 @@ export interface PayrollRecord {
   bonus?: number;
   allowances?: number;
   overtime?: number;
+  overtimeHours?: number;
   otherEarnings?: number;
   grossSalary: number;
 
@@ -1327,6 +1343,10 @@ export interface PayrollRecord {
   cfcEmployee?: number;
   irpp?: number;
   cac?: number;
+  absenceDays?: number;
+  absenceDeduction?: number;
+  isAbsenceDeducted?: boolean;
+  advanceDeduction?: number;
   otherDeductions?: number;
   deductions: number;
   netSalary: number;
@@ -1345,8 +1365,19 @@ export interface PayrollRecord {
   }[];
   calculationMeta?: Record<string, any>;
 
-  // Métadonnées
+  // Métadonnées & Workflow 4 étapes
+  paymentMethod?: PaymentMethod | null;
+  paymentBatchId?: string | null;
+  paymentBatch?: {
+    id: string;
+    reference: string;
+    paymentMethod: PaymentMethod;
+    paidAt?: string | null;
+  } | null;
+  submittedAt?: string | null;
+  validatedAt?: string | null;
   paymentDate?: string | null;
+  signedAt?: string | null;
   signature?: string | null;
   status: PayrollStatus;
   notes?: string | null;
@@ -1360,7 +1391,135 @@ export interface PayrollRecord {
     lastName: string;
     baseSalary: number;
     bonus?: number;
+    paymentMethod?: PaymentMethod;
   };
+}
+
+export type RegularizationReason =
+  | 'FORGOT_BADGE'
+  | 'EXTERNAL_MISSION'
+  | 'CLIENT_INTERVENTION'
+  | 'OTHER';
+
+export type RegularizationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface AttendanceRegularization {
+  id: string;
+  employeeId: string;
+  subsidiaryId: string;
+  targetDate: string;
+  action?: 'arrival' | 'departure' | null;
+  reason: RegularizationReason;
+  details: string;
+  arrivalTime?: string | null;
+  departureTime?: string | null;
+  status: RegularizationStatus;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    department?: string;
+    positions?: string;
+  };
+}
+
+export type LeaveRequestStatus =
+  | 'REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  subsidiaryId: string;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  daysCount: number;
+  reason: string;
+  status: LeaveRequestStatus;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    department?: string;
+    positions?: string;
+  };
+}
+
+export type AdvanceLoanType = 'SALARY_ADVANCE' | 'EMPLOYEE_LOAN';
+
+export type AdvanceLoanStatus =
+  | 'REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'REPAYING'
+  | 'SETTLED'
+  | 'CANCELLED';
+
+export interface LoanInstallment {
+  id: string;
+  advanceLoanId: string;
+  installmentNo: number;
+  dueMonth: string;
+  amount: number;
+  status: 'PENDING' | 'DEDUCTED' | 'CANCELLED';
+  deductedAt?: string | null;
+}
+
+export interface SalaryAdvanceLoan {
+  id: string;
+  employeeId: string;
+  subsidiaryId: string;
+  type: AdvanceLoanType;
+  amount: number;
+  installmentsCount: number;
+  startPeriod: string;
+  reason: string;
+  status: AdvanceLoanStatus;
+  rejectionReason?: string | null;
+  disbursedAt?: string | null;
+  treasuryAccountId?: string | null;
+  createdAt: string;
+  employee?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    department?: string;
+    baseSalary?: number;
+  };
+  installments?: LoanInstallment[];
+}
+
+export type PayrollBatchStatus =
+  | 'PENDING_MAKER_CHECKER'
+  | 'PAID'
+  | 'CANCELLED';
+
+export interface PayrollPaymentBatch {
+  id: string;
+  reference: string;
+  subsidiaryId: string;
+  payrollPeriod: string;
+  paymentMethod: PaymentMethod;
+  treasuryAccountId: string;
+  totalAmount: number;
+  recordsCount: number;
+  status: PayrollBatchStatus;
+  createdById: string;
+  approvedById?: string | null;
+  paidAt?: string | null;
+  notes?: string | null;
+  createdAt: string;
+  treasuryAccount?: { id: string; accountName: string; accountType?: string };
+  _count?: { payrollRecords: number };
 }
 
 export enum AbsenceType {

@@ -146,7 +146,7 @@ const DocumentUploadSection: React.FC<DocumentUploadSectionProps> = ({
 
     return (
       <div
-        className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-all duration-200 ${
+        className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors duration-200 ${
           isDragOver
             ? 'border-blue-500 bg-blue-50 shadow-md'
             : doc
@@ -219,7 +219,7 @@ const DocumentUploadSection: React.FC<DocumentUploadSectionProps> = ({
             <button
               type="button"
               onClick={() => fileInputRefs.current[field]?.click()}
-              className="inline-flex items-center gap-1 px-4 py-2 text-sm font-medium bg-blue-500 text-white rounded hover:bg-blue-600 transition"
+              className="inline-flex items-center gap-1 h-9 px-4 text-xs font-semibold bg-[var(--brand)] text-[var(--brand-foreground)] rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter]"
             >
               <Plus size={16} />
               {t('hr.documents.selectFile')}
@@ -275,7 +275,7 @@ const DocumentUploadSection: React.FC<DocumentUploadSectionProps> = ({
           </p>
 
           <div
-            className={`border-2 border-dashed rounded-lg p-8 text-center transition-all duration-200 ${
+            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors duration-200 ${
               dragOverField === 'diplomas'
                 ? 'border-blue-500 bg-blue-50 shadow-md'
                 : 'border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50'
@@ -294,7 +294,7 @@ const DocumentUploadSection: React.FC<DocumentUploadSectionProps> = ({
             <button
               type="button"
               onClick={() => diplomasInputRef.current?.click()}
-              className="mt-4 inline-flex items-center gap-1 px-4 py-2 text-sm font-medium bg-blue-500 text-white rounded hover:bg-blue-600 transition"
+              className="mt-4 inline-flex items-center gap-1 h-9 px-4 text-xs font-semibold bg-[var(--brand)] text-[var(--brand-foreground)] rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter]"
             >
               <Plus size={16} />
               {t('hr.documents.addDiploma')}

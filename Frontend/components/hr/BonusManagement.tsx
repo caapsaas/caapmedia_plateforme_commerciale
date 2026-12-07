@@ -253,7 +253,7 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
           <button
             onClick={handleExtractBonuses}
             disabled={isExtractingBonuses}
-            className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-md hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-9 px-4 border border-slate-200 bg-white text-slate-700 text-xs font-semibold rounded-[var(--radius-sm)] hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Extraire les bonus des fiches de paie et les convertir en PayrollBonus"
           >
             {isExtractingBonuses ? 'Extraction...' : 'Extraire les bonus des primes'}
@@ -261,7 +261,7 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
 
           <button
             onClick={() => setShowAddBonusModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white text-sm font-semibold rounded-md hover:bg-orange-600 transition-colors"
+            className="flex items-center gap-2 h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-xs font-semibold rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter]"
           >
             <IconPlus className="h-4 w-4" />
             Attribuer un bonus
@@ -356,7 +356,7 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
                       <button
                         onClick={() => handleApproveBonus(bonus.id)}
                         disabled={isApproving === bonus.id}
-                        className="px-3 py-1 bg-blue-500 text-white text-xs font-semibold rounded-md hover:bg-blue-600 transition-colors disabled:opacity-50"
+                        className="px-3 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-md hover:bg-emerald-700 transition-colors disabled:opacity-50"
                       >
                         {isApproving === bonus.id ? 'Approbation...' : 'Approuver'}
                       </button>
@@ -486,7 +486,7 @@ const BonusManagement: React.FC<BonusManagementProps> = ({ subsidiary }) => {
               <button
                 onClick={handleAddBonus}
                 disabled={isSubmitting}
-                className="px-4 py-2 bg-orange-500 text-white font-semibold rounded-md hover:bg-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold text-xs rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Enregistrement...' : 'Enregistrer'}
               </button>

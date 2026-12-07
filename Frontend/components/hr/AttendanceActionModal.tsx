@@ -67,7 +67,7 @@ const AttendanceActionModal: React.FC<AttendanceActionModalProps> = ({ isOpen, o
 
     return (
         <>
-            <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4" onClick={onClose}>
+            <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4">
                 <div className="bg-white rounded-lg shadow-xl w-full max-w-lg" onClick={e => e.stopPropagation()}>
                     <form onSubmit={handleSubmit}>
                         <div className="p-6">

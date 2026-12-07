@@ -164,10 +164,10 @@ const TreasuryAccountTypeView: React.FC<TreasuryAccountTypeViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gradient-to-r from-[#c6e911]/20 to-white p-6 rounded-xl border border-[#c6e911]/40 shadow-sm">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[var(--brand-soft)]/50 p-6 rounded-[var(--radius-lg)] border border-[#D9F19C] shadow-2xs">
         <div>
           <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <HeaderIcon className="w-6 h-6 text-[#8a9c0a]" />
+            <HeaderIcon className="w-6 h-6 text-[var(--brand-text)]" />
             {title}
           </h3>
           <p className="text-sm text-slate-600 mt-1">{subtitle}</p>
@@ -175,7 +175,7 @@ const TreasuryAccountTypeView: React.FC<TreasuryAccountTypeViewProps> = ({
         <button
           onClick={() => setIsDisbursementModalOpen(true)}
           disabled={isLoadingAccounts || accounts.length === 0}
-          className="mt-4 sm:mt-0 bg-[#231F20] hover:bg-slate-700 text-white px-5 py-2.5 rounded-lg font-semibold flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-95 disabled:opacity-50"
+          className="mt-4 sm:mt-0 h-9 bg-slate-900 hover:bg-slate-800 text-white px-4 rounded-[var(--radius-md)] text-sm font-semibold flex items-center gap-2 transition-[background-color,transform] shadow-2xs active:scale-[0.98] disabled:opacity-50"
         >
           <Plus className="w-5 h-5" />
           {t('treasuryAccounts.view.disbursement')}

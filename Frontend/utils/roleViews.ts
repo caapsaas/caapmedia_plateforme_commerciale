@@ -53,4 +53,10 @@ export const ANALYTICS_ALLOWED_ROLES: UserRole[] = [
   UserRole.ADMIN,
   UserRole.SUPER_ADMIN,
   UserRole.FINANCIAL_DIRECTOR,
+  UserRole.COMMERCIAL,
+  UserRole.CAISSIER,
+  UserRole.PURCHASING_MANAGER,
+  UserRole.SECRETARY,
+  UserRole.HR_MANAGER,
+  UserRole.PRODUCTION_DIRECTOR,
 ];

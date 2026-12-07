@@ -1,181 +1,327 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Employee, PayrollRecord, AbsenceRecord, UserRole, Subsidiary } from '../types';
-import { useAppContext } from '../context/AppContext';
 import { useI18n } from '../i18n';
 import AttendanceCards from '../components/hr/AttendanceCards';
 import AttendanceHistory from '../components/hr/AttendanceHistory';
 import PayrollManagement from '../components/hr/PayrollManagement';
 import AbsenceManagement from '../components/hr/AbsenceManagement';
+import AttendanceRegularizations from '../components/hr/AttendanceRegularizations';
+import LeaveRequestsPanel from '../components/hr/LeaveRequestsPanel';
+import AdvancesLoansPanel from '../components/hr/AdvancesLoansPanel';
+import EmployeeSelfServicePanel from '../components/hr/EmployeeSelfServicePanel';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAbsenceRecords, saveAbsenceRecord, deleteAbsenceRecord } from '../services/apihr/apiAbsences';
 import { getPayrollRecords, processPayroll, signPayrollRecord } from '../services/apihr/apiPayroll';
-import { getEmployees, saveEmployee, deleteEmployee, saveEmployeeWithDocumentsAndLeaves, getEmployeeWithRelations } from '../services/apihr/apiEmployees';
+import { getEmployees, saveEmployeeWithDocumentsAndLeaves, deleteEmployee, getEmployeeWithRelations } from '../services/apihr/apiEmployees';
 import { useAuth } from '../context/AuthContext';
 import EmployeeDatabaseModern from '../components/hr/EmployeeDatabaseModern';
 import PreHireTrainingManagement from '../components/hr/PreHireTrainingManagement';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { getSubsidiaries } from '../services/apiCommon/apiSubsidiaries';
-import { ErpSelect, PageHeader, TabBar } from '../components/ui';
+import { ErpSelect, ModuleSplitShell, PageHeader } from '../components/ui';
+import type { ModuleNavGroup } from '../components/ui';
+import {
+  Banknote,
+  CalendarCheck,
+  Clock,
+  FileCheck2,
+  GraduationCap,
+  QrCode,
+  UserCheck,
+  Users,
+  UserX,
+  Wallet,
+} from 'lucide-react';
 
-type HrView = 'employees' | 'pre-hire-training' | 'attendance-cards' | 'attendance-history' | 'payroll' | 'absences';
+type HrView =
+  | 'employees'
+  | 'pre-hire-training'
+  | 'attendance-cards'
+  | 'attendance-history'
+  | 'regularizations'
+  | 'leave-requests'
+  | 'absences'
+  | 'advances-loans'
+  | 'payroll'
+  | 'my-space';
 
 const HrManagement: React.FC = () => {
-    const { t } = useI18n();
-    const queryClient = useQueryClient();
-    const { subsidiary, user } = useAuth();
-    const isPreHireOnly = (user?.activeRole ?? user?.userRole) === UserRole.PRE_HIRE_MANAGER;
-    const [activeTab, setActiveTab] = useState<HrView>('employees');
-    const [selectedSubsidiaryId, setSelectedSubsidiaryId] = useState('');
-    const location = useLocation();
-    const isSuperAdmin = user?.userRole === UserRole.SUPER_ADMIN || user?.additionalRoles?.includes(UserRole.SUPER_ADMIN) === true;
-    const { data: subsidiaries = [], isLoading: isLoadingSubsidiaries } = useQuery<Subsidiary[]>({
-        queryKey: ['subsidiaries'],
-        queryFn: getSubsidiaries,
-        enabled: isSuperAdmin,
-    });
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const { subsidiary, user } = useAuth();
+  const isPreHireOnly = (user?.activeRole ?? user?.userRole) === UserRole.PRE_HIRE_MANAGER;
+  const [activeTab, setActiveTab] = useState<HrView>('employees');
+  const [selectedSubsidiaryId, setSelectedSubsidiaryId] = useState('');
+  const location = useLocation();
+  const isSuperAdmin =
+    user?.userRole === UserRole.SUPER_ADMIN ||
+    user?.additionalRoles?.includes(UserRole.SUPER_ADMIN) === true;
 
-    useEffect(() => {
-        if (!isSuperAdmin && subsidiary?.id) setSelectedSubsidiaryId(subsidiary.id);
-        if (isSuperAdmin && !selectedSubsidiaryId && subsidiaries.length > 0) {
-            setSelectedSubsidiaryId(subsidiary?.id || subsidiaries[0].id);
-        }
-    }, [isSuperAdmin, subsidiary?.id, selectedSubsidiaryId, subsidiaries]);
-    
-    // Vérifier si on est sur une route enfant (cards, history, signing)
-    const isChildRoute = location.pathname.includes('/dashboard/hr/') && 
-                         location.pathname !== '/dashboard/hr';
+  const { data: subsidiaries = [] } = useQuery<Subsidiary[]>({
+    queryKey: ['subsidiaries'],
+    queryFn: getSubsidiaries,
+    enabled: isSuperAdmin,
+  });
 
-    const effectiveSubsidiaryId = isSuperAdmin ? selectedSubsidiaryId : subsidiary?.id;
-    const activeSubsidiary = (isSuperAdmin ? subsidiaries.find((item) => item.id === effectiveSubsidiaryId) : subsidiary) ?? subsidiary;
-
-    // --- Data Fetching ---
-    // La liste complète des employés n'est plus nécessaire pour l'onglet
-    // "employees" — EmployeeDatabaseModern se charge lui-même (paginé). Elle
-    // reste requise ici pour le croisement dans Payroll/Absences.
-    const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
-        queryKey: ['employees', effectiveSubsidiaryId],
-        queryFn: () => getEmployees(true, effectiveSubsidiaryId),
-        enabled: !!effectiveSubsidiaryId && !isPreHireOnly,
-    });
-    const { data: absences = [], isLoading: isLoadingAbsences } = useQuery<AbsenceRecord[]>({ queryKey: ['absences', effectiveSubsidiaryId], queryFn: () => getAbsenceRecords(effectiveSubsidiaryId), enabled: !!effectiveSubsidiaryId && !isPreHireOnly });
-    const { data: payrolls = [], isLoading: isLoadingPayrolls } = useQuery<PayrollRecord[]>({ queryKey: ['payrolls', effectiveSubsidiaryId], queryFn: () => getPayrollRecords(effectiveSubsidiaryId), enabled: !!effectiveSubsidiaryId && !isPreHireOnly });
-
-    // --- Mutations ---
-    const saveEmployeeWithCompleteData = async (employeeData: any) => {
-        const savedEmployee = await saveEmployeeWithDocumentsAndLeaves(employeeData);
-        const completeEmployee = await getEmployeeWithRelations(savedEmployee.id);
-        return completeEmployee;
-    };
-
-    const { mutateAsync: onSaveEmployee } = useMutation({
-        mutationFn: saveEmployeeWithCompleteData,
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['employees', effectiveSubsidiaryId] }),
-    });
-    const { mutate: onDeleteEmployee } = useMutation({ mutationFn: deleteEmployee, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['employees', effectiveSubsidiaryId] }) });
-    const { mutate: onSaveAbsence } = useMutation({ mutationFn: saveAbsenceRecord, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['absences', effectiveSubsidiaryId] }) });
-    const { mutate: onDeleteAbsence } = useMutation({ mutationFn: deleteAbsenceRecord, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['absences', effectiveSubsidiaryId] }) });
-    const { mutate: onProcessPayroll } = useMutation({ mutationFn: processPayroll, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payrolls', effectiveSubsidiaryId] }) });
-    const { mutate: onSaveSignature } = useMutation({ 
-        mutationFn: ({ payrollId, signature }: { payrollId: string; signature: string }) => 
-            signPayrollRecord(payrollId, signature),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payrolls', effectiveSubsidiaryId] })
-    });
-
-    if (!activeSubsidiary || !effectiveSubsidiaryId) {
-        return <CrmListSkeleton columns={7} />;
+  useEffect(() => {
+    if (!isSuperAdmin && subsidiary?.id) setSelectedSubsidiaryId(subsidiary.id);
+    if (isSuperAdmin && !selectedSubsidiaryId && subsidiaries.length > 0) {
+      setSelectedSubsidiaryId(subsidiary?.id || subsidiaries[0].id);
     }
+  }, [isSuperAdmin, subsidiary?.id, selectedSubsidiaryId, subsidiaries]);
 
-    // Chaque onglet gère désormais son propre skeleton (forme adaptée à sa
-    // vraie disposition) plutôt qu'un gate générique au niveau de la page.
-    const renderActiveView = () => {
-        switch (activeTab) {
-            case 'employees':
-                return <EmployeeDatabaseModern
-                            subsidiary={activeSubsidiary!}
-                            subsidiaryFilterId={effectiveSubsidiaryId}
-                            onSave={onSaveEmployee}
-                            onDelete={onDeleteEmployee}
-                        />;
-            case 'pre-hire-training':
-                return <PreHireTrainingManagement subsidiaryId={effectiveSubsidiaryId!} onConverted={() => setActiveTab('employees')} />;
-            case 'attendance-cards':
-                return <AttendanceCards subsidiary={activeSubsidiary!} />;
-            case 'attendance-history':
-                return <AttendanceHistory />;
-            case 'payroll':
-                return <PayrollManagement
-                            subsidiary={activeSubsidiary!}
-                            employees={employees}
-                            payrolls={payrolls}
-                            isLoading={isLoadingPayrolls}
-                            onProcessPayroll={onProcessPayroll}
-                            onSaveSignature={onSaveSignature}
-                        />;
-            case 'absences':
-                return <AbsenceManagement
-                            subsidiary={activeSubsidiary!}
-                            employees={employees}
-                            absences={absences}
-                            isLoading={isLoadingAbsences}
-                            onSave={onSaveAbsence}
-                            onDelete={onDeleteAbsence}
-                        />;
-        }
-    };
+  const isChildRoute =
+    location.pathname.includes('/dashboard/hr/') &&
+    location.pathname !== '/dashboard/hr';
 
-    return (
-        <div className="space-y-5">
-            {/* N'afficher les onglets et le contenu que si on n'est pas sur une route enfant */}
-            {!isChildRoute && (
-                <>
-                    <PageHeader
-                        breadcrumbs={[
-                            { label: 'RH, Projets & Secrétariat' },
-                            { label: t('hr.title') },
-                        ]}
-                        title={t('hr.title')}
-                        subtitle={`${t('hr.activeSubsidiary')} : ${activeSubsidiary?.subsidiaryName || activeSubsidiary?.name}`}
-                        actions={
-                            isSuperAdmin ? (
-                                <ErpSelect
-                                    ariaLabel={t('hr.activeSubsidiary')}
-                                    value={selectedSubsidiaryId}
-                                    onChange={setSelectedSubsidiaryId}
-                                    placeholder={t('hr.selectSubsidiary')}
-                                    options={subsidiaries.map((item) => ({
-                                        value: item.id,
-                                        label: item.subsidiaryName || item.name || item.id,
-                                    }))}
-                                    className="min-w-52"
-                                />
-                            ) : undefined
-                        }
-                    >
-                        <TabBar<HrView>
-                            active={activeTab}
-                            onChange={setActiveTab}
-                            tabs={[
-                                { value: 'employees', label: t('hr.tabs.employees') },
-                                { value: 'pre-hire-training', label: t('hr.tabs.preHireTraining') },
-                                { value: 'attendance-cards', label: t('hr.tabs.attendance_cards') },
-                                { value: 'attendance-history', label: t('hr.tabs.attendance_history') },
-                                { value: 'absences', label: t('hr.tabs.absences') },
-                                { value: 'payroll', label: t('hr.tabs.payroll') },
-                            ]}
-                        />
-                    </PageHeader>
+  const effectiveSubsidiaryId = isSuperAdmin ? selectedSubsidiaryId : subsidiary?.id;
+  const activeSubsidiary =
+    (isSuperAdmin
+      ? subsidiaries.find((item) => item.id === effectiveSubsidiaryId)
+      : subsidiary) ?? subsidiary;
 
-                    <div>
-                        {renderActiveView()}
-                    </div>
-                </>
-            )}
+  const { data: employees = [] } = useQuery<Employee[]>({
+    queryKey: ['employees', effectiveSubsidiaryId],
+    queryFn: () => getEmployees(true, effectiveSubsidiaryId),
+    enabled: !!effectiveSubsidiaryId && !isPreHireOnly,
+  });
+  const { data: absences = [], isLoading: isLoadingAbsences } = useQuery<AbsenceRecord[]>({
+    queryKey: ['absences', effectiveSubsidiaryId],
+    queryFn: () => getAbsenceRecords(effectiveSubsidiaryId),
+    enabled: !!effectiveSubsidiaryId && !isPreHireOnly,
+  });
+  const { data: payrolls = [], isLoading: isLoadingPayrolls } = useQuery<PayrollRecord[]>({
+    queryKey: ['payrolls', effectiveSubsidiaryId],
+    queryFn: () => getPayrollRecords(effectiveSubsidiaryId),
+    enabled: !!effectiveSubsidiaryId && !isPreHireOnly,
+  });
 
-            {/* Outlet pour les routes enfants (ex: /dashboard/hr/signing) */}
-            <Outlet />
-        </div>
-    );
+  const saveEmployeeWithCompleteData = async (employeeData: any) => {
+    const savedEmployee = await saveEmployeeWithDocumentsAndLeaves(employeeData);
+    return getEmployeeWithRelations(savedEmployee.id);
+  };
+
+  const { mutateAsync: onSaveEmployee } = useMutation({
+    mutationFn: saveEmployeeWithCompleteData,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['employees', effectiveSubsidiaryId] }),
+  });
+  const { mutate: onDeleteEmployee } = useMutation({
+    mutationFn: deleteEmployee,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['employees', effectiveSubsidiaryId] }),
+  });
+  const { mutate: onSaveAbsence } = useMutation({
+    mutationFn: saveAbsenceRecord,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['absences', effectiveSubsidiaryId] }),
+  });
+  const { mutate: onDeleteAbsence } = useMutation({
+    mutationFn: deleteAbsenceRecord,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['absences', effectiveSubsidiaryId] }),
+  });
+  const { mutate: onProcessPayroll } = useMutation({
+    mutationFn: processPayroll,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['payrolls', effectiveSubsidiaryId] }),
+  });
+  const { mutate: onSaveSignature } = useMutation({
+    mutationFn: ({ payrollId, signature }: { payrollId: string; signature: string }) =>
+      signPayrollRecord(payrollId, signature),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['payrolls', effectiveSubsidiaryId] }),
+  });
+
+  if (!activeSubsidiary || !effectiveSubsidiaryId) {
+    return <CrmListSkeleton columns={7} />;
+  }
+
+  const navGroups: ModuleNavGroup<HrView>[] = [
+    {
+      title: t('hrLot7.groups.personnel'),
+      items: [
+        {
+          value: 'employees',
+          label: t('hr.tabs.employees'),
+          icon: <Users className="w-4 h-4" />,
+        },
+        {
+          value: 'pre-hire-training',
+          label: t('hr.tabs.preHireTraining'),
+          icon: <GraduationCap className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      title: t('hrLot7.groups.time'),
+      items: [
+        {
+          value: 'attendance-cards',
+          label: t('hr.tabs.attendance_cards'),
+          icon: <QrCode className="w-4 h-4" />,
+        },
+        {
+          value: 'attendance-history',
+          label: t('hr.tabs.attendance_history'),
+          icon: <Clock className="w-4 h-4" />,
+        },
+        {
+          value: 'regularizations',
+          label: t('hrLot7.tabs.regularizations'),
+          icon: <FileCheck2 className="w-4 h-4" />,
+        },
+        {
+          value: 'leave-requests',
+          label: t('hrLot7.tabs.leaveRequests'),
+          icon: <CalendarCheck className="w-4 h-4" />,
+        },
+        {
+          value: 'absences',
+          label: t('hr.tabs.absences'),
+          icon: <UserX className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      title: t('hrLot7.groups.payroll'),
+      items: [
+        {
+          value: 'advances-loans',
+          label: t('hrLot7.tabs.advancesLoans'),
+          icon: <Wallet className="w-4 h-4" />,
+        },
+        {
+          value: 'payroll',
+          label: t('hr.tabs.payroll'),
+          icon: <Banknote className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      title: t('hrLot7.groups.selfService'),
+      items: [
+        {
+          value: 'my-space',
+          label: t('hrLot7.tabs.mySpace'),
+          icon: <UserCheck className="w-4 h-4" />,
+        },
+      ],
+    },
+  ];
+
+  const renderActiveView = () => {
+    switch (activeTab) {
+      case 'employees':
+        return (
+          <EmployeeDatabaseModern
+            subsidiary={activeSubsidiary!}
+            subsidiaryFilterId={effectiveSubsidiaryId}
+            onSave={onSaveEmployee}
+            onDelete={onDeleteEmployee}
+          />
+        );
+      case 'pre-hire-training':
+        return (
+          <PreHireTrainingManagement
+            subsidiaryId={effectiveSubsidiaryId!}
+            onConverted={() => setActiveTab('employees')}
+          />
+        );
+      case 'attendance-cards':
+        return <AttendanceCards subsidiary={activeSubsidiary!} />;
+      case 'attendance-history':
+        return <AttendanceHistory />;
+      case 'regularizations':
+        return (
+          <AttendanceRegularizations
+            subsidiary={activeSubsidiary!}
+            employees={employees}
+          />
+        );
+      case 'leave-requests':
+        return (
+          <LeaveRequestsPanel
+            subsidiary={activeSubsidiary!}
+            employees={employees}
+          />
+        );
+      case 'absences':
+        return (
+          <AbsenceManagement
+            subsidiary={activeSubsidiary!}
+            employees={employees}
+            absences={absences}
+            isLoading={isLoadingAbsences}
+            onSave={onSaveAbsence}
+            onDelete={onDeleteAbsence}
+          />
+        );
+      case 'advances-loans':
+        return (
+          <AdvancesLoansPanel
+            subsidiary={activeSubsidiary!}
+            employees={employees}
+          />
+        );
+      case 'payroll':
+        return (
+          <PayrollManagement
+            subsidiary={activeSubsidiary!}
+            employees={employees}
+            payrolls={payrolls}
+            isLoading={isLoadingPayrolls}
+            onProcessPayroll={onProcessPayroll}
+            onSaveSignature={onSaveSignature}
+          />
+        );
+      case 'my-space':
+        return <EmployeeSelfServicePanel />;
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {!isChildRoute && (
+        <>
+          <PageHeader
+            breadcrumbs={[
+              { label: 'RH, Projets & Secrétariat' },
+              { label: t('hr.title') },
+            ]}
+            title={t('hr.title')}
+            subtitle={`${t('hr.activeSubsidiary')} : ${activeSubsidiary?.subsidiaryName || activeSubsidiary?.name}`}
+            actions={
+              isSuperAdmin ? (
+                <ErpSelect
+                  ariaLabel={t('hr.activeSubsidiary')}
+                  value={selectedSubsidiaryId}
+                  onChange={setSelectedSubsidiaryId}
+                  placeholder={t('hr.selectSubsidiary')}
+                  options={subsidiaries.map((item) => ({
+                    value: item.id,
+                    label: item.subsidiaryName || item.name || item.id,
+                  }))}
+                  className="min-w-52"
+                />
+              ) : undefined
+            }
+          />
+
+          <ModuleSplitShell<HrView>
+            groups={navGroups}
+            active={activeTab}
+            onChange={setActiveTab}
+          >
+            {renderActiveView()}
+          </ModuleSplitShell>
+        </>
+      )}
+
+      <Outlet />
+    </div>
+  );
 };
 
 export default HrManagement;

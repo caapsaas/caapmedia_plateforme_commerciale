@@ -22,7 +22,6 @@ const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ isOpen, onClose
     return (
         <div 
             className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
-            onClick={onClose}
             role="dialog"
             aria-modal="true"
         >
@@ -48,7 +47,7 @@ const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ isOpen, onClose
                 
                 <div className="px-6 py-4 bg-slate-50 border-t flex justify-end space-x-3">
                     <button onClick={onClose} className="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-md hover:bg-slate-300 transition-colors">{t('common.cancel')}</button>
-                    <button onClick={handleConfirm} className="px-4 py-2 bg-green-600 text-white font-semibold rounded-md hover:bg-green-700 transition-colors">{t('common.confirm')}</button>
+                    <button onClick={handleConfirm} className="h-9 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold text-sm rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter]">{t('common.confirm')}</button>
                 </div>
             </div>
         </div>

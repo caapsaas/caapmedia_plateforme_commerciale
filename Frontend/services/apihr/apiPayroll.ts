@@ -1,5 +1,5 @@
 import { api } from '../api';
-import { PayrollRecord } from '../../types';
+import { PaymentMethod, PayrollPaymentBatch, PayrollRecord } from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 export interface PayrollPaymentSummary {
@@ -679,6 +679,116 @@ export const getDeductionDetails = async (
 ): Promise<DeductionDetail[]> => {
   const { data } = await api.get<DeductionDetail[]>(
     `/hr/payroll-records/${payrollRecordId}/deduction-details`,
+  );
+  return data;
+};
+
+// ============================================================
+// WORKFLOW PAIE EN 4 ÉTAPES & PDF OFFICIELS (Lot 7)
+// ============================================================
+
+export const getMyPayrolls = async (): Promise<PayrollRecord[]> => {
+  const { data } = await api.get<PayrollRecord[]>('/hr/payroll-records/my');
+  return data;
+};
+
+export const listPayrollBatches = async (params?: {
+  period?: string;
+  subsidiaryId?: string;
+}): Promise<PayrollPaymentBatch[]> => {
+  const { data } = await api.get<PayrollPaymentBatch[]>(
+    '/hr/payroll-records/batches',
+    { params },
+  );
+  return data;
+};
+
+export const updatePayrollVariables = async (
+  id: string,
+  payload: {
+    overtimeHours?: number;
+    overtime?: number;
+    allowances?: number;
+    bonus?: number;
+    otherEarnings?: number;
+    isAbsenceDeducted?: boolean;
+    otherDeductions?: number;
+    notes?: string;
+  },
+): Promise<PayrollRecord> => {
+  const { data } = await api.patch<PayrollRecord>(
+    `/hr/payroll-records/${id}/variables`,
+    payload,
+  );
+  return data;
+};
+
+export const submitPayrollPeriod = async (payload: {
+  period: string;
+  subsidiaryId?: string;
+  recordIds?: string[];
+}): Promise<{ submittedCount: number }> => {
+  const { data } = await api.post('/hr/payroll-records/submit-period', payload);
+  return data;
+};
+
+export const validatePayrollPeriod = async (payload: {
+  period: string;
+  subsidiaryId?: string;
+  recordIds?: string[];
+}): Promise<{ validatedCount: number; totalNet: number; totalEmployerCost: number }> => {
+  const { data } = await api.post('/hr/payroll-records/validate-period', payload);
+  return data;
+};
+
+export const createPayrollBatch = async (payload: {
+  period: string;
+  subsidiaryId?: string;
+  paymentMethod: PaymentMethod;
+  treasuryAccountId: string;
+  recordIds?: string[];
+  notes?: string;
+}): Promise<PayrollPaymentBatch> => {
+  const { data } = await api.post<PayrollPaymentBatch>(
+    '/hr/payroll-records/batches',
+    payload,
+  );
+  return data;
+};
+
+export const approvePayrollBatch = async (
+  batchId: string,
+): Promise<PayrollPaymentBatch> => {
+  const { data } = await api.post<PayrollPaymentBatch>(
+    `/hr/payroll-records/batches/${batchId}/approve`,
+  );
+  return data;
+};
+
+export const signMyPayrollRecord = async (
+  id: string,
+  signature: string,
+): Promise<PayrollRecord> => {
+  const { data } = await api.patch<PayrollRecord>(
+    `/hr/payroll-records/${id}/my-sign`,
+    { signature },
+  );
+  return data;
+};
+
+export const downloadPayslipPdf = async (id: string): Promise<Blob> => {
+  const { data } = await api.get<Blob>(`/hr/payroll-records/${id}/pdf`, {
+    responseType: 'blob',
+  });
+  return data;
+};
+
+export const downloadBatchTransferOrderPdf = async (
+  batchId: string,
+): Promise<Blob> => {
+  const { data } = await api.get<Blob>(
+    `/hr/payroll-records/batches/${batchId}/transfer-order-pdf`,
+    { responseType: 'blob' },
   );
   return data;
 };

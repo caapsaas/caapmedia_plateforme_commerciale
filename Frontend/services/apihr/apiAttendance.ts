@@ -3,16 +3,24 @@ import { AttendanceRecord } from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 
 interface QrPointageResponse {
+  success?: boolean;
+  type?: 'arrival' | 'departure';
   message: string;
   employeeName: string;
   status: string;
   duration?: string;
+  isGeolocationValid?: boolean;
+  distanceMeters?: number | null;
 }
 
 export async function submitQrPointage(payload: {
   token: string;
   matricule: string;
   action: 'arrival' | 'departure';
+  pin?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracyMeters?: number;
 }): Promise<QrPointageResponse> {
   const { data } = await api.post<QrPointageResponse>('/pointage', payload);
   return data;

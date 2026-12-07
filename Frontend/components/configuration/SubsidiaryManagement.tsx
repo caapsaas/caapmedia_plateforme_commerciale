@@ -37,6 +37,13 @@ type SubsidiaryForm = {
   expenseBoxUnitLimit: number;
   expenseBoxImprestCeiling: number;
   safeMakerCheckerThreshold: number;
+  latitude: string;
+  longitude: string;
+  geofenceRadius: number;
+  attendanceRequirePin: boolean;
+  attendanceRequireGeofence: boolean;
+  attendanceStartTime: string;
+  lateToleranceMinutes: number;
 };
 
 const EMPTY_FORM: SubsidiaryForm = {
@@ -46,6 +53,13 @@ const EMPTY_FORM: SubsidiaryForm = {
   expenseBoxUnitLimit: 50000,
   expenseBoxImprestCeiling: 250000,
   safeMakerCheckerThreshold: 0,
+  latitude: '',
+  longitude: '',
+  geofenceRadius: 150,
+  attendanceRequirePin: false,
+  attendanceRequireGeofence: false,
+  attendanceStartTime: '08:30',
+  lateToleranceMinutes: 15,
 };
 
 const SubsidiaryManagement: React.FC = () => {
@@ -99,6 +113,13 @@ const SubsidiaryManagement: React.FC = () => {
       expenseBoxUnitLimit: Number(item.expenseBoxUnitLimit ?? 50000),
       expenseBoxImprestCeiling: Number(item.expenseBoxImprestCeiling ?? 250000),
       safeMakerCheckerThreshold: Number(item.safeMakerCheckerThreshold ?? 0),
+      latitude: item.latitude != null ? String(item.latitude) : '',
+      longitude: item.longitude != null ? String(item.longitude) : '',
+      geofenceRadius: Number(item.geofenceRadius ?? 150),
+      attendanceRequirePin: !!item.attendanceRequirePin,
+      attendanceRequireGeofence: !!item.attendanceRequireGeofence,
+      attendanceStartTime: item.attendanceStartTime || '08:30',
+      lateToleranceMinutes: Number(item.lateToleranceMinutes ?? 15),
     });
     setLogo(null); setFormError(''); setFormOpen(true);
   };
@@ -106,7 +127,16 @@ const SubsidiaryManagement: React.FC = () => {
   const saveMutation = useMutation({
     mutationFn: async () => {
       // Code vide : le serveur le déduit du nom à la création.
-      const payload = { ...form, code: form.code || undefined };
+      const lat = form.latitude.trim() === '' ? null : Number(form.latitude);
+      const lng = form.longitude.trim() === '' ? null : Number(form.longitude);
+      const payload = {
+        ...form,
+        code: form.code || undefined,
+        latitude: Number.isFinite(lat as number) ? lat : null,
+        longitude: Number.isFinite(lng as number) ? lng : null,
+        geofenceRadius: Number(form.geofenceRadius) || 150,
+        lateToleranceMinutes: Number(form.lateToleranceMinutes) || 0,
+      };
       const saved = editing
         ? await updateSubsidiary(editing.id, payload)
         : await createSubsidiary(payload);
@@ -231,12 +261,48 @@ const SubsidiaryManagement: React.FC = () => {
               <label className="text-sm font-medium text-slate-700">{t('subsidiaryThresholds.expenseBoxUnitLimit')}<input min="0" type="number" value={form.expenseBoxUnitLimit} onChange={(event) => setField('expenseBoxUnitLimit', Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /></label>
               <label className="text-sm font-medium text-slate-700">{t('subsidiaryThresholds.expenseBoxImprestCeiling')}<input min="0" type="number" value={form.expenseBoxImprestCeiling} onChange={(event) => setField('expenseBoxImprestCeiling', Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /></label>
               <label className="text-sm font-medium text-slate-700">{t('subsidiaryThresholds.safeMakerCheckerThreshold')}<input min="0" type="number" value={form.safeMakerCheckerThreshold} onChange={(event) => setField('safeMakerCheckerThreshold', Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /></label>
+              <div className="md:col-span-2 rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Pointage sécurisé & géofencing</p>
+                    <p className="text-xs text-slate-500">Coordonnées GPS du site, rayon autorisé et règles de retard/PIN.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!navigator.geolocation) return;
+                      navigator.geolocation.getCurrentPosition((pos) => {
+                        setForm((prev) => ({
+                          ...prev,
+                          latitude: pos.coords.latitude.toFixed(6),
+                          longitude: pos.coords.longitude.toFixed(6),
+                        }));
+                        toast.success('Position GPS détectée', 'Coordonnées appliquées au formulaire.');
+                      });
+                    }}
+                    className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    Utiliser ma position actuelle
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <label className="text-xs font-medium text-slate-700">Latitude<input type="number" step="0.000001" placeholder="4.051100" value={form.latitude} onChange={(e) => setField('latitude', e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
+                  <label className="text-xs font-medium text-slate-700">Longitude<input type="number" step="0.000001" placeholder="9.708500" value={form.longitude} onChange={(e) => setField('longitude', e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
+                  <label className="text-xs font-medium text-slate-700">Rayon GPS (m)<input type="number" min="10" max="50000" value={form.geofenceRadius} onChange={(e) => setField('geofenceRadius', Number(e.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
+                  <label className="text-xs font-medium text-slate-700">Heure début (HH:mm)<input type="time" value={form.attendanceStartTime} onChange={(e) => setField('attendanceStartTime', e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center pt-1">
+                  <label className="text-xs font-medium text-slate-700">Tolérance retard (min)<input type="number" min="0" max="120" value={form.lateToleranceMinutes} onChange={(e) => setField('lateToleranceMinutes', Number(e.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 mt-4"><input type="checkbox" checked={form.attendanceRequirePin} onChange={(e) => setField('attendanceRequirePin', e.target.checked)} />Exiger un code PIN employé</label>
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 mt-4"><input type="checkbox" checked={form.attendanceRequireGeofence} onChange={(e) => setField('attendanceRequireGeofence', e.target.checked)} />Bloquer hors du rayon GPS</label>
+                </div>
+              </div>
               <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={form.isHeadquarter} onChange={(event) => setField('isHeadquarter', event.target.checked)} />Cette filiale est le siège</label>
               <label className="text-sm font-medium text-slate-700">Logo (PNG ou JPEG, 5 Mo max)<input type="file" accept="image/png,image/jpeg" onChange={(event) => setLogo(event.target.files?.[0] || null)} className="mt-1 block w-full text-sm" /></label>
               {logo && <div className="flex items-center gap-3 text-sm text-slate-500"><img src={logoPreview || ''} alt="Aperçu du logo" className="h-12 w-12 object-contain" />{logo.name}</div>}
               {formError && <p className="md:col-span-2 rounded bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
             </div>
-            <div className="flex justify-end gap-3 border-t bg-slate-50 p-5"><button type="button" onClick={closeForm} className="rounded-md bg-slate-200 px-4 py-2 text-sm">Annuler</button><button disabled={saveMutation.isPending} className="rounded-md bg-[#c6e911] px-4 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50">{saveMutation.isPending ? 'Enregistrement...' : 'Enregistrer'}</button></div>
+            <div className="flex justify-end gap-3 border-t bg-slate-50 p-5"><button type="button" onClick={closeForm} className="h-9 rounded-md bg-slate-200 px-4 text-sm">Annuler</button><button disabled={saveMutation.isPending} className="h-9 rounded-md bg-[var(--brand)] px-4 text-sm font-semibold text-[var(--brand-foreground)] disabled:opacity-50">{saveMutation.isPending ? 'Enregistrement...' : 'Enregistrer'}</button></div>
           </form>
         </div>
       </div>}

@@ -140,8 +140,24 @@
       "forbidden": "Access to attendance tracking was denied. Scan the QR code displayed at your workplace again. If the problem persists, contact HR.",
       "tooManyAttempts": "Too many attendance attempts. Wait one minute before trying again.",
       "network": "Could not reach the attendance service. Check your internet connection and try again.",
-      "unavailable": "Your attendance could not be confirmed. Try again in a moment. If the problem persists, contact HR."
-    }
+      "unavailable": "Your attendance could not be confirmed. Try again in a moment. If the problem persists, contact HR.",
+      "invalidPin": "Incorrect PIN. Check your 4–8 digit PIN.",
+      "pinRequired": "Please enter your personal PIN to clock in or out.",
+      "pinNotConfigured": "No PIN is configured for this employee. Contact HR to set your PIN.",
+      "pinLocked": "Too many incorrect PIN attempts. Temporarily locked for 15 minutes.",
+      "geolocationRequired": "GPS location is required to clock in/out at this branch.",
+      "outsideGeofence": "You are outside the authorized GPS perimeter for this branch."
+    },
+    "pinLabel": "Personal PIN (4–8 digits)",
+    "pinPlaceholder": "Enter your PIN",
+    "gpsWaiting": "Acquiring GPS position…",
+    "gpsReady": "GPS locked (accuracy ±{{meters}} m)",
+    "gpsDenied": "GPS unavailable or denied — please enable location services in your browser.",
+    "distanceBadge": "Distance to site: {{meters}} m",
+    "outsideBadge": "Outside perimeter ({{meters}} m)",
+    "regularizeLink": "Request an attendance regularization",
+    "regularizeTitle": "Attendance regularization request",
+    "regularizeSuccess": "Your regularization request has been sent to HR."
   },
   "popups": {
     "confirmTitle": "Confirmation",
@@ -4831,5 +4847,49 @@
     "to": "To",
     "customerOrder": "Customer order",
     "manualEntry": "Manual entry"
+  },
+  "hrLot7": {
+    "groups": {
+      "personnel": "Staff",
+      "time": "Time & Absences",
+      "payroll": "Advances & Payroll",
+      "selfService": "My HR Space"
+    },
+    "tabs": {
+      "regularizations": "Regularizations",
+      "leaveRequests": "Leave requests",
+      "advancesLoans": "Advances & Loans",
+      "mySpace": "My HR Space"
+    },
+    "payrollStages": {
+      "DRAFT": "Draft (Preparation)",
+      "PENDING": "Pending approval",
+      "VALIDATED": "Validated (CFO)",
+      "IN_PAYMENT": "Maker-Checker payment",
+      "PAID": "Paid",
+      "SIGNED": "Signed",
+      "CANCELLED": "Cancelled"
+    },
+    "actions": {
+      "submitPeriod": "Submit for CFO approval",
+      "validatePeriod": "Validate budget (CFO)",
+      "payByBatch": "Pay by batch (Bank/Cash)",
+      "approveBatch": "Approve batch (Maker-Checker)",
+      "downloadPayslip": "Payslip PDF",
+      "downloadTransferOrder": "Transfer order PDF"
+    },
+    "batch": {
+      "batchIntro": "Groups the validated payslips ({{count}}) matching the chosen method. The batch stays pending until the finance director approves it (maker-checker), which posts the treasury settlement entry.",
+      "batchCreatedTitle": "Batch created, awaiting finance director approval",
+      "batchCreatedBody": "Reference {{reference}} · {{count}} employee(s)."
+    }
+  },
+  "cockpit": {
+    "title": "Decision Cockpit",
+    "actionQueue": "Action queue",
+    "noPendingActions": "No priority actions pending.",
+    "raciMetricsTab": "RACI Metrics",
+    "all": "All",
+    "overdue": "Overdue"
   }
 }
