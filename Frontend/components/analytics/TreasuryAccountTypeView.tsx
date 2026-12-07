@@ -175,7 +175,7 @@ const TreasuryAccountTypeView: React.FC<TreasuryAccountTypeViewProps> = ({
         <button
           onClick={() => setIsDisbursementModalOpen(true)}
           disabled={isLoadingAccounts || accounts.length === 0}
-          className="mt-4 sm:mt-0 h-9 bg-slate-900 hover:bg-slate-800 text-white px-4 rounded-[var(--radius-md)] text-sm font-semibold flex items-center gap-2 transition-[background-color,transform] shadow-2xs active:scale-[0.98] disabled:opacity-50"
+          className="mt-4 sm:mt-0 h-9 bg-[var(--brand)] hover:brightness-95 text-[var(--brand-foreground)] px-4 rounded-[var(--radius-md)] text-sm font-semibold flex items-center gap-2 transition-[filter,transform] shadow-2xs active:scale-[0.98] disabled:opacity-50"
         >
           <Plus className="w-5 h-5" />
           {t('treasuryAccounts.view.disbursement')}

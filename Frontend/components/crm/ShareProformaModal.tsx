@@ -164,7 +164,7 @@ export default function ShareProformaModal({ proforma, onClose }: { proforma: Pr
               <button
                 type="button"
                 disabled={!!busy || !proforma.clientPhone}
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:opacity-50"
+                className="rounded-lg bg-[var(--brand)] px-3 py-2 text-sm font-semibold text-[var(--brand-foreground)] transition-[filter] hover:brightness-95 disabled:opacity-50"
                 onClick={() =>
                   run('whatsapp', async () => {
                     const details = await prepareProformaWhatsApp(proforma.id);

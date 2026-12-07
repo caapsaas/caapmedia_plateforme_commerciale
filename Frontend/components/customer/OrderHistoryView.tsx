@@ -317,7 +317,7 @@ const OrderHistoryView: React.FC<OrderHistoryViewProps> = ({ orders }) => {
                     <button
                       type="button"
                       onClick={() => downloadContactInvoicePdf(order.customerInvoice!.id, order.customerInvoice!.invoiceNumber)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--brand)] text-[var(--brand-foreground)] text-xs font-semibold hover:brightness-95"
                     >
                       <FileDown className="h-3.5 w-3.5" />
                       <span>{t('customerAccount.downloadInvoice')} ({order.customerInvoice.invoiceNumber})</span>
@@ -328,7 +328,7 @@ const OrderHistoryView: React.FC<OrderHistoryViewProps> = ({ orders }) => {
                       key={cn.id}
                       type="button"
                       onClick={() => downloadContactCreditNotePdf(cn.id, cn.creditNoteNumber)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-purple-700 text-white text-xs font-semibold hover:bg-purple-800"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50"
                     >
                       <FileDown className="h-3.5 w-3.5" />
                       <span>{cn.creditNoteNumber}</span>

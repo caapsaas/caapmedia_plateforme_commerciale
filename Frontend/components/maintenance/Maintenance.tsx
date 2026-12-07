@@ -309,7 +309,7 @@ const Maintenance: React.FC = () => {
                             onClick={() => updateStatusMutation({ id: selectedEquipment.id, status: st })}
                             className={`px-3 py-1.5 rounded-[var(--radius-sm)] text-[11px] font-semibold transition-all cursor-pointer disabled:cursor-default ${
                               active
-                                ? 'bg-slate-900 text-white'
+                                ? 'bg-[var(--brand-soft)] border border-[#D9F19C] text-[var(--brand-text)]'
                                 : 'bg-white border border-[var(--border)] text-slate-600 hover:bg-slate-50'
                             }`}
                           >
@@ -442,7 +442,7 @@ const Maintenance: React.FC = () => {
                                 onClick={() => setForm((p) => ({ ...p, maintenanceCost: amount }))}
                                 className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium tabular-nums cursor-pointer transition-colors ${
                                   form.maintenanceCost === amount
-                                    ? 'bg-slate-900 text-white'
+                                    ? 'bg-[var(--brand-soft)] border border-[#D9F19C] text-[var(--brand-text)] font-semibold'
                                     : 'bg-white border border-[var(--border)] text-slate-600 hover:bg-slate-50'
                                 }`}
                               >

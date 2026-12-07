@@ -486,7 +486,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigateTab }) =>
                   onClick={() => setRaciFilter(rf)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                     raciFilter === rf
-                      ? 'bg-slate-900 text-white border-slate-900'
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[#D9F19C]'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >

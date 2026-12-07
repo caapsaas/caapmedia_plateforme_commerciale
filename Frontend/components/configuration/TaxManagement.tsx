@@ -193,7 +193,7 @@ const TaxManagement: React.FC = () => {
                 type="button"
                 onClick={() => setSimBase(base)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums cursor-pointer transition-colors ${
-                  simBase === base ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  simBase === base ? 'bg-[var(--brand-soft)] border border-[#D9F19C] text-[var(--brand-text)] font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 {formatCurrency(base)}

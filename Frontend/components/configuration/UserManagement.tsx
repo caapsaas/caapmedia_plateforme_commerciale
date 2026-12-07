@@ -381,7 +381,7 @@ const UserManagement: React.FC = () => {
                             {t('common.cancel')}
                         </Button>
                         <Button
-                            variant="primary"
+                            variant="brand"
                             size="sm"
                             isLoading={transferMutation.isPending}
                             disabled={!transferToSubsidiaryId}
@@ -441,7 +441,7 @@ const UserManagement: React.FC = () => {
                             {t('common.cancel')}
                         </Button>
                         <Button
-                            variant="primary"
+                            variant="brand"
                             size="sm"
                             isLoading={accessMutation.isPending}
                             onClick={() =>

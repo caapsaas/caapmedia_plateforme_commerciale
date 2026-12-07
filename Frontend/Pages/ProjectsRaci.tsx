@@ -417,7 +417,7 @@ const ProjectsRaci: React.FC = () => {
                 onClick={() => setCockpitRole(rf)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                   cockpitRole === rf
-                    ? 'bg-slate-900 text-white border-slate-900'
+                    ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[#D9F19C]'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >

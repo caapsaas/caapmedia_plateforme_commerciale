@@ -140,7 +140,7 @@ const PricingTiersModal: React.FC<PricingTiersModalProps> = ({
                     { minQuantity: 1000, unitPrice: 0, label: 'Pack 1 000 ex.' },
                   ])
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9F19C] bg-[var(--brand-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--brand-text)] hover:brightness-95 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Pré-remplir 100 / 500 / 1 000 ex.

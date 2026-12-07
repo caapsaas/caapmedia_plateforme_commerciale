@@ -251,7 +251,7 @@ const RoleCockpitView: React.FC<RoleCockpitViewProps> = ({
                   onClick={() => setRaciFilter(rf)}
                   className={`h-8 px-2.5 rounded-full text-[11px] font-semibold border transition-colors tabular-nums ${
                     raciFilter === rf
-                      ? 'bg-slate-900 text-white border-slate-900'
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[#D9F19C]'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >

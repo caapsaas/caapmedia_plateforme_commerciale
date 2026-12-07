@@ -436,7 +436,7 @@ const Equipements: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => 
                             }}
                             className={`px-2 py-1 rounded-[var(--radius-sm)] text-[10px] font-semibold transition-colors cursor-pointer ${
                               isCurrent
-                                ? 'bg-slate-900 text-white'
+                                ? 'bg-[var(--brand-soft)] border border-[#D9F19C] text-[var(--brand-text)]'
                                 : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                             }`}
                           >

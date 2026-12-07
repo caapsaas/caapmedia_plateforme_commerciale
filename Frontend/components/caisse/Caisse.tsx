@@ -460,7 +460,7 @@ const Caisse: React.FC = () => {
                 <button
                     type="button"
                     onClick={handleStartNewSale}
-                    className="px-4 py-2 bg-slate-800 text-white font-semibold text-xs rounded-lg hover:bg-slate-900 transition-colors"
+                    className="px-4 py-2 border border-slate-200 bg-white text-slate-700 font-semibold text-xs rounded-lg hover:bg-slate-50 transition-colors"
                 >
                     {t('cashRegister.loadedOrder.newSale')}
                 </button>

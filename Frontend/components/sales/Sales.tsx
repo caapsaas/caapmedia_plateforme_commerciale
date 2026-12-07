@@ -779,7 +779,7 @@ const Sales: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveTab('new')}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
+                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-[var(--brand-foreground)] shadow-xs transition-[filter] hover:brightness-95"
                   >
                     <span>{t('ordersWorkspace.newOrder')}</span>
                     <Plus className="h-4 w-4" />
@@ -962,7 +962,7 @@ const Sales: React.FC = () => {
                     }}
                     className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
                       extraFilterCount > 0 || moreFiltersOpen
-                        ? 'border-slate-900 bg-slate-900 text-white'
+                        ? 'border-[#D9F19C] bg-[var(--brand-soft)] text-[var(--brand-text)]'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >

@@ -524,7 +524,7 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
                 className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 text-center text-[11px] font-semibold sm:flex-row sm:gap-2 sm:px-2 sm:text-left sm:text-xs ${step === index ? 'bg-white ring-1 ring-slate-200' : ''}`}
               >
                 <span
-                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${step === index ? 'bg-slate-900 text-white' : index < step ? 'bg-[#c6e911]/35 text-slate-900' : 'bg-slate-200 text-slate-600'}`}
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${step === index ? 'bg-[var(--brand)] text-[var(--brand-foreground)]' : index < step ? 'bg-[#c6e911]/35 text-slate-900' : 'bg-slate-200 text-slate-600'}`}
                 >
                   {index < step ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : index + 1}
                 </span>
@@ -542,7 +542,7 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
             <button
               type="button"
               onClick={close}
-              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-md bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-[var(--brand-foreground)] hover:brightness-95"
             >
               {t('common.close')}
             </button>
