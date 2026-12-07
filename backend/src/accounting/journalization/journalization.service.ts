@@ -28,7 +28,9 @@ export type OperationSource =
   | 'PAYROLL_CHARGE_PAYMENT'
   | 'BONUS_PAYMENT'
   | 'PURCHASE_RECEIPT'
-  | 'TAX_DECLARATION_PAYMENT';
+  | 'TAX_DECLARATION_PAYMENT'
+  | 'SALARY_ADVANCE_DISBURSEMENT'
+  | 'PAYROLL_BATCH_PAYMENT';
 
 export interface JournalizationContext {
   subsidiaryId: string;
@@ -935,6 +937,46 @@ export class JournalizationService {
             {
               accountNumber: mappings['BANK_ACCOUNT'] || '521000',
               description: 'Paiement prime',
+              debitAmount: 0,
+              creditAmount: amount,
+            },
+          ],
+        };
+
+      // ── DÉCAISSEMENT AVANCE / PRÊT EMPLOYÉ (421000 → Trésorerie) ──────
+      case 'SALARY_ADVANCE_DISBURSEMENT':
+        return {
+          journalCode: isCashFamily ? 'JC' : 'JB',
+          lines: [
+            {
+              accountNumber: mappings['PAYROLL_ADVANCES'] || '421000',
+              description: ctx.description,
+              debitAmount: amount,
+              creditAmount: 0,
+            },
+            {
+              accountNumber: treasuryAccount,
+              description: 'Décaissement avance / prêt salarié',
+              debitAmount: 0,
+              creditAmount: amount,
+            },
+          ],
+        };
+
+      // ── PAIEMENT PAR LOT DE PAIE (422000 → Trésorerie) ────────────────
+      case 'PAYROLL_BATCH_PAYMENT':
+        return {
+          journalCode: isCashFamily ? 'JC' : 'JB',
+          lines: [
+            {
+              accountNumber: mappings['PAYROLL_NET_PAYABLE'] || '422000',
+              description: ctx.description,
+              debitAmount: amount,
+              creditAmount: 0,
+            },
+            {
+              accountNumber: treasuryAccount,
+              description: 'Règlement salaires par lot',
               debitAmount: 0,
               creditAmount: amount,
             },

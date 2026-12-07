@@ -6,6 +6,7 @@ import {
   Post,
   Body,
   Patch,
+  Put,
   Param,
   Delete,
   UseGuards,
@@ -36,7 +37,10 @@ import {
 import { DocumentType, LeaveType } from '@prisma/client';
 import { PaginationQueryDto } from '../../common/pagination/dto/pagination-query.dto';
 import { RoleGuard } from '../../common/auth/role/role.guard';
-import { Roles } from '../../common/auth/role/role.decorator';
+import {
+  AuthenticatedOnly,
+  Roles,
+} from '../../common/auth/role/role.decorator';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import { LoggerService } from '../../common/utils/logger/logger.service';
 import { FileUploadService } from '../../common/utils/file-upload.service';
@@ -90,13 +94,14 @@ export class EmployeeController {
   }
 
   @Get()
-  @Roles('HR_MANAGER', 'ADMIN')
+  @Roles('HR_MANAGER', 'ADMIN', 'FINANCIAL_DIRECTOR')
   @ApiOperation({ summary: 'Get all employees of a subsidiary' })
   async findAll(
     @Request() req,
     @Query() paginationQuery: PaginationQueryDto,
     @Query('includeRelations') includeRelations?: string,
     @Query('subsidiaryId') subsidiaryIdFilter?: string,
+    @Query('includeArchived') includeArchived?: string,
   ) {
     const ctx = resolveScopeContext(req.user);
     const subsidiaryId = resolveEffectiveSubsidiaryId(ctx, subsidiaryIdFilter);
@@ -109,11 +114,19 @@ export class EmployeeController {
       subsidiaryId,
       includeRel,
       paginationQuery,
+      includeArchived === 'true',
     );
   }
 
+  @Get('me')
+  @AuthenticatedOnly()
+  @ApiOperation({ summary: 'Get authenticated employee self-service profile' })
+  async getMyProfile(@Request() req) {
+    return this.employeeService.findMe(req.user.id);
+  }
+
   @Get(':id')
-  @Roles('HR_MANAGER', 'ADMIN')
+  @Roles('HR_MANAGER', 'ADMIN', 'FINANCIAL_DIRECTOR')
   @ApiOperation({ summary: 'Get a single employee by ID' })
   async findOne(
     @Param('id') id: string,
@@ -144,14 +157,14 @@ export class EmployeeController {
   }
 
   @Delete(':id')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Delete employee by ID' })
+  @Roles('ADMIN', 'HR_MANAGER')
+  @ApiOperation({ summary: 'Archive employee by ID (non-destructive)' })
   async remove(@Param('id') id: string, @Request() req) {
-    this.logger.warn(`Deleting employee ${id}`);
+    this.logger.warn(`Archiving employee ${id}`);
     const employee = await this.employeeService.findOne(id, false);
     const ctx = resolveScopeContext(req.user);
     assertSubsidiaryAccess(employee.subsidiaryId, ctx);
-    return this.employeeService.remove(id);
+    return this.employeeService.remove(id, req.user?.id);
   }
 
   // ---------------------------
@@ -422,6 +435,26 @@ export class EmployeeController {
       leaveType,
       body.days,
       body.operation || 'set',
+    );
+  }
+
+  @Put(':id/pin')
+  @Roles('HR_MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Set or reset attendance PIN for an employee' })
+  async setAttendancePin(
+    @Param('id') id: string,
+    @Body() body: { pin: string },
+    @Request() req,
+  ) {
+    const employee = await this.employeeService.findOne(id, false);
+    assertSubsidiaryAccess(
+      employee.subsidiaryId,
+      resolveScopeContext(req.user),
+    );
+    return this.employeeService.setAttendancePin(
+      id,
+      body.pin ?? '',
+      req.user.id,
     );
   }
 

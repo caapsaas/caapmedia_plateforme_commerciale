@@ -3,20 +3,58 @@ import {
   Get,
   Query,
   UseGuards,
-  SetMetadata,
   Req,
 } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
+import { RoleCockpitService } from './role-cockpit.service';
 import { PeriodFilterDto } from './dto/period-filter.dto';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
 import { RoleGuard } from 'src/common/auth/role/role.guard';
-import { Roles } from 'src/common/auth/role/role.decorator';
+import {
+  AuthenticatedOnly,
+  Roles,
+} from 'src/common/auth/role/role.decorator';
 import { UserRole } from '@prisma/client';
 
 @Controller('analytics')
 @UseGuards(JwtAuthGuard, RoleGuard)
 export class AnalyticsController {
-  constructor(private readonly analyticsService: AnalyticsService) {}
+  constructor(
+    private readonly analyticsService: AnalyticsService,
+    private readonly cockpitService: RoleCockpitService,
+  ) {}
+
+  /**
+   * Cockpit décisionnel adaptatif par rôle (Chapitre 7).
+   * GET /analytics/cockpit?subsidiaryId=xxx
+   */
+  @Get('cockpit')
+  @AuthenticatedOnly()
+  getRoleCockpit(
+    @Req() req: any,
+    @Query('subsidiaryId') subsidiaryId?: string,
+  ) {
+    return this.cockpitService.getCockpit(req.user, subsidiaryId);
+  }
+
+  /**
+   * Indicateurs RACI transverses (Direction & Chefs de projet).
+   * GET /analytics/raci-metrics?subsidiaryId=xxx
+   */
+  @Get('raci-metrics')
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.FINANCIAL_DIRECTOR,
+    UserRole.PRODUCTION_DIRECTOR,
+    UserRole.HR_MANAGER,
+    UserRole.SUPER_ADMIN,
+  )
+  getRaciMetrics(
+    @Req() req: any,
+    @Query('subsidiaryId') subsidiaryId?: string,
+  ) {
+    return this.cockpitService.getRaciMetrics(req.user, subsidiaryId);
+  }
 
   /**
    * Methode pour récupérer les statistiques du tableau de bord.
@@ -72,6 +110,7 @@ export class AnalyticsController {
     UserRole.ADMIN,
     UserRole.FINANCIAL_DIRECTOR,
     UserRole.COMMERCIAL,
+    UserRole.PURCHASING_MANAGER,
     UserRole.SUPER_ADMIN,
   )
   getPurchaseAnalysis(

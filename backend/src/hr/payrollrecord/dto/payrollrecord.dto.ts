@@ -130,8 +130,10 @@ export class CreatePayrollRecordDto {
   @IsString()
   notes?: string;
 
+  /** Ignoré : le statut ne progresse que par le circuit (validation, lot, émargement). */
+  @IsOptional()
   @IsEnum(PayrollStatus)
-  status: PayrollStatus;
+  status?: PayrollStatus;
 }
 
 export class UpdatePayrollRecordDto extends PartialType(

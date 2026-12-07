@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import {
   PayrollBonus,
@@ -67,7 +68,14 @@ export class PayrollBonusAndChargeService {
         ...(subsidiaryId ? { subsidiaryId } : {}),
         payrollPeriod: month,
         status: {
-          in: [PayrollStatus.PENDING, PayrollStatus.SIGNED, PayrollStatus.PAID],
+          in: [
+            PayrollStatus.DRAFT,
+            PayrollStatus.PENDING,
+            PayrollStatus.VALIDATED,
+            PayrollStatus.IN_PAYMENT,
+            PayrollStatus.PAID,
+            PayrollStatus.SIGNED,
+          ],
         },
       },
       select: {
@@ -202,9 +210,15 @@ export class PayrollBonusAndChargeService {
       `💰 13e mois brut = ${totalGross} / ${payrolls.length} = ${thirteenthGross} FCFA`,
     );
 
+    const riskGroup: 'A' | 'B' | 'C' =
+      employee.categoryCodeCNPS === 'A'
+        ? 'A'
+        : employee.categoryCodeCNPS === 'C'
+          ? 'C'
+          : 'B';
     const result = this.calculator.calculate({
       baseSalary: thirteenthGross,
-      riskGroup: employee.categoryCodeCNPS === 'C' ? 'C' : 'A',
+      riskGroup,
       applyCfc: true,
       applyFne: true,
     });
@@ -298,6 +312,7 @@ export class PayrollBonusAndChargeService {
     bonusId: string,
     bankTransferId: string,
     paymentDate: Date = new Date(),
+    userId = 'system',
   ): Promise<PayrollBonus> {
     this.logger.log(`💳 Enregistrement paiement bonus: ${bonusId}`);
 
@@ -333,7 +348,7 @@ export class PayrollBonusAndChargeService {
         eventType: 'BONUS_ENTRY',
         subsidiaryId: bonus.subsidiaryId,
         payload: {
-          userId: 'system',
+          userId,
           operationDate: paymentDate.toISOString(),
           amount: Number(bonus.grossAmount),
           description: `Paiement bonus - ${bonus.employee.firstName} ${bonus.employee.lastName}`,
@@ -602,7 +617,14 @@ export class PayrollBonusAndChargeService {
         subsidiaryId,
         payrollPeriod: month,
         status: {
-          in: [PayrollStatus.PENDING, PayrollStatus.SIGNED, PayrollStatus.PAID],
+          // Seules les fiches validées (ou héritées PENDING) génèrent des dettes sociales/fiscales.
+          in: [
+            PayrollStatus.VALIDATED,
+            PayrollStatus.IN_PAYMENT,
+            PayrollStatus.PENDING,
+            PayrollStatus.SIGNED,
+            PayrollStatus.PAID,
+          ],
         },
       },
       include: {
@@ -631,11 +653,63 @@ export class PayrollBonusAndChargeService {
       };
     }
 
-    // 1. CHARGES PATRONALES (CNPS, CFC, FNE)
+    // 1. CHARGES LIÉES AUX BONUS (chargé avant les totaux DGI/CNPS pour agrégation)
+    const approvedBonuses = await this.prisma.payrollBonus.findMany({
+      where: {
+        subsidiaryId,
+        period: month,
+        status: { in: [PayrollBonusStatus.APPROVED, PayrollBonusStatus.PAID] },
+      },
+    });
+
+    const bonusChargesData = {
+      totalBonuses: approvedBonuses.length,
+      deductionsTotal: {
+        cnps: 0,
+        cfc: 0,
+        irpp: 0,
+        cac: 0,
+        other: 0,
+      },
+      netBonusesTotal: 0,
+    };
+
+    for (const bonus of approvedBonuses) {
+      bonusChargesData.deductionsTotal.cnps += Number(bonus.cnpsDeduction || 0);
+      bonusChargesData.deductionsTotal.cfc += Number(bonus.cfcDeduction || 0);
+      bonusChargesData.deductionsTotal.irpp += Number(bonus.irppDeduction || 0);
+      bonusChargesData.deductionsTotal.cac += Number(bonus.cacDeduction || 0);
+      bonusChargesData.deductionsTotal.other += Number(
+        bonus.otherDeductions || 0,
+      );
+      bonusChargesData.netBonusesTotal += Number(bonus.netAmount || 0);
+    }
+
+    // 2. CHARGES LEGALES DGI & CNPS (Parts patronales + retenues salariales)
+    const cnpsTotal =
+      payrolls.reduce(
+        (sum, p) => sum + Number(p.cnpsEmployer) + Number(p.cnpsEmployee || 0),
+        0,
+      ) + bonusChargesData.deductionsTotal.cnps;
+    const cfcTotal =
+      payrolls.reduce(
+        (sum, p) => sum + Number(p.cfcEmployer) + Number(p.cfcEmployee || 0),
+        0,
+      ) + bonusChargesData.deductionsTotal.cfc;
+    const irppTotal =
+      payrolls.reduce((sum, p) => sum + Number(p.irpp || 0), 0) +
+      bonusChargesData.deductionsTotal.irpp;
+    const cacTotal =
+      payrolls.reduce((sum, p) => sum + Number(p.cac || 0), 0) +
+      bonusChargesData.deductionsTotal.cac;
+    const fneTotal = payrolls.reduce((sum, p) => sum + Number(p.fne), 0);
+
     const employerChargesMap = {
-      CNPS: payrolls.reduce((sum, p) => sum + Number(p.cnpsEmployer), 0),
-      CFC: payrolls.reduce((sum, p) => sum + Number(p.cfcEmployer), 0),
-      FNE: payrolls.reduce((sum, p) => sum + Number(p.fne), 0),
+      CNPS: Math.round(cnpsTotal * 100) / 100,
+      IRPP: Math.round(irppTotal * 100) / 100,
+      CAC: Math.round(cacTotal * 100) / 100,
+      CFC: Math.round(cfcTotal * 100) / 100,
+      FNE: Math.round(fneTotal * 100) / 100,
     };
 
     // 2. CHARGES SALARIALES (retenues) groupées par mode de paiement
@@ -723,39 +797,7 @@ export class PayrollBonusAndChargeService {
       employeesWithPrimes,
     };
 
-    // 4. CHARGES LIÉES AUX BONUS
-    const approvedBonuses = await this.prisma.payrollBonus.findMany({
-      where: {
-        subsidiaryId,
-        period: month,
-        status: { in: [PayrollBonusStatus.APPROVED, PayrollBonusStatus.PAID] },
-      },
-    });
-
-    const bonusChargesData = {
-      totalBonuses: approvedBonuses.length,
-      deductionsTotal: {
-        cnps: 0,
-        cfc: 0,
-        irpp: 0,
-        cac: 0,
-        other: 0,
-      },
-      netBonusesTotal: 0,
-    };
-
-    for (const bonus of approvedBonuses) {
-      bonusChargesData.deductionsTotal.cnps += Number(bonus.cnpsDeduction || 0);
-      bonusChargesData.deductionsTotal.cfc += Number(bonus.cfcDeduction || 0);
-      bonusChargesData.deductionsTotal.irpp += Number(bonus.irppDeduction || 0);
-      bonusChargesData.deductionsTotal.cac += Number(bonus.cacDeduction || 0);
-      bonusChargesData.deductionsTotal.other += Number(
-        bonus.otherDeductions || 0,
-      );
-      bonusChargesData.netBonusesTotal += Number(bonus.netAmount || 0);
-    }
-
-    // 4. Persister les charges patronales et calculer le résumé
+    // 5. Persister les charges patronales et calculer le résumé
     this.logger.log(
       `📋 Totaux du mois ${month}: CNPS=${employerChargesMap.CNPS}, CFC=${employerChargesMap.CFC}, FNE=${employerChargesMap.FNE}`,
     );
@@ -810,6 +852,31 @@ export class PayrollBonusAndChargeService {
         const dueDate = this.calculateDueDate(chargeType, month);
 
         try {
+          const existing = await this.prisma.payrollChargePayment.findUnique({
+            where: {
+              subsidiaryId_chargeType_month: {
+                subsidiaryId,
+                chargeType,
+                month,
+              },
+            },
+            select: { status: true, grossAmount: true },
+          });
+          // Une charge déjà réglée garde le montant payé : on ne réécrit pas l'historique.
+          if (existing?.status === PayrollChargePaymentStatus.PAID) {
+            if (Number(existing.grossAmount) !== amount) {
+              this.logger.warn(
+                `${chargeType} ${month} déjà payée (${Number(existing.grossAmount)}) : nouveau total ${amount} non appliqué.`,
+              );
+            }
+            result.employerCharges[chargeType] = {
+              amount: Number(existing.grossAmount),
+              dueDate: dueDate.toISOString().split('T')[0],
+              status: existing.status,
+            };
+            employerChargesTotal += Number(existing.grossAmount);
+            continue;
+          }
           const charge = await this.prisma.payrollChargePayment.upsert({
             where: {
               subsidiaryId_chargeType_month: {
@@ -896,6 +963,7 @@ export class PayrollBonusAndChargeService {
     bankTransferId: string,
     paidAmount: number,
     declarationNumber?: string,
+    userId = 'system',
   ): Promise<PayrollChargePayment> {
     this.logger.log(`💳 Enregistrement paiement charge: ${chargePaymentId}`);
 
@@ -942,7 +1010,7 @@ export class PayrollBonusAndChargeService {
         eventType: 'CHARGE_PAYMENT_ENTRY',
         subsidiaryId: charge.subsidiaryId,
         payload: {
-          userId: 'system',
+          userId,
           operationDate: new Date().toISOString(),
           amount: paidAmount,
           description: `Paiement ${charge.chargeType} - ${charge.month}`,
@@ -1118,8 +1186,9 @@ export class PayrollBonusAndChargeService {
   }
 
   /**
-   * Met à jour les statuts des charges (cron job).
+   * Met à jour les statuts des charges (cron quotidien 06:00 Africa/Douala).
    */
+  @Cron('0 6 * * *', { timeZone: 'Africa/Douala' })
   async updateChargeStatusesCron(): Promise<number> {
     const now = new Date();
 

@@ -8,7 +8,7 @@ import { UserRole } from '@prisma/client';
 
 @Controller('finances-stats')
 @UseGuards(JwtAuthGuard, RoleGuard)
-@Roles(UserRole.ADMIN, UserRole.FINANCIAL_DIRECTOR)
+@Roles(UserRole.ADMIN, UserRole.FINANCIAL_DIRECTOR, UserRole.SUPER_ADMIN)
 export class FinancesStatsController {
   constructor(private readonly financesStatsService: FinancesStatsService) {}
 

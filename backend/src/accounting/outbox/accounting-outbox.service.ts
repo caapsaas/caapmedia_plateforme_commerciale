@@ -32,9 +32,11 @@ export type OutboxEventType =
   // Trésorerie & Contrepassation (Lot 2)
   | 'CASH_REMITTANCE_WITH_DISCREPANCY'
   | 'TRANSACTION_REVERSAL'
-  // Immobilisations
+  // Immobilisations & RH (Lot 7)
   | 'FIXED_ASSET_ACQUISITION'
-  | 'PAYROLL_CHARGE_PAYMENT';
+  | 'PAYROLL_CHARGE_PAYMENT'
+  | 'SALARY_ADVANCE_DISBURSEMENT'
+  | 'PAYROLL_BATCH_PAYMENT';
 
 /** Payload sérialisable d'un `JournalizationContext` — `operationDate` en ISO
  * string car `Json` Prisma ne préserve pas le type `Date`. */

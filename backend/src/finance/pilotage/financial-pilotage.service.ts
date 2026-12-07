@@ -191,7 +191,7 @@ export class FinancialPilotageService {
         this.prisma.payrollRecord.findMany({
           where: {
             ...subFilter,
-            ...(dateRange ? { payPeriodEnd: dateRange } : {}),
+            ...(dateRange ? { createdAt: dateRange } : {}),
           },
           select: { netSalary: true, deductions: true },
         }),

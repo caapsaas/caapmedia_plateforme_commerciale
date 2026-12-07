@@ -20,13 +20,15 @@ export class GenerateThirteenthMonthDto {
 }
 
 export class ApproveBonusDto {
-  @IsUUID()
-  bonusId: string;
+  @IsOptional()
+  @IsString()
+  bonusId?: string;
 }
 
 export class RecordBonusPaymentDto {
-  @IsUUID()
-  bonusId: string;
+  @IsOptional()
+  @IsString()
+  bonusId?: string;
 
   @IsString()
   bankTransferId: string;
@@ -36,8 +38,9 @@ export class RecordBonusPaymentDto {
 }
 
 export class CancelBonusDto {
-  @IsUUID()
-  bonusId: string;
+  @IsOptional()
+  @IsString()
+  bonusId?: string;
 
   @IsString()
   reason: string;
@@ -57,8 +60,9 @@ export class AccumulateChargesDto {
 }
 
 export class RecordChargePaymentDto {
-  @IsUUID()
-  chargePaymentId: string;
+  @IsOptional()
+  @IsString()
+  chargePaymentId?: string;
 
   @IsString()
   bankTransferId: string;

@@ -149,7 +149,9 @@ export class AccountingOutboxProcessor {
       case 'TAX_DECLARATION_PAYMENT':
       case 'PREFINANCEMENT_USAGE':
       case 'EXTERNAL_TRANSACTION':
-      case 'TRANSACTION_REVERSAL': {
+      case 'TRANSACTION_REVERSAL':
+      case 'SALARY_ADVANCE_DISBURSEMENT':
+      case 'PAYROLL_BATCH_PAYMENT': {
         const context = payload as unknown as AccountingOutboxPayload;
         await this.journalizationService.journalize({
           ...context,

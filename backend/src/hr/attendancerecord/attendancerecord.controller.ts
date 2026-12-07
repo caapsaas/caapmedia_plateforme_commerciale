@@ -9,7 +9,6 @@ import {
   Request,
   Patch,
   Delete,
-  ParseUUIDPipe,
   BadRequestException,
 } from '@nestjs/common';
 import { AttendanceRecordService } from './attendancerecord.service';
@@ -34,7 +33,6 @@ type AttendanceRecordWithLocation = {
   departureLatitude: unknown;
   departureLongitude: unknown;
   accuracyMeters: unknown;
-  isGeolocationValid: unknown;
 };
 
 function hideLocation<T extends AttendanceRecordWithLocation>(record: T) {
@@ -45,7 +43,6 @@ function hideLocation<T extends AttendanceRecordWithLocation>(record: T) {
   delete attendance.departureLatitude;
   delete attendance.departureLongitude;
   delete attendance.accuracyMeters;
-  delete attendance.isGeolocationValid;
   return attendance as Omit<T, keyof AttendanceRecordWithLocation>;
 }
 
@@ -72,7 +69,11 @@ export class AttendanceRecordController {
     }
 
     const ctx = resolveScopeContext(req.user);
-    const subsidiaryId = resolveEffectiveSubsidiaryId(ctx);
+    const subsidiaryId =
+      resolveEffectiveSubsidiaryId(
+        ctx,
+        (createAttendanceRecordDto as { subsidiaryId?: string }).subsidiaryId,
+      ) ?? ctx.subsidiaryId;
 
     const record = await this.attendanceRecordService.create(
       createAttendanceRecordDto,
@@ -120,7 +121,7 @@ export class AttendanceRecordController {
   @Patch(':id')
   @Roles('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')
   async update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id') id: string,
     @Body() updateAttendanceRecordDto: UpdateAttendanceRecordDto,
     @Request() req,
   ) {

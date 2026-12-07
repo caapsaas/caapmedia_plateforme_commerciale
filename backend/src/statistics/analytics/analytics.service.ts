@@ -280,7 +280,7 @@ export class AnalyticsService {
           minThreshold: true,
           stockLevels: {
             where: subsidiaryId ? { subsidiaryId } : {},
-            select: { stock: true },
+            select: { stock: true, totalValue: true, averageCost: true },
           },
         },
       }),
@@ -383,6 +383,7 @@ export class AnalyticsService {
       { itemCount: number; stockSum: number }
     >();
     let totalStockQuantity = 0;
+    let totalStockValuation = 0;
     let lowStockCount = 0;
     let outOfStockCount = 0;
     const lowStockCandidates: {
@@ -398,6 +399,14 @@ export class AnalyticsService {
       const cat = item.category || 'Non catégorisé';
       const qty = item.stockLevels.reduce((s, l) => s + Number(l.stock), 0);
       totalStockQuantity += qty;
+      totalStockValuation += item.stockLevels.reduce(
+        (s, l) =>
+          s +
+          (Number(l.totalValue) > 0
+            ? Number(l.totalValue)
+            : Number(l.stock) * Number(l.averageCost || 0)),
+        0,
+      );
 
       const threshold =
         item.minThreshold != null ? Number(item.minThreshold) : 0;
@@ -441,7 +450,9 @@ export class AnalyticsService {
         minThreshold,
       }));
 
-    const stockValue = new Prisma.Decimal(0);
+    const stockValue = new Prisma.Decimal(
+      Math.round(totalStockValuation * 100) / 100,
+    );
 
     // Performance des ventes (agrégation par jour)
     const subsidiarySqlFilter = subsidiaryId
@@ -682,6 +693,23 @@ export class AnalyticsService {
       take: 5,
     });
 
+    const subsidiarySqlFilter = subsidiaryId
+      ? Prisma.sql`"subsidiary_id" = ${subsidiaryId}`
+      : Prisma.sql`TRUE`;
+    const purchaseHistory: { date: string; total: number }[] = await this.prisma
+      .$queryRaw`
+      SELECT
+        TO_CHAR("order_date", 'YYYY-MM-DD') as date,
+        SUM("total_amount")::float as total
+      FROM "purchase_orders"
+      WHERE ${subsidiarySqlFilter}
+        AND status != 'CANCELLED'
+        AND (${dateFilter.gte}::timestamp IS NULL OR "order_date" >= ${dateFilter.gte}::timestamp)
+        AND (${dateFilter.lte}::timestamp IS NULL OR "order_date" <= ${dateFilter.lte}::timestamp)
+      GROUP BY date
+      ORDER BY date ASC;
+    `;
+
     return {
       totalPurchaseValue:
         totalPurchaseValueResult._sum.totalAmount?.toNumber() ?? 0,
@@ -692,6 +720,7 @@ export class AnalyticsService {
         _sum: { totalAmount: s._sum.totalAmount?.toNumber() ?? 0 },
       })),
       topPurchasedProducts,
+      purchaseHistory,
     };
   }
 }

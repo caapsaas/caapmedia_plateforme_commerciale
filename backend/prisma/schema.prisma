@@ -26,10 +26,14 @@ model Subsidiary {
   taxRate        Decimal @default(0.30) @map("tax_rate") @db.Decimal(5, 2)
   workingDays    Int[]   @default([1, 2, 3, 4, 5]) @map("working_days")
 
-  // Geolocation fields for attendance (QR code géolocalisé carelle)
+  // Geolocation & security fields for attendance (QR code géolocalisé + PIN)
   latitude                      Float?                         @map("latitude")
   longitude                     Float?                         @map("longitude")
   geofenceRadius                Int                            @default(100) @map("geofence_radius")
+  attendanceRequirePin          Boolean                        @default(false) @map("attendance_require_pin")
+  attendanceRequireGeofence     Boolean                        @default(true) @map("attendance_require_geofence")
+  attendanceStartTime           String                         @default("08:30") @map("attendance_start_time") @db.VarChar(5)
+  lateToleranceMinutes          Int                            @default(0) @map("late_tolerance_minutes")
   // Seuils financiers configurables (Lot 2)
   expenseBoxUnitLimit           Decimal?                       @map("expense_box_unit_limit") @db.Decimal(15, 2)
   expenseBoxImprestCeiling      Decimal?                       @map("expense_box_imprest_ceiling") @db.Decimal(15, 2)
@@ -105,9 +109,13 @@ model Subsidiary {
   raciTemplates           RaciTemplate[]
   raciProjects            RaciProject[]
   raciMatrices            RaciMatrix[]
-  stockTransfersOut       StockTransfer[]          @relation("StockTransferSourceSub")
-  stockTransfersIn        StockTransfer[]          @relation("StockTransferDestSub")
+  stockTransfersOut       StockTransfer[]            @relation("StockTransferSourceSub")
+  stockTransfersIn        StockTransfer[]            @relation("StockTransferDestSub")
   purchaseNonConformities PurchaseNonConformity[]
+  leaveRequests             LeaveRequest[]
+  attendanceRegularizations AttendanceRegularization[]
+  salaryAdvanceLoans        SalaryAdvanceLoan[]
+  payrollPaymentBatches     PayrollPaymentBatch[]
 
   @@index([subsidiaryName]) // Ajout de cet index
   @@index([latitude, longitude])
@@ -683,6 +691,9 @@ model Employee {
   subsidiaryId         String                      @map("subsidiary_id")
   managerId            String?                     @map("manager_id")
   userId               String?                     @unique @map("user_id")
+  isActive             Boolean                     @default(true) @map("is_active")
+  archivedAt           DateTime?                   @map("archived_at")
+  archivedById         String?                     @map("archived_by_id")
   gender               Gender                      @map("gender")
   contractType         ContractType                @map("contract_type")
   status               EmployeeStatus              @map("status")
@@ -708,9 +719,13 @@ model Employee {
   dailyQrCodes         DailyQrCode[]
   attendanceCredential AttendanceCredential?
   preHireTraining      PreHireTraining?
+  leaveRequests        LeaveRequest[]
+  attendanceRegularizations AttendanceRegularization[]
+  salaryAdvanceLoans   SalaryAdvanceLoan[]
 
   @@index([subsidiaryId, lastName])
   @@index([status])
+  @@index([isActive])
   @@index([department])
   @@map("employees")
 }
@@ -1306,6 +1321,8 @@ model TreasuryAccount {
   cashRemittancesSourced  CashRemittance[]       @relation("CashRemittanceSource")
   cashRemittancesReceived CashRemittance[]       @relation("CashRemittanceDestination")
   bankReconciliations     BankReconciliation[]
+  payrollPaymentBatches   PayrollPaymentBatch[]
+  salaryAdvanceLoans      SalaryAdvanceLoan[]
   subsidiary              Subsidiary             @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
 
   @@index([subsidiaryId, accountName])
@@ -1469,6 +1486,8 @@ model FinancialTransaction {
   expensePayment         ExpenseRecord?
   cashRemittanceReceipts CashRemittanceReceipt[]
   customerCreditNotes    CustomerCreditNote[]
+  payrollPaymentBatch    PayrollPaymentBatch?
+  salaryAdvanceLoan      SalaryAdvanceLoan?
 
   @@index([subsidiaryId, transactionDate])
   @@index([financialTransactionType])
@@ -1930,17 +1949,18 @@ model OrderItemProductionSummary {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model AbsenceRecord {
-  id           String      @id @default(uuid()) @map("id")
-  employeeName String      @map("employee_name") @db.VarChar(255)
-  startDate    DateTime    @map("start_date")
-  endDate      DateTime    @map("end_date")
-  reason       String
-  documentUrl  String?     @map("document_url")
-  employeeId   String      @map("employee_id")
-  subsidiaryId String      @map("subsidiary_id")
-  typeAbsence  AbsenceType @map("type_absence")
-  employee     Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  subsidiary   Subsidiary  @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  id              String                     @id @default(uuid()) @map("id")
+  employeeName    String                     @map("employee_name") @db.VarChar(255)
+  startDate       DateTime                   @map("start_date")
+  endDate         DateTime                   @map("end_date")
+  reason          String
+  documentUrl     String?                    @map("document_url")
+  employeeId      String                     @map("employee_id")
+  subsidiaryId    String                     @map("subsidiary_id")
+  typeAbsence     AbsenceType                @map("type_absence")
+  employee        Employee                   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  subsidiary      Subsidiary                 @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  regularizations AttendanceRegularization[]
 
   @@index([subsidiaryId, startDate])
   @@index([employeeId])
@@ -1971,8 +1991,9 @@ model AttendanceRecord {
   subsidiaryId String           @map("subsidiary_id")
   status       AttendanceStatus @map("status")
 
-  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  subsidiary Subsidiary @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  employee        Employee                   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  subsidiary      Subsidiary                 @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  regularizations AttendanceRegularization[]
 
   @@index([subsidiaryId, attendanceDate])
   @@index([employeeId])
@@ -2016,21 +2037,37 @@ model PayrollRecord {
   deductionsDetail Json? @map("deductions_detail") // tableau détaillé des retenues
   calculationMeta  Json? @map("calculation_meta") // taux appliqués, plafond CNPS, groupe de risque, etc.
 
-  // === MÉTADONNÉES ===
-  paymentDate DateTime?     @map("payment_date")
-  signature   String?
-  status      PayrollStatus @map("status")
-  notes       String?       @db.Text
+  // === MÉTADONNÉES & CYCLE EN 4 ÉTAPES (Lot 7) ===
+  unjustifiedAbsenceDays Int            @default(0) @map("unjustified_absence_days")
+  absenceDeduction       Decimal        @default(0) @map("absence_deduction") @db.Decimal(12, 2)
+  isAbsenceDeducted      Boolean        @default(true) @map("is_absence_deducted")
+  advanceDeduction       Decimal        @default(0) @map("advance_deduction") @db.Decimal(12, 2)
+  overtimeHours          Decimal        @default(0) @map("overtime_hours") @db.Decimal(6, 2)
+  submittedById          String?        @map("submitted_by_id")
+  submittedAt            DateTime?      @map("submitted_at")
+  validatedById          String?        @map("validated_by_id")
+  validatedAt            DateTime?      @map("validated_at")
+  paymentBatchId         String?        @map("payment_batch_id")
+  paymentMethod          PaymentMethod? @map("payment_method")
+  paidById               String?        @map("paid_by_id")
+  signedById             String?        @map("signed_by_id")
+  signedAt               DateTime?      @map("signed_at")
+  paymentDate            DateTime?      @map("payment_date")
+  signature              String?
+  status                 PayrollStatus  @map("status")
+  notes                  String?        @db.Text
 
   // Relations
-  employeeId   String     @map("employee_id")
-  subsidiaryId String     @map("subsidiary_id")
-  employee     Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  subsidiary   Subsidiary @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  employeeId   String               @map("employee_id")
+  subsidiaryId String               @map("subsidiary_id")
+  employee     Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  subsidiary   Subsidiary           @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  paymentBatch PayrollPaymentBatch? @relation(fields: [paymentBatchId], references: [id], onDelete: SetNull)
 
-  // NEW: Relations vers comptabilité
+  // Relations vers comptabilité & échéancier avances/prêts
   journalEntries   PayrollJournalEntry[]
   deductionDetails PayrollDeductionDetail[] @relation("DeductionDetails")
+  loanInstallments LoanInstallment[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2038,6 +2075,7 @@ model PayrollRecord {
   @@unique([employeeId, payrollPeriod]) // empêche les doublons pour un même mois
   @@index([subsidiaryId, payrollPeriod])
   @@index([employeeId])
+  @@index([paymentBatchId])
   @@index([status])
   @@index([payrollPeriod])
   @@map("payroll_records")
@@ -2803,8 +2841,11 @@ enum AttendanceStatus {
 
 enum PayrollStatus {
   PENDING
-  SIGNED
+  DRAFT
+  VALIDATED
+  IN_PAYMENT
   PAID
+  SIGNED
 }
 
 enum SalaryInputMode {
@@ -3069,6 +3110,15 @@ enum NotificationType {
   RACI_OVERDUE_ESCALATION
   TAX_DEADLINE_REMINDER
   TAX_OVERDUE_ALERT
+  LEAVE_REQUESTED
+  LEAVE_DECISION
+  REGULARIZATION_REQUESTED
+  REGULARIZATION_DECISION
+  ADVANCE_REQUESTED
+  ADVANCE_DECISION
+  PAYROLL_SUBMITTED
+  PAYROLL_VALIDATED
+  PAYROLL_PAID_TO_SIGN
 }
 
 enum RecipientType {
@@ -4225,4 +4275,194 @@ model TaxDeclaration {
   @@unique([subsidiaryId, type, year, month])
   @@index([status, dueDate])
   @@map("tax_declarations")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lot 7 : RH, Pointage Sécurisé, Congés, Avances/Prêts & Paie en 4 Étapes
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum LeaveRequestStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model LeaveRequest {
+  id              String             @id @default(uuid()) @map("id")
+  employeeId      String             @map("employee_id")
+  subsidiaryId    String             @map("subsidiary_id")
+  leaveType       LeaveType          @map("leave_type")
+  startDate       DateTime           @map("start_date")
+  endDate         DateTime           @map("end_date")
+  daysCount       Int                @map("days_count")
+  reason          String             @db.Text
+  status          LeaveRequestStatus @default(REQUESTED) @map("status")
+  requestedById   String?            @map("requested_by_id")
+  decidedById     String?            @map("decided_by_id")
+  decidedAt       DateTime?          @map("decided_at")
+  rejectionReason String?            @map("rejection_reason") @db.Text
+  leaveRecordId   String?            @map("leave_record_id")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  employee        Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  subsidiary      Subsidiary         @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+
+  @@index([subsidiaryId, status])
+  @@index([employeeId, status])
+  @@map("leave_requests")
+}
+
+enum RegularizationReason {
+  FORGOT_BADGE
+  EXTERNAL_MISSION
+  CLIENT_INTERVENTION
+  OTHER
+}
+
+enum RegularizationAction {
+  ARRIVAL
+  DEPARTURE
+  FULL_DAY
+}
+
+enum RegularizationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model AttendanceRegularization {
+  id                 String               @id @default(uuid()) @map("id")
+  employeeId         String               @map("employee_id")
+  subsidiaryId       String               @map("subsidiary_id")
+  targetDate         DateTime             @map("target_date") @db.Date
+  action             RegularizationAction @default(FULL_DAY) @map("action")
+  reason             RegularizationReason @map("reason")
+  details            String               @db.Text
+  arrivalTime        DateTime?            @map("arrival_time")
+  departureTime      DateTime?            @map("departure_time")
+  status             RegularizationStatus @default(PENDING) @map("status")
+  requestedById      String?              @map("requested_by_id")
+  decidedById        String?              @map("decided_by_id")
+  decidedAt          DateTime?            @map("decided_at")
+  rejectionReason    String?              @map("rejection_reason") @db.Text
+  absenceRecordId    String?              @map("absence_record_id")
+  attendanceRecordId String?              @map("attendance_record_id")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  employee           Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  subsidiary         Subsidiary           @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  absenceRecord      AbsenceRecord?       @relation(fields: [absenceRecordId], references: [id], onDelete: SetNull)
+  attendanceRecord   AttendanceRecord?    @relation(fields: [attendanceRecordId], references: [id], onDelete: SetNull)
+
+  @@index([subsidiaryId, status])
+  @@index([employeeId, targetDate])
+  @@map("attendance_regularizations")
+}
+
+enum AdvanceLoanType {
+  SALARY_ADVANCE
+  EMPLOYEE_LOAN
+}
+
+enum AdvanceLoanStatus {
+  REQUESTED
+  APPROVED
+  DISBURSED
+  REPAYING
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum InstallmentStatus {
+  PENDING
+  DEDUCTED
+  SKIPPED
+}
+
+model SalaryAdvanceLoan {
+  id                     String            @id @default(uuid()) @map("id")
+  employeeId             String            @map("employee_id")
+  subsidiaryId           String            @map("subsidiary_id")
+  type                   AdvanceLoanType   @map("type")
+  amount                 Decimal           @map("amount") @db.Decimal(15, 2)
+  remainingAmount        Decimal           @map("remaining_amount") @db.Decimal(15, 2)
+  installmentsCount      Int               @default(1) @map("installments_count")
+  startPeriod            String            @map("start_period") @db.VarChar(7) // YYYY-MM
+  reason                 String            @db.Text
+  status                 AdvanceLoanStatus @default(REQUESTED) @map("status")
+  requestedById          String?           @map("requested_by_id")
+  approvedById           String?           @map("approved_by_id")
+  approvedAt             DateTime?         @map("approved_at")
+  rejectedById           String?           @map("rejected_by_id")
+  rejectedAt             DateTime?         @map("rejected_at")
+  rejectionReason        String?           @map("rejection_reason") @db.Text
+  treasuryAccountId      String?           @map("treasury_account_id")
+  financialTransactionId String?           @unique @map("financial_transaction_id")
+  disbursedById          String?           @map("disbursed_by_id")
+  disbursedAt            DateTime?         @map("disbursed_at")
+  createdAt              DateTime          @default(now()) @map("created_at")
+  updatedAt              DateTime          @updatedAt @map("updated_at")
+  employee               Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  subsidiary             Subsidiary        @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  treasuryAccount        TreasuryAccount?  @relation(fields: [treasuryAccountId], references: [id], onDelete: SetNull)
+  financialTransaction   FinancialTransaction? @relation(fields: [financialTransactionId], references: [id], onDelete: SetNull)
+  installments           LoanInstallment[]
+
+  @@index([subsidiaryId, status])
+  @@index([employeeId, status])
+  @@map("salary_advance_loans")
+}
+
+model LoanInstallment {
+  id              String            @id @default(uuid()) @map("id")
+  advanceLoanId   String            @map("advance_loan_id")
+  installmentNo   Int               @map("installment_no")
+  dueMonth        String            @map("due_month") @db.VarChar(7) // YYYY-MM
+  amount          Decimal           @map("amount") @db.Decimal(15, 2)
+  status          InstallmentStatus @default(PENDING) @map("status")
+  payrollRecordId String?           @map("payroll_record_id")
+  deductedAt      DateTime?         @map("deducted_at")
+  advanceLoan     SalaryAdvanceLoan @relation(fields: [advanceLoanId], references: [id], onDelete: Cascade)
+  payrollRecord   PayrollRecord?    @relation(fields: [payrollRecordId], references: [id], onDelete: SetNull)
+
+  @@unique([advanceLoanId, installmentNo])
+  @@index([dueMonth, status])
+  @@index([payrollRecordId])
+  @@map("loan_installments")
+}
+
+enum PayrollBatchStatus {
+  PENDING_MAKER_CHECKER
+  PAID
+  CANCELLED
+}
+
+model PayrollPaymentBatch {
+  id                     String                @id @default(uuid()) @map("id")
+  reference              String                @unique @map("reference") @db.VarChar(60)
+  subsidiaryId           String                @map("subsidiary_id")
+  payrollPeriod          String                @map("payroll_period") @db.VarChar(7)
+  paymentMethod          PaymentMethod         @map("payment_method")
+  treasuryAccountId      String                @map("treasury_account_id")
+  totalAmount            Decimal               @map("total_amount") @db.Decimal(15, 2)
+  recordsCount           Int                   @map("records_count")
+  status                 PayrollBatchStatus    @default(PENDING_MAKER_CHECKER) @map("status")
+  financialTransactionId String?               @unique @map("financial_transaction_id")
+  createdById            String                @map("created_by_id")
+  approvedById           String?               @map("approved_by_id")
+  paidAt                 DateTime?             @map("paid_at")
+  notes                  String?               @db.Text
+  createdAt              DateTime              @default(now()) @map("created_at")
+  updatedAt              DateTime              @updatedAt @map("updated_at")
+  subsidiary             Subsidiary            @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  treasuryAccount        TreasuryAccount       @relation(fields: [treasuryAccountId], references: [id], onDelete: Restrict)
+  financialTransaction   FinancialTransaction? @relation(fields: [financialTransactionId], references: [id], onDelete: SetNull)
+  payrollRecords         PayrollRecord[]
+
+  @@index([subsidiaryId, payrollPeriod])
+  @@index([status])
+  @@map("payroll_payment_batches")
 }

@@ -107,6 +107,13 @@ export class SubsidiaryService {
       expenseBoxUnitLimit?: number | null;
       expenseBoxImprestCeiling?: number | null;
       safeMakerCheckerThreshold?: number | null;
+      latitude?: number | null;
+      longitude?: number | null;
+      geofenceRadius?: number;
+      attendanceRequirePin?: boolean;
+      attendanceRequireGeofence?: boolean;
+      attendanceStartTime?: string;
+      lateToleranceMinutes?: number;
     },
     currentUser: {
       id: string;
@@ -161,6 +168,13 @@ export class SubsidiaryService {
         expenseBoxUnitLimit: data.expenseBoxUnitLimit ?? null,
         expenseBoxImprestCeiling: data.expenseBoxImprestCeiling ?? null,
         safeMakerCheckerThreshold: data.safeMakerCheckerThreshold ?? null,
+        latitude: data.latitude ?? null,
+        longitude: data.longitude ?? null,
+        geofenceRadius: data.geofenceRadius ?? 100,
+        attendanceRequirePin: data.attendanceRequirePin ?? false,
+        attendanceRequireGeofence: data.attendanceRequireGeofence ?? true,
+        attendanceStartTime: data.attendanceStartTime ?? '08:30',
+        lateToleranceMinutes: data.lateToleranceMinutes ?? 0,
       },
     });
 
@@ -199,6 +213,13 @@ export class SubsidiaryService {
         subsidiary.safeMakerCheckerThreshold != null
           ? Number(subsidiary.safeMakerCheckerThreshold)
           : null,
+      latitude: subsidiary.latitude,
+      longitude: subsidiary.longitude,
+      geofenceRadius: subsidiary.geofenceRadius,
+      attendanceRequirePin: subsidiary.attendanceRequirePin,
+      attendanceRequireGeofence: subsidiary.attendanceRequireGeofence,
+      attendanceStartTime: subsidiary.attendanceStartTime,
+      lateToleranceMinutes: subsidiary.lateToleranceMinutes,
     };
   }
 
@@ -224,6 +245,13 @@ export class SubsidiaryService {
       expenseBoxUnitLimit?: number | null;
       expenseBoxImprestCeiling?: number | null;
       safeMakerCheckerThreshold?: number | null;
+      latitude?: number | null;
+      longitude?: number | null;
+      geofenceRadius?: number;
+      attendanceRequirePin?: boolean;
+      attendanceRequireGeofence?: boolean;
+      attendanceStartTime?: string;
+      lateToleranceMinutes?: number;
     },
     currentUser: {
       id: string;
@@ -325,6 +353,13 @@ export class SubsidiaryService {
         updatedSubsidiary.safeMakerCheckerThreshold != null
           ? Number(updatedSubsidiary.safeMakerCheckerThreshold)
           : null,
+      latitude: updatedSubsidiary.latitude,
+      longitude: updatedSubsidiary.longitude,
+      geofenceRadius: updatedSubsidiary.geofenceRadius,
+      attendanceRequirePin: updatedSubsidiary.attendanceRequirePin,
+      attendanceRequireGeofence: updatedSubsidiary.attendanceRequireGeofence,
+      attendanceStartTime: updatedSubsidiary.attendanceStartTime,
+      lateToleranceMinutes: updatedSubsidiary.lateToleranceMinutes,
     };
   }
 
