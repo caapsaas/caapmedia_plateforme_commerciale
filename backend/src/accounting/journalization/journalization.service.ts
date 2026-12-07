@@ -61,6 +61,7 @@ export interface JournalizationContext {
   thirdParty?: ThirdPartyRef; // client/fournisseur, reporté sur les lignes 411/401
   bankAccountCode?: string; // sous-compte 5211NN de la banque source
   destinationBankAccountCode?: string; // sous-compte 5211NN de la banque destination (virement)
+  treasuryAccountId?: string; // compte payeur choisi (déclaration, charge soldée par déclaration)
 }
 
 export interface PayrollBreakdown {
@@ -331,6 +332,13 @@ export class JournalizationService {
   private async loadBankAccounts(
     ctx: JournalizationContext,
   ): Promise<JournalizationContext> {
+    if (ctx.treasuryAccountId) {
+      const code = await ensureBankLedgerAccount(
+        this.prisma,
+        ctx.treasuryAccountId,
+      );
+      return { ...ctx, bankAccountCode: code ?? undefined };
+    }
     if (!TREASURY_BACKED_SOURCES.includes(ctx.sourceType)) return ctx;
     const transaction = await this.prisma.financialTransaction.findUnique({
       where: { id: ctx.sourceId },
@@ -884,7 +892,16 @@ export class JournalizationService {
             `Type de charge de paie inconnu : ${ctx.chargeType}.`,
           );
         }
-        const isCash = ctx.chargeType === 'SALAIRE_ESPECE';
+        // Payée par déclaration : le compte choisi fait foi ; sinon, ancien
+        // comportement (espèces pour SALAIRE_ESPECE, banque pour le reste).
+        const isCash = ctx.accountType
+          ? isCashFamily
+          : ctx.chargeType === 'SALAIRE_ESPECE';
+        const paymentAccount = ctx.accountType
+          ? treasuryAccount
+          : isCash
+            ? mappings['CASH_ACCOUNT'] || '571000'
+            : mappings['BANK_ACCOUNT'] || '521000';
         return {
           journalCode: isCash ? 'JC' : 'JB',
           lines: [
@@ -895,9 +912,7 @@ export class JournalizationService {
               creditAmount: 0,
             },
             {
-              accountNumber: isCash
-                ? mappings['CASH_ACCOUNT'] || '571000'
-                : mappings['BANK_ACCOUNT'] || '521000',
+              accountNumber: paymentAccount,
               description: 'Paiement',
               debitAmount: 0,
               creditAmount: amount,

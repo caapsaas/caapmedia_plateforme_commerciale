@@ -65,6 +65,8 @@ export interface AccountingOutboxPayload {
   originalSourceId?: string;
   /** Client ou fournisseur de l'opération, reporté sur les lignes 411/401. */
   thirdParty?: ThirdPartyRef;
+  /** Compte de trésorerie payeur, quand l'opération n'est pas une transaction financière. */
+  treasuryAccountId?: string;
 }
 
 export interface ThirdPartyRef {

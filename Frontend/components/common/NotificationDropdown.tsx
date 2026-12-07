@@ -79,7 +79,7 @@ const NotificationDropdown: React.FC = () => {
             {unreadCount > 0 && (
               <button
                 onClick={() => markAllAsRead()}
-                className="text-xs text-[#c6e911] font-medium hover:underline"
+                className="text-xs text-[var(--brand-text)] font-semibold hover:underline"
               >
                 {t('notifications.markAllAsRead')}
               </button>

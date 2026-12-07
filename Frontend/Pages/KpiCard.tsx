@@ -8,7 +8,7 @@ const KpiCard: React.FC<Kpi> = ({ titleKey, value, change, changeType, icon }) =
   const changeBgColor = changeType === 'increase' ? 'bg-green-100' : 'bg-red-100';
 
   return (
-    <div className="bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs hover:border-[var(--border-strong)] hover:shadow-sm transition-all duration-200 flex flex-col justify-between gap-3">
+    <div className="bg-white p-5 rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs hover:border-[var(--border-strong)] hover:shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col justify-between gap-3">
       <div className="flex justify-between items-start gap-3">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t(titleKey)}</h4>
         {icon}

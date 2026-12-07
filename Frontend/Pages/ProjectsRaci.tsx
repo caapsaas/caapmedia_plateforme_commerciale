@@ -325,7 +325,7 @@ const ProjectsRaci: React.FC = () => {
                     key={project.id}
                     type="button"
                     onClick={() => setSelectedProjectId(project.id)}
-                    className={`w-full text-left rounded-[var(--radius-lg)] border p-4 transition-all ${
+                    className={`w-full text-left rounded-[var(--radius-lg)] border p-4 transition-[border-color,box-shadow] duration-150 ${
                       active
                         ? 'bg-white border-slate-900 ring-1 ring-slate-900 shadow-xs'
                         : 'bg-white border-[var(--border)] hover:border-slate-300'

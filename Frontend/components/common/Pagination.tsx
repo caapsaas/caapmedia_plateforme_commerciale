@@ -33,8 +33,8 @@ const Pagination: React.FC<PaginationProps> = ({ meta, onPageChange, className =
           type="button"
           aria-current={i === page ? "page" : undefined}
           onClick={() => onPageChange(i)}
-          className={`w-10 h-10 flex items-center justify-center rounded-md transition-all duration-200 font-medium ${
-            i === page ? 'bg-[#adc40f] text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'
+          className={`w-9 h-9 flex items-center justify-center rounded-[var(--radius-sm)] transition-[background-color,color,transform] duration-120 ease-[var(--ease-out-ui)] active:scale-[0.96] font-medium tabular-nums ${
+            i === page ? 'bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           {i}
@@ -60,7 +60,7 @@ const Pagination: React.FC<PaginationProps> = ({ meta, onPageChange, className =
           aria-label={t('common.previous')}
           onClick={() => onPageChange(page - 1)}
           disabled={!hasPreviousPage}
-          className={`px-3 py-2 rounded-md transition-all duration-200 flex items-center space-x-1 font-medium ${
+          className={`h-9 px-3 rounded-[var(--radius-sm)] transition-[background-color,color,transform] duration-120 ease-[var(--ease-out-ui)] active:scale-[0.97] flex items-center space-x-1 font-medium ${
             hasPreviousPage ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 cursor-not-allowed'
           }`}
         >
@@ -75,7 +75,7 @@ const Pagination: React.FC<PaginationProps> = ({ meta, onPageChange, className =
           aria-label={t('common.next')}
           onClick={() => onPageChange(page + 1)}
           disabled={!hasNextPage}
-          className={`px-3 py-2 rounded-md transition-all duration-200 flex items-center space-x-1 font-medium ${
+          className={`h-9 px-3 rounded-[var(--radius-sm)] transition-[background-color,color,transform] duration-120 ease-[var(--ease-out-ui)] active:scale-[0.97] flex items-center space-x-1 font-medium ${
             hasNextPage ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 cursor-not-allowed'
           }`}
         >

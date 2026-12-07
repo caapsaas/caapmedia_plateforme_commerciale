@@ -175,7 +175,7 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
             </div>
 
             {proforma.notes && (
-              <div className="mb-5 rounded-r-lg border-l-4 border-[#c6e911] bg-lime-50/70 px-4 py-3">
+              <div className="mb-5 rounded-lg border border-[#c6e911]/60 bg-[var(--brand-soft)] px-4 py-3">
                 <h4 className="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                   {t('proforma.template.notes')}
                 </h4>

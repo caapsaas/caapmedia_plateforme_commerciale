@@ -179,7 +179,7 @@ const BonDeLivraison: React.FC<BonDeLivraisonProps> = ({ order, subsidiary, init
                 <div className="p-6 bg-slate-50 border-t-2 border-slate-200 flex justify-end items-center space-x-3 flex-shrink-0">
                     <button
                         onClick={handleExportPdf}
-                        className="flex items-center space-x-2 px-5 py-2.5 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition-all shadow-md hover:shadow-lg"
+                        className="flex items-center space-x-2 px-5 py-2.5 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition-colors shadow-md hover:shadow-lg"
                     >
                         <IconPdf className="h-5 w-5"/>
                         <span>{t('bonDeLivraison.exportPdf')}</span>
@@ -187,14 +187,14 @@ const BonDeLivraison: React.FC<BonDeLivraisonProps> = ({ order, subsidiary, init
                     <button
                         onClick={handlePrint}
                         disabled={isBusy}
-                        className="flex items-center space-x-2 px-5 py-2.5 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-all shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                        className="flex items-center space-x-2 px-5 py-2.5 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         <IconPrint className="h-5 w-5"/>
                         <span>{isBusy ? '...' : t('bonDeLivraison.print')}</span>
                     </button>
                     <button
                         onClick={onClose}
-                        className="px-7 py-2.5 bg-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-400 transition-all"
+                        className="px-7 py-2.5 bg-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-400 transition-colors"
                     >
                         {t('common.close')}
                     </button>

@@ -18,6 +18,7 @@ import {
 import { getTreasuryAccounts } from '../../services/apiFinance/apiTreasury';
 import { useToast } from '../../context/ToastContext';
 import { Badge, Button, DataTable, ErpSelect } from '../ui';
+import TableSkeleton from '../ui/TableSkeleton';
 import type { DataTableColumn } from '../ui';
 
 const BANK_ACCOUNT_TYPE = 'BANQUE';
@@ -32,7 +33,8 @@ const errorMessage = (e: unknown) =>
 /** Montant vu de la banque : un débit 521 est une entrée d'argent, comme un montant positif du relevé. */
 const bookAmount = (line: BookLine) => Number(line.debitAmount) - Number(line.creditAmount);
 
-const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none';
+const inputClass =
+  'h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white px-3 text-sm text-slate-800 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40';
 const labelClass = 'mb-1 block text-xs font-medium text-slate-600';
 
 const BankReconciliationView: React.FC = () => {
@@ -73,12 +75,16 @@ const ReconciliationList: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen
           <h3 className="text-xl font-bold text-slate-800">Rapprochement bancaire</h3>
           <p className="text-sm text-slate-500">Pointez chaque ligne du relevé avec l'écriture du compte 52 correspondante.</p>
         </div>
-        <Button variant="brand" onClick={() => setIsCreating(true)}>
+        <Button variant="brand" onClick={() => setIsCreating((v) => !v)}>
           <Plus className="mr-1.5 h-4 w-4" />
           Nouveau rapprochement
         </Button>
       </div>
-      {isCreating && <CreateForm onCancel={() => setIsCreating(false)} onCreated={onOpen} />}
+      <div className="erp-expandable" data-open={isCreating ? 'true' : 'false'}>
+        <div className="erp-expandable-inner">
+          <CreateForm onCancel={() => setIsCreating(false)} onCreated={onOpen} />
+        </div>
+      </div>
       <DataTable
         data={reconciliations}
         columns={columns}
@@ -203,7 +209,17 @@ const Workspace: React.FC<{ reconciliationId: string; onBack: () => void }> = ({
     onError,
   });
 
-  if (isLoading || !workspace) return <div className="py-16 text-center text-sm text-slate-400">Chargement…</div>;
+  if (isLoading || !workspace) {
+    return (
+      <div className="bg-white border border-[var(--border)] rounded-[var(--radius-md)] overflow-hidden">
+        <table className="w-full">
+          <tbody>
+            <TableSkeleton rows={6} columns={4} />
+          </tbody>
+        </table>
+      </div>
+    );
+  }
 
   const { reconciliation, statementLines, unmatchedBookLines, summary } = workspace;
   const isDraft = reconciliation.status === 'DRAFT';
@@ -382,7 +398,7 @@ const StatementTable: React.FC<{
     {
       key: 'select',
       header: '',
-      width: '40px',
+      width: '44px',
       render: (l) =>
         isDraft && !l.matchedLines.length ? (
           <input
@@ -390,12 +406,13 @@ const StatementTable: React.FC<{
             name="statement-line"
             aria-label={`Choisir ${l.label}`}
             checked={selectedId === l.id}
+            onClick={(e) => e.stopPropagation()}
             onChange={() => onSelect(l.id)}
-            className="h-4 w-4"
+            className="h-4 w-4 accent-[#65A30D] cursor-pointer"
           />
         ) : null,
     },
-    { key: 'date', header: 'Date', render: (l) => fmtDate(l.operationDate) },
+    { key: 'date', header: 'Date', render: (l) => <span className="tabular-nums">{fmtDate(l.operationDate)}</span> },
     { key: 'label', header: 'Libellé', render: (l) => l.label },
     { key: 'amount', header: 'Montant', numeric: true, align: 'right', render: (l) => fmt(l.amount) },
     {
@@ -403,7 +420,7 @@ const StatementTable: React.FC<{
       header: '',
       align: 'right',
       render: (l) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           {l.matchedLines.length > 0 && <Badge variant="success" size="sm">Pointée</Badge>}
           {isDraft && l.matchedLines.length > 0 && (
             <Button variant="ghost" size="sm" aria-label="Dépointer" onClick={() => onUnmatch(l.id)}>
@@ -424,6 +441,7 @@ const StatementTable: React.FC<{
       data={lines}
       columns={columns}
       keyExtractor={(l) => l.id}
+      onRowClick={isDraft ? (l) => { if (!l.matchedLines.length) onSelect(l.id); } : undefined}
       emptyTitle="Relevé vide"
       emptyDescription="Saisissez les lignes du relevé ci-dessus."
     />
@@ -440,19 +458,20 @@ const BookTable: React.FC<{
     {
       key: 'select',
       header: '',
-      width: '40px',
+      width: '44px',
       render: (l) =>
         isDraft ? (
           <input
             type="checkbox"
             aria-label={`Sélectionner ${l.description}`}
             checked={selectedIds.has(l.id)}
+            onClick={(e) => e.stopPropagation()}
             onChange={() => onToggle(l.id)}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-slate-300 accent-[#65A30D] cursor-pointer"
           />
         ) : null,
     },
-    { key: 'date', header: 'Date', render: (l) => fmtDate(l.journalEntry.entryDate) },
+    { key: 'date', header: 'Date', render: (l) => <span className="tabular-nums">{fmtDate(l.journalEntry.entryDate)}</span> },
     { key: 'label', header: 'Libellé', render: (l) => l.description || l.journalEntry.description },
     { key: 'amount', header: 'Montant', numeric: true, align: 'right', render: (l) => fmt(bookAmount(l)) },
   ];
@@ -461,6 +480,7 @@ const BookTable: React.FC<{
       data={lines}
       columns={columns}
       keyExtractor={(l) => l.id}
+      onRowClick={isDraft ? (l) => onToggle(l.id) : undefined}
       emptyTitle="Tout est pointé"
       emptyDescription="Aucune écriture du compte bancaire n'attend de rapprochement."
     />

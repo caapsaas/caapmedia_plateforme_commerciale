@@ -119,25 +119,30 @@ const PaySupplierDebtModal: React.FC<PaySupplierDebtModalProps> = ({
   if (!isOpen || !debtId) return null;
 
   return (
-    <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pay-supplier-debt-title"
+    >
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md animate-modal-in" onClick={(e) => e.stopPropagation()}>
         <form onSubmit={handleSubmit}>
-          <div className="p-6 border-b">
-            <h3 className="text-lg font-bold text-slate-900">{t('supplierDebts.payModal.title')}</h3>
+          <div className="p-6 border-b border-slate-200">
+            <h3 id="pay-supplier-debt-title" className="text-lg font-bold text-slate-900">{t('supplierDebts.payModal.title')}</h3>
             <p className="text-sm text-slate-500">{supplierName} — {reference}</p>
           </div>
           <div className="p-6 space-y-4">
             <div className="p-4 bg-slate-100 rounded-lg text-center">
               <p className="text-sm text-slate-600">{t('purchasing.paymentModal.totalAmount')}</p>
-              <p className="text-2xl font-bold">{formatCurrency(totalAmount)}</p>
+              <p className="text-2xl font-bold tabular-nums">{formatCurrency(totalAmount)}</p>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-slate-500">{t('purchasing.paymentModal.amountPaid')}</span>
-              <span className="font-semibold text-green-600">{formatCurrency(amountPaid)}</span>
+              <span className="font-semibold text-green-600 tabular-nums">{formatCurrency(amountPaid)}</span>
             </div>
             <div className="flex justify-between text-sm font-bold">
               <span className="text-slate-600">{t('purchasing.paymentModal.remainingBalance')}</span>
-              <span className="text-red-600">{formatCurrency(remainingAmount)}</span>
+              <span className="text-red-600 tabular-nums">{formatCurrency(remainingAmount)}</span>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700">{t('supplierDebts.payModal.account')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
@@ -178,12 +183,12 @@ const PaySupplierDebtModal: React.FC<PaySupplierDebtModalProps> = ({
                 max={remainingAmount}
                 min="0"
                 required
-                className="mt-1 block w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
+                className="mt-1 block w-full h-9 border-slate-300 rounded-md shadow-sm px-3 border tabular-nums focus:outline-none focus:ring-1 focus:border-[#c6e911] focus:ring-[#c6e911] sm:text-sm"
               />
             </div>
           </div>
-          <div className="px-6 py-4 bg-slate-50 flex justify-end space-x-3 rounded-b-lg">
-            <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-200 text-slate-800 rounded-md hover:bg-slate-300 transition-colors">
+          <div className="px-6 py-4 bg-slate-50 flex justify-end space-x-3 rounded-b-xl">
+            <button type="button" onClick={onClose} className="h-9 px-4 bg-slate-200 text-slate-800 text-sm font-medium rounded-[var(--radius-sm)] hover:bg-slate-300 transition-colors">
               {t('common.cancel')}
             </button>
             <button

@@ -44,29 +44,29 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             aria-labelledby={embedded ? undefined : 'confirmation-title'}
         >
             <div
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all animate-in fade-in zoom-in-95"
+                className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-modal-in"
                 onClick={e => e.stopPropagation()}
             >
                 {/* Header with Icon */}
-                <div className={`px-6 py-8 ${isDangerous ? 'bg-gradient-to-r from-red-50 to-red-100/50' : 'bg-gradient-to-r from-blue-50 to-blue-100/50'} border-b border-slate-200`}>
+                <div className={`px-6 py-7 ${isDangerous ? 'bg-red-50/80' : 'bg-slate-50'} border-b border-slate-200`}>
                     <div className="flex items-start justify-between">
                         <div className="flex items-start gap-4 flex-1">
-                            <div className={`flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center ${isDangerous ? 'bg-red-100' : 'bg-blue-100'}`}>
-                                <AlertTriangle size={24} color={isDangerous ? '#dc2626' : '#2563eb'} />
+                            <div className={`flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center ${isDangerous ? 'bg-red-100' : 'bg-blue-100'}`}>
+                                <AlertTriangle size={22} color={isDangerous ? '#dc2626' : '#2563eb'} />
                             </div>
                             <div className="flex-1">
-                                <h3 id={embedded ? undefined : 'confirmation-title'} className="text-xl font-bold text-slate-900">{title}</h3>
-                                <p className="mt-2 text-sm text-slate-600 leading-relaxed">{message}</p>
+                                <h3 id={embedded ? undefined : 'confirmation-title'} className="text-lg font-bold text-slate-900">{title}</h3>
+                                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{message}</p>
                                 {children}
                             </div>
                         </div>
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-shrink-0 text-slate-400 hover:text-slate-600 transition-colors ml-2"
+                            className="flex-shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/80 hover:text-slate-700 transition-colors ml-2"
                             aria-label={t('common.close')}
                         >
-                            <X size={20} />
+                            <X size={18} />
                         </button>
                     </div>
                 </div>

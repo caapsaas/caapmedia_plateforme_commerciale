@@ -431,14 +431,14 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
             <CollapsibleSection title={t('hr.details.performanceReviews')} icon={Shield} defaultOpen={true}>
               <div className="space-y-2">
                 {employeeData.performanceReviews.map((review, index) => (
-                  <div key={index} className="p-4 bg-gradient-to-r from-purple-50 to-purple-100/50 border border-purple-200 rounded-lg">
+                  <div key={index} className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
                     <div className="flex items-start justify-between mb-2">
                       <div>
-                        <p className="text-xs font-bold text-purple-700 uppercase tracking-wide">{t('hr.details.reviewer')}</p>
+                        <p className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t('hr.details.reviewer')}</p>
                         <p className="text-sm font-semibold text-slate-900 mt-1">{review.reviewer}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs font-bold text-purple-700 uppercase tracking-wide">{t('hr.details.rating')}</p>
+                        <p className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t('hr.details.rating')}</p>
                         <div className="flex gap-1 mt-1 justify-end">
                           {Array.from({ length: 5 }).map((_, i) => (
                             <span

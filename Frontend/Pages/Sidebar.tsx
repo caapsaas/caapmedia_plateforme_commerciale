@@ -557,7 +557,7 @@ const Sidebar: React.FC = () => {
             <img
               src="/CaapMedia.png"
               alt="CaapMedia Logo"
-              className={`rounded-lg object-cover shrink-0 transition-all duration-200 ${isSidebarCollapsed ? 'h-9 w-9' : 'h-9 w-9'}`}
+              className="rounded-lg object-cover shrink-0 h-9 w-9 transition-transform duration-150"
             />
             {!isSidebarCollapsed && (
               <div className="min-w-0">

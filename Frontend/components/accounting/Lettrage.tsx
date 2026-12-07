@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2 } from 'lucide-react';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../services/apiAccounting/apiLettrage';
 import { useToast } from '../../context/ToastContext';
 import Pagination from '../common/Pagination';
-import { Button, DataTable } from '../ui';
+import { Button, DataTable, TabBar } from '../ui';
 import type { DataTableColumn } from '../ui';
 
 const PAGE_SIZE = 50;
@@ -32,34 +32,6 @@ const errorMessage = (e: unknown) =>
 
 const lineBalance = (line: OpenItemLine) => Number(line.debitAmount) - Number(line.creditAmount);
 
-const SegmentedControl = <T extends string>({
-  value,
-  options,
-  onChange,
-  label,
-}: {
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-  label: string;
-}) => (
-  <div role="group" aria-label={label} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-    {options.map((option) => (
-      <button
-        key={option.value}
-        type="button"
-        aria-pressed={value === option.value}
-        onClick={() => onChange(option.value)}
-        className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-          value === option.value ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'
-        }`}
-      >
-        {option.label}
-      </button>
-    ))}
-  </div>
-);
-
 const Lettrage: React.FC = () => {
   const [prefix, setPrefix] = useState<LettrageAccountPrefix>('411');
   const [view, setView] = useState<View>('open-items');
@@ -73,13 +45,17 @@ const Lettrage: React.FC = () => {
             Rapprochez factures et règlements d'un même compte ; la balance âgée montre ce qui reste dû.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <SegmentedControl label="Comptes" value={prefix} options={PREFIXES} onChange={setPrefix} />
-          <SegmentedControl<View>
-            label="Vue"
-            value={view}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <TabBar<LettrageAccountPrefix>
+            active={prefix}
+            onChange={setPrefix}
+            tabs={PREFIXES}
+          />
+          <TabBar<View>
+            variant="underline"
+            active={view}
             onChange={setView}
-            options={[
+            tabs={[
               { value: 'open-items', label: 'À lettrer' },
               { value: 'aged-balance', label: 'Balance âgée' },
             ]}
@@ -96,6 +72,13 @@ const OpenItems: React.FC<{ prefix: LettrageAccountPrefix }> = ({ prefix }) => {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Map<string, OpenItemLine>>(new Map());
+  const [justLettered, setJustLettered] = useState(false);
+
+  useEffect(() => {
+    if (!justLettered) return;
+    const id = window.setTimeout(() => setJustLettered(false), 900);
+    return () => window.clearTimeout(id);
+  }, [justLettered]);
 
   const { data, isLoading } = useQuery({
     queryKey: ['lettrage-open-items', prefix, page],
@@ -111,28 +94,31 @@ const OpenItems: React.FC<{ prefix: LettrageAccountPrefix }> = ({ prefix }) => {
     mutationFn: () => letterLines(selection.map((line) => line.id)),
     onSuccess: (result) => {
       toast.success(`Lettrage ${result.lettrageCode} : ${result.lineCount} lignes rapprochées.`);
+      setJustLettered(true);
       setSelected(new Map());
-      queryClient.invalidateQueries({ queryKey: ['lettrage-open-items'] });
-      queryClient.invalidateQueries({ queryKey: ['lettrage-aged-balance'] });
+      void queryClient.invalidateQueries({ queryKey: ['lettrage-open-items'] });
+      void queryClient.invalidateQueries({ queryKey: ['lettrage-aged-balance'] });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
 
-  const toggle = (line: OpenItemLine) =>
+  const toggle = (line: OpenItemLine) => {
+    const otherAccount = Boolean(selectedAccountId) && line.accountId !== selectedAccountId && !selected.has(line.id);
+    if (otherAccount) return;
     setSelected((current) => {
       const next = new Map(current);
       if (next.has(line.id)) next.delete(line.id);
       else next.set(line.id, line);
       return next;
     });
+  };
 
   const columns: DataTableColumn<OpenItemLine>[] = [
     {
       key: 'select',
       header: '',
-      width: '40px',
+      width: '44px',
       render: (line) => {
-        // Un lettrage ne rapproche que des lignes d'un même compte.
         const otherAccount = Boolean(selectedAccountId) && line.accountId !== selectedAccountId;
         return (
           <input
@@ -140,14 +126,15 @@ const OpenItems: React.FC<{ prefix: LettrageAccountPrefix }> = ({ prefix }) => {
             aria-label={`Sélectionner ${line.description}`}
             checked={selected.has(line.id)}
             disabled={otherAccount}
+            onClick={(e) => e.stopPropagation()}
             onChange={() => toggle(line)}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-slate-300 accent-[#65A30D] cursor-pointer"
           />
         );
       },
     },
-    { key: 'date', header: 'Date', render: (l) => new Date(l.journalEntry.entryDate).toLocaleDateString('fr-FR') },
-    { key: 'piece', header: 'Pièce', render: (l) => l.journalEntry.sequentialNumber ?? '—' },
+    { key: 'date', header: 'Date', render: (l) => <span className="tabular-nums">{new Date(l.journalEntry.entryDate).toLocaleDateString('fr-FR')}</span> },
+    { key: 'piece', header: 'Pièce', render: (l) => <span className="font-mono text-xs">{l.journalEntry.sequentialNumber ?? '—'}</span> },
     { key: 'account', header: 'Compte', render: (l) => `${l.account.accountNumber} ${l.account.accountName}` },
     { key: 'label', header: 'Libellé', render: (l) => l.description || l.journalEntry.description },
     { key: 'debit', header: 'Débit', numeric: true, align: 'right', render: (l) => (Number(l.debitAmount) ? fmt(l.debitAmount) : '') },
@@ -159,21 +146,36 @@ const OpenItems: React.FC<{ prefix: LettrageAccountPrefix }> = ({ prefix }) => {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-slate-600">
+      <div
+        className={`flex flex-col gap-2 rounded-[var(--radius-md)] border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between transition-colors ${
+          justLettered
+            ? 'border-emerald-300 bg-emerald-50 animate-confirm-pulse'
+            : canLetter
+              ? 'border-[#D9F19C] bg-[#F4FCE3]/60'
+              : 'border-[var(--border)] bg-slate-50'
+        }`}
+      >
+        <span className="text-slate-600 tabular-nums">
           {selection.length} ligne(s) sélectionnée(s) — écart{' '}
-          <span className={`font-semibold ${canLetter || !selection.length ? 'text-slate-800' : 'text-red-600'}`}>
+          <span className={`font-semibold ${canLetter || !selection.length ? 'text-slate-900' : 'text-red-600'}`}>
             {fmt(selectionBalance)} FCFA
           </span>
         </span>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           {selection.length > 0 && (
             <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
               Vider la sélection
             </Button>
           )}
-          <Button variant="brand" size="sm" onClick={() => letterMutation.mutate()} disabled={!canLetter || letterMutation.isPending}>
-            <Link2 className="mr-1.5 h-4 w-4" />
+          <Button
+            variant="brand"
+            size="sm"
+            confirmed={justLettered}
+            isLoading={letterMutation.isPending}
+            leftIcon={<Link2 className="h-4 w-4" />}
+            onClick={() => letterMutation.mutate()}
+            disabled={!canLetter || letterMutation.isPending}
+          >
             Lettrer
           </Button>
         </div>
@@ -183,6 +185,7 @@ const OpenItems: React.FC<{ prefix: LettrageAccountPrefix }> = ({ prefix }) => {
         columns={columns}
         keyExtractor={(l) => l.id}
         isLoading={isLoading}
+        onRowClick={toggle}
         emptyTitle="Rien à lettrer"
         emptyDescription="Toutes les écritures de ces comptes sont rapprochées."
       />
@@ -244,7 +247,7 @@ const AgedBalance: React.FC<{ prefix: LettrageAccountPrefix }> = ({ prefix }) =>
         emptyDescription="Aucune créance ni dette non lettrée à ce jour."
       />
       {rows.length > 0 && (
-        <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-4 text-sm sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-white p-4 text-sm tabular-nums sm:grid-cols-5">
           <span className="text-slate-500">0 – 30 j : <strong className="text-slate-800">{amount(totals.notDue)}</strong></span>
           <span className="text-slate-500">31 – 60 j : <strong className="text-slate-800">{amount(totals.days31to60)}</strong></span>
           <span className="text-slate-500">61 – 90 j : <strong className="text-slate-800">{amount(totals.days61to90)}</strong></span>

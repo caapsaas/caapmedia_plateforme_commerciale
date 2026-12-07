@@ -19,6 +19,7 @@ import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
+import { Button, TabBar } from '../ui';
 
 interface AccountingSettingsProps {
   fiscalPeriods: FiscalYear[];
@@ -431,11 +432,21 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
 
       {isCreateModalOpen && (
         <div className="fixed inset-0 modal-backdrop flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-slate-800">Nouvel exercice fiscal</h2>
-              <button onClick={() => setIsCreateModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-                <X className="w-5 h-5 text-slate-500" />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Nouvel exercice fiscal"
+            className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xl w-full max-w-md animate-modal-in"
+          >
+            <div className="border-b border-[var(--border)] px-6 py-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">Nouvel exercice fiscal</h2>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setIsCreateModalOpen(false)}
+                className="h-9 w-9 inline-flex items-center justify-center hover:bg-slate-100 rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4 text-slate-500" />
               </button>
             </div>
             <div className="p-6 space-y-4">
@@ -445,7 +456,7 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
                   type="text" value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   placeholder="Ex: Exercice 2026"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-transparent outline-none"
+                  className="h-9 w-full px-3 border border-[var(--border-strong)] rounded-[var(--radius-sm)] text-sm focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400 outline-none"
                 />
               </div>
               <div>
@@ -453,7 +464,7 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
                 <input
                   type="date" value={form.startDate}
                   onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-transparent outline-none"
+                  className="h-9 w-full px-3 border border-[var(--border-strong)] rounded-[var(--radius-sm)] text-sm focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400 outline-none"
                 />
               </div>
               <div>
@@ -461,19 +472,20 @@ const PeriodsTab: React.FC<{ periods: FiscalYear[]; canModify: boolean }> = ({ p
                 <input
                   type="date" value={form.endDate}
                   onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-transparent outline-none"
+                  className="h-9 w-full px-3 border border-[var(--border-strong)] rounded-[var(--radius-sm)] text-sm focus:ring-2 focus:ring-[#c6e911]/40 focus:border-slate-400 outline-none"
                 />
               </div>
             </div>
-            <div className="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
-              <button onClick={() => setIsCreateModalOpen(false)} className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800">Annuler</button>
-              <button
+            <div className="px-6 py-4 border-t border-[var(--border)] flex justify-end gap-2.5">
+              <Button variant="ghost" onClick={() => setIsCreateModalOpen(false)}>Annuler</Button>
+              <Button
+                variant="brand"
+                isLoading={createMutation.isPending}
                 onClick={() => createMutation.mutate(form)}
                 disabled={createMutation.isPending || !form.name || !form.startDate || !form.endDate}
-                className="px-4 py-2 text-sm bg-[#c6e911] text-slate-800 font-semibold rounded-md hover:bg-[#b5d500] transition-colors disabled:opacity-50"
               >
-                {createMutation.isPending ? 'Création...' : 'Créer'}
-              </button>
+                Créer
+              </Button>
             </div>
           </div>
         </div>
@@ -494,33 +506,18 @@ const AccountingSettings: React.FC<AccountingSettingsProps> = ({ fiscalPeriods }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h3 className="text-xl font-bold text-slate-800 mb-1">Paramètres comptables</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-500">Mappings, journaux et exercices fiscaux.</p>
-      </div>
-
-      <div className="flex border-b border-slate-200">
-        <button
-          onClick={() => setActiveTab('mappings')}
-          className={`px-6 py-3 font-semibold text-sm transition-colors ${activeTab === 'mappings' ? 'text-[#6b8f00] border-b-2 border-[#c6e911]' : 'text-slate-600 hover:text-slate-800'}`}
-        >
-          Mappings comptables
-        </button>
-        <button
-          onClick={() => setActiveTab('journals')}
-          className={`px-6 py-3 font-semibold text-sm transition-colors ${activeTab === 'journals' ? 'text-[#6b8f00] border-b-2 border-[#c6e911]' : 'text-slate-600 hover:text-slate-800'}`}
-        >
-          Journaux
-        </button>
-        <button
-          onClick={() => setActiveTab('periods')}
-          className={`px-6 py-3 font-semibold text-sm transition-colors ${activeTab === 'periods' ? 'text-[#6b8f00] border-b-2 border-[#c6e911]' : 'text-slate-600 hover:text-slate-800'}`}
-        >
-          Exercices fiscaux
-        </button>
-        {!canModify && (
-          <div className="flex-1" />
-        )}
+        <TabBar<'mappings' | 'journals' | 'periods'>
+          variant="underline"
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { value: 'mappings', label: 'Mappings comptables' },
+            { value: 'journals', label: 'Journaux' },
+            { value: 'periods', label: 'Exercices fiscaux' },
+          ]}
+        />
       </div>
 
       {activeTab === 'mappings' && <MappingsTab canModify={canModify} />}

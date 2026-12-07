@@ -190,6 +190,7 @@ export class TaxDeclarationPaymentService {
         deductibleUsed: vat?.deductibleUsed ?? 0,
         penaltyAmount: payment.penalty,
         accountType: payment.treasury?.accountType,
+        treasuryAccountId: payment.treasury?.id,
         description: `Déclaration ${declaration.type} ${periodKey(declaration)}`,
         sourceId: declaration.id,
       },
@@ -201,7 +202,11 @@ export class TaxDeclarationPaymentService {
     tx: Tx,
     user: JwtUser,
     declaration: TaxDeclaration,
-    payment: { paidAt: Date; transactionId?: string },
+    payment: {
+      paidAt: Date;
+      transactionId?: string;
+      treasury?: TreasuryAccount;
+    },
   ): Promise<void> {
     const charges = await tx.payrollChargePayment.findMany({
       where: {
@@ -233,6 +238,8 @@ export class TaxDeclarationPaymentService {
           amount: remaining,
           description: `Paiement ${charge.chargeType} - ${charge.month}`,
           sourceId: charge.id,
+          accountType: payment.treasury?.accountType,
+          treasuryAccountId: payment.treasury?.id,
         },
       });
     }

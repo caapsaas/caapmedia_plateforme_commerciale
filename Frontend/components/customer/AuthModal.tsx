@@ -388,7 +388,7 @@ const AuthModal: React.FC<AuthModalProps> = ({
             aria-modal="true"
         >
             <div
-                className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl transition-all ${
+                className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-modal-in transition-[max-width] duration-200 ${
                     isWide ? 'max-w-xl' : 'max-w-md'
                 }`}
             >
@@ -418,7 +418,7 @@ const AuthModal: React.FC<AuthModalProps> = ({
                         onClick={onClose}
                         disabled={isBusy}
                         aria-label={t('common.close')}
-                        className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-50"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-50"
                     >
                         <X className="h-5 w-5" />
                     </button>
@@ -432,7 +432,7 @@ const AuthModal: React.FC<AuthModalProps> = ({
                             <button
                                 type="button"
                                 onClick={() => switchView('login')}
-                                className={`rounded-lg py-2 text-sm font-semibold transition-all ${
+                                className={`rounded-lg py-2 text-sm font-semibold transition-colors duration-150 ${
                                     view === 'login'
                                         ? 'bg-white text-slate-900 shadow-sm'
                                         : 'text-slate-600 hover:text-slate-900'
@@ -443,7 +443,7 @@ const AuthModal: React.FC<AuthModalProps> = ({
                             <button
                                 type="button"
                                 onClick={() => switchView('signup')}
-                                className={`rounded-lg py-2 text-sm font-semibold transition-all ${
+                                className={`rounded-lg py-2 text-sm font-semibold transition-colors duration-150 ${
                                     view === 'signup'
                                         ? 'bg-white text-slate-900 shadow-sm'
                                         : 'text-slate-600 hover:text-slate-900'

@@ -49,9 +49,9 @@ const ACCOUNT_THEME: Record<
   },
   [AccountType.COMPTE_PREFINANCEMENT]: {
     icon: <ShieldCheck className="h-4 w-4" />,
-    accentBar: 'from-violet-500 to-purple-500',
-    badgeBg: 'bg-violet-50 text-violet-700 border-violet-200',
-    iconBox: 'bg-violet-50 text-violet-600 border-violet-100',
+    accentBar: 'from-amber-500 to-lime-500',
+    badgeBg: 'bg-amber-50 text-amber-800 border-amber-200',
+    iconBox: 'bg-amber-50 text-amber-700 border-amber-100',
     dotColor: 'text-emerald-500',
     labelFallback: 'Préfinancement',
   },
@@ -101,7 +101,7 @@ const TreasuryVaultCard: React.FC<TreasuryVaultCardProps> = ({
             }
           : undefined
       }
-      className={`erp-vault-card group bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between ${
+      className={`erp-vault-card group bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:shadow-md transition-[border-color,box-shadow,transform] duration-150 flex flex-col justify-between ${
         onInspect ? 'cursor-pointer' : ''
       }`}
     >

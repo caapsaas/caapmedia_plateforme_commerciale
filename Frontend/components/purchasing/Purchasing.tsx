@@ -241,14 +241,16 @@ const Purchasing: React.FC = () => {
             {activeTab === 'orders' ? (
             <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs p-5 pt-0 space-y-4">
                 <button
+                    type="button"
                     onClick={() => setShowHistory(!showHistory)}
-                    className="w-full p-4 text-left flex justify-between items-center"
+                    className="w-full p-4 text-left flex justify-between items-center rounded-lg hover:bg-slate-50/80 transition-colors"
                 >
                     <h3 className="text-base font-semibold text-slate-900">{t('purchasing.historyTitle')}</h3>
-                    <IconChevronDown className={`h-6 w-6 transition-transform ${showHistory ? 'rotate-180' : ''}`} />
+                    <IconChevronDown className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${showHistory ? 'rotate-180' : ''}`} />
                 </button>
-                {showHistory && (
-                    <div className="p-6 pt-0">
+                <div className="erp-expandable" data-open={showHistory ? 'true' : 'false'}>
+                    <div className="erp-expandable-inner">
+                        <div className="p-6 pt-0">
                         {/* Filtres */}
                         <div className="bg-slate-50 rounded-lg px-4 my-6 py-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -366,16 +368,16 @@ const Purchasing: React.FC = () => {
                                             <table className="w-full text-[13px] text-left text-slate-700">
                                                 <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-[var(--border)]">
                                                     <tr>
-                                                        <th scope="col" className="px-3 py-3 bg-slate-50 whitespace-nowrap"></th>
-                                                        <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">Réf.</th>
-                                                        <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">{t('purchasing.supplier')}</th>
-                                                        {isSuperAdmin && <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">Filiale</th>}
-                                                        <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">{t('purchasing.orderDate')}</th>
-                                                        <th scope="col" className="px-4 py-3 bg-slate-50 whitespace-nowrap">Livraison prévue</th>
-                                                        <th scope="col" className="px-4 py-3 bg-slate-50 text-right whitespace-nowrap">{t('purchasing.total')}</th>
-                                                        <th scope="col" className="px-4 py-3 bg-slate-50 text-center whitespace-nowrap">{t('purchasing.status')}</th>
-                                                        <th scope="col" className="px-4 py-3 bg-slate-50 text-center whitespace-nowrap">{t('purchasing.paymentStatus.title')}</th>
-                                                        <th scope="col" className="sticky right-0 z-10 px-4 py-3 bg-slate-100 text-center whitespace-nowrap border-l border-slate-200 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.08)]">{t('common.actions')}</th>
+                                                        <th scope="col" className="px-1.5 py-3 bg-slate-50 w-7"></th>
+                                                        <th scope="col" className="px-2 py-3 bg-slate-50 whitespace-nowrap">Réf.</th>
+                                                        <th scope="col" className="px-2 py-3 bg-slate-50 whitespace-nowrap">{t('purchasing.supplier')}</th>
+                                                        {isSuperAdmin && <th scope="col" className="px-2 py-3 bg-slate-50 whitespace-nowrap">Filiale</th>}
+                                                        <th scope="col" className="px-2 py-3 bg-slate-50 whitespace-nowrap">{t('purchasing.orderDate')}</th>
+                                                        <th scope="col" className="px-2 py-3 bg-slate-50 whitespace-nowrap">Livraison</th>
+                                                        <th scope="col" className="px-2 py-3 bg-slate-50 text-right whitespace-nowrap">{t('purchasing.total')}</th>
+                                                        <th scope="col" className="px-2 py-3 bg-slate-50 text-center whitespace-nowrap">Réception</th>
+                                                        <th scope="col" className="px-2 py-3 bg-slate-50 text-center whitespace-nowrap">Paiement</th>
+                                                        <th scope="col" className="sticky right-0 z-10 px-2 py-3 bg-slate-100 text-center whitespace-nowrap border-l border-slate-200 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.08)]">{t('common.actions')}</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -386,40 +388,40 @@ const Purchasing: React.FC = () => {
                                                         return (
                                                             <React.Fragment key={po.id}>
                                                                 <tr
-                                                                    className="bg-white border-b hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                                                                    className="bg-white border-b hover:bg-slate-50 cursor-pointer"
                                                                     onClick={toggle}
                                                                 >
-                                                                    <td className="px-3 py-4 text-slate-400">
-                                                                        <svg className={`w-5 h-5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <td className="px-1.5 py-3 text-slate-400">
+                                                                        <svg className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                                                                         </svg>
                                                                     </td>
-                                                                    <td className="px-4 py-4 font-mono text-xs text-slate-500">
+                                                                    <td className="px-2 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
                                                                         #{po.id.slice(-8).toUpperCase()}
                                                                     </td>
-                                                                    <td className="px-4 py-4 font-semibold text-slate-800">{po.supplierName}</td>
+                                                                    <td className="px-2 py-3 font-semibold text-slate-800 max-w-[125px] truncate" title={po.supplierName}>{po.supplierName}</td>
                                                                     {isSuperAdmin && (
-                                                                        <td className="px-4 py-4 text-slate-500">
+                                                                        <td className="px-2 py-3 text-slate-500 max-w-[95px] truncate" title={po.subsidiary?.subsidiaryName ?? undefined}>
                                                                             {po.subsidiary?.subsidiaryName ?? '—'}
                                                                         </td>
                                                                     )}
-                                                                    <td className="px-4 py-4 text-slate-500">{fmtDate(po.orderDate)}</td>
-                                                                    <td className="px-4 py-4 text-slate-500">{fmtDate(po.expectedDeliveryDate)}</td>
-                                                                    <td className="px-4 py-4 text-right font-bold text-slate-800">
+                                                                    <td className="px-2 py-3 text-slate-500 tabular-nums whitespace-nowrap">{fmtDate(po.orderDate)}</td>
+                                                                    <td className="px-2 py-3 text-slate-500 tabular-nums whitespace-nowrap">{fmtDate(po.expectedDeliveryDate)}</td>
+                                                                    <td className="px-2 py-3 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
                                                                         {formatCurrency(po.totalAmount)}
                                                                     </td>
-                                                                    <td className="px-4 py-4 text-center">
-                                                                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${PO_STATUS_CLASS[po.status]}`}>
+                                                                    <td className="px-2 py-3 text-center whitespace-nowrap">
+                                                                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${PO_STATUS_CLASS[po.status]}`}>
                                                                             {PO_STATUS_LABELS[po.status]}
                                                                         </span>
                                                                     </td>
-                                                                    <td className="px-4 py-4 text-center">
-                                                                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${PAY_STATUS_CLASS[po.paymentStatus]}`}>
+                                                                    <td className="px-2 py-3 text-center whitespace-nowrap">
+                                                                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${PAY_STATUS_CLASS[po.paymentStatus]}`}>
                                                                             {PAY_STATUS_LABELS[po.paymentStatus]}
                                                                         </span>
                                                                     </td>
                                                                     <td
-                                                                        className="sticky right-0 z-10 px-4 py-4 text-center bg-white border-l border-slate-200 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.08)]"
+                                                                        className="sticky right-0 z-10 px-2 py-3 text-center bg-white border-l border-slate-200 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.08)]"
                                                                         onClick={e => e.stopPropagation()}
                                                                     >
                                                                         <div className="flex justify-center items-center gap-1">
@@ -524,20 +526,23 @@ const Purchasing: React.FC = () => {
                                 </div>
                             </div>
                         </div>
+                        </div>
                     </div>
-                )}
+                </div>
             </div>
             ) : (
             <div className="bg-white rounded-[var(--radius-md)] p-6 pt-0 space-y-4 border border-[var(--border)]">
                 <button
+                    type="button"
                     onClick={() => setShowHistory(!showHistory)}
-                    className="w-full p-4 text-left flex justify-between items-center"
+                    className="w-full p-4 text-left flex justify-between items-center rounded-lg hover:bg-slate-50/80 transition-colors"
                 >
                     <h3 className="text-base font-semibold text-slate-900">{t('purchasing.tabs.receipts')}</h3>
-                    <IconChevronDown className={`h-6 w-6 transition-transform ${showHistory ? 'rotate-180' : ''}`} />
+                    <IconChevronDown className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${showHistory ? 'rotate-180' : ''}`} />
                 </button>
-                {showHistory && (
-                    <div className="p-6 pt-0">
+                <div className="erp-expandable" data-open={showHistory ? 'true' : 'false'}>
+                    <div className="erp-expandable-inner">
+                        <div className="p-6 pt-0">
                         <div className="relative w-full max-w-full overflow-hidden">
                             <div className="w-full overflow-x-auto">
                                 <div className="min-w-max w-full">
@@ -602,8 +607,9 @@ const Purchasing: React.FC = () => {
                                 </div>
                             </div>
                         </div>
+                        </div>
                     </div>
-                )}
+                </div>
             </div>
             )}
 

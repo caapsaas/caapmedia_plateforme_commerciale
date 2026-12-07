@@ -81,7 +81,7 @@ export const DynamicQrDisplay: React.FC = () => {
                   min-height: 100vh;
                   margin: 0;
                   padding: 20px;
-                  font-family: Arial, sans-serif;
+                  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
                 }
                 .qr-container {
                   text-align: center;
@@ -131,7 +131,7 @@ export const DynamicQrDisplay: React.FC = () => {
   if (error) {
     return (
       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-        <div className="bg-red-50 border-l-4 border-red-500 rounded-lg p-4">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
           <p className="text-red-800">{error}</p>
           <button
             onClick={fetchQrData}

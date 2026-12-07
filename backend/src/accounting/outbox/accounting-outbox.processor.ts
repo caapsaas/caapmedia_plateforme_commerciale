@@ -271,6 +271,8 @@ export class AccountingOutboxProcessor {
     subsidiaryId: string,
   ): Promise<void> {
     const { userId, operationDate, amount, description, sourceId } = payload;
+    const { accountType, treasuryAccountId } =
+      payload as Partial<AccountingOutboxPayload>;
 
     if (!sourceId) {
       throw new Error(
@@ -297,6 +299,8 @@ export class AccountingOutboxProcessor {
       description: description || `Paiement de charge patronale`,
       sourceType: 'PAYROLL_CHARGE_PAYMENT',
       sourceId,
+      accountType,
+      treasuryAccountId,
     });
 
     this.logger.log(

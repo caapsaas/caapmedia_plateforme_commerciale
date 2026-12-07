@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { X } from 'lucide-react';
 import {
   AppropriationInput,
   ClosingLine,
@@ -17,7 +18,8 @@ const fmt = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDi
 const errorMessage = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Opération impossible.';
 
-const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none';
+const inputClass =
+  'h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white px-3 text-sm text-slate-800 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40';
 
 const LinesTable: React.FC<{ title: string; lines: ClosingLine[] }> = ({ title, lines }) => (
   <details className="rounded-lg border border-slate-200">
@@ -99,19 +101,28 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
     value === 0 ? 'Résultat nul' : `${value > 0 ? 'Bénéfice' : 'Perte'} de ${fmt(Math.abs(value))} FCFA`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 modal-backdrop flex items-end justify-center sm:items-center sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Clôture — ${fiscalYear.name}`}
-        className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-xl bg-white p-5 shadow-xl sm:rounded-xl"
-        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-[var(--radius-lg)] border border-[var(--border)] bg-white p-5 shadow-2xl sm:rounded-[var(--radius-lg)] animate-modal-in"
       >
-        <div>
-          <h4 className="text-base font-semibold text-slate-800">Clôture — {fiscalYear.name}</h4>
-          <p className="text-sm text-slate-500">
-            Solde les comptes de gestion, affecte le résultat et reporte les soldes de bilan sur l'exercice suivant.
-          </p>
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h4 className="text-base font-semibold text-slate-900">Clôture — {fiscalYear.name}</h4>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Solde les comptes de gestion, affecte le résultat et reporte les soldes de bilan sur l'exercice suivant.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
         <div className={`rounded-lg p-3 ${isProfit ? 'bg-emerald-50' : 'bg-amber-50'}`}>
@@ -147,7 +158,7 @@ const YearEndClosingDialog: React.FC<{ fiscalYear: FiscalYear; onClose: () => vo
 
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Annuler</Button>
-          <Button variant="destructive" onClick={() => closeMutation.mutate()} disabled={!plan || Boolean(error) || isFetching || isTyping || closeMutation.isPending}>
+          <Button variant="destructive" isLoading={closeMutation.isPending} onClick={() => closeMutation.mutate()} disabled={!plan || Boolean(error) || isFetching || isTyping || closeMutation.isPending}>
             {closeMutation.isPending ? 'Clôture…' : 'Clôturer définitivement'}
           </Button>
         </div>

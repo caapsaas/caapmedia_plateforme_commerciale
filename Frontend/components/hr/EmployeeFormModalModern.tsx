@@ -377,7 +377,7 @@ const EmployeeFormModalModern: React.FC<EmployeeFormModalModernProps> = ({
         onClick={() => setActiveTab(tab)}
         className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors flex items-center gap-2 ${
           activeTab === tab
-            ? 'border-b-2 border-[#c6e911] text-[#c6e911] bg-slate-50'
+            ? 'border-b-2 border-[var(--brand)] text-[var(--brand-text)] font-semibold bg-slate-50'
             : 'text-slate-600 hover:text-slate-900'
         }`}
       >

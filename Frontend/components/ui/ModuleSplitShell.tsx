@@ -79,7 +79,7 @@ export function ModuleSplitShell<T extends string = string>({
                       key={item.value}
                       type="button"
                       onClick={() => onChange(item.value)}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[var(--radius-sm)] text-xs transition-all duration-150 cursor-pointer text-left ${
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[var(--radius-sm)] text-xs transition-[background-color,color,transform] duration-120 ease-[var(--ease-out-ui)] active:scale-[0.985] cursor-pointer text-left ${
                         isSelected
                           ? 'bg-[#F4FCE3] text-[#2F3E00] font-semibold'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'

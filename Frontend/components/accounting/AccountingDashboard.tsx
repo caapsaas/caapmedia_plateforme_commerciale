@@ -44,7 +44,7 @@ const KpiCard: React.FC<{ title: string; value: string; icon: React.ReactNode }>
       <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">{title}</p>
       <div className="text-slate-400">{icon}</div>
     </div>
-    <p className="text-2xl font-semibold text-slate-900">{value}</p>
+    <p className="text-2xl font-semibold text-slate-900 tabular-nums">{value}</p>
     <p className="text-xs text-slate-400 mt-1">Données à jour</p>
   </div>
 );
@@ -189,7 +189,7 @@ const AccountingDashboard: React.FC<AccountingDashboardProps> = ({ fiscalPeriods
                 <span>{expenseRatio.toFixed(0)}%</span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-1.5">
-                <div className="bg-[#c6e911] h-1.5 rounded-full transition-all" style={{ width: `${expenseRatio}%` }} />
+                <div className="bg-[var(--brand)] h-1.5 rounded-full transition-[width] duration-250 ease-out" style={{ width: `${expenseRatio}%` }} />
               </div>
             </div>
           )}

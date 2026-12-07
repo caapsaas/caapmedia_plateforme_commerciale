@@ -395,7 +395,7 @@ const ECommercePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <h5 className="text-lg font-bold text-[#c6e911] mb-2">
+                  <h5 className="text-lg font-bold text-[var(--brand-text)] mb-2">
                     🚀 Impression Grand Format Ultra-Réaliste & PLV Impactante
                   </h5>
                   <p className="leading-relaxed">
@@ -407,7 +407,7 @@ const ECommercePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <h5 className="text-lg font-bold text-[#c6e911] mb-2">
+                  <h5 className="text-lg font-bold text-[var(--brand-text)] mb-2">
                     💥 Devis Instantané + Prix Sans Surprise = Zéro Mauvaise
                     Surprise !
                   </h5>
@@ -417,7 +417,7 @@ const ECommercePage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="bg-slate-50 p-4 rounded-lg border-l-4 border-[#c6e911]">
+                <div className="bg-[var(--brand-soft)] p-4 rounded-lg border border-[#c6e911]/50">
                   <p className="font-semibold">
                     📦 Livraison Express 24h/48h à Douala & Yaoundé – et même
                     gratuite dès 150 000 FCFA en 72h !
@@ -466,7 +466,7 @@ const ECommercePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <h5 className="text-lg font-bold text-[#c6e911] mb-2">
+                  <h5 className="text-lg font-bold text-[var(--brand-text)] mb-2">
                     💪 Une Équipe Jeune, Passionnée & Ultra-Réactive
                   </h5>
                   <p className="leading-relaxed">
@@ -563,7 +563,7 @@ const ECommercePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <h5 className="text-lg font-bold text-[#c6e911] mb-2">
+                  <h5 className="text-lg font-bold text-[var(--brand-text)] mb-2">
                     On Est Là pour Vous… Vraiment !
                   </h5>
                   <p>

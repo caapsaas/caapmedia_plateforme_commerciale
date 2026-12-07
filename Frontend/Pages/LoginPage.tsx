@@ -231,7 +231,7 @@ const handleTwoFactorSubmit = async (e: React.FormEvent) => {
         <button
           type="button"
           onClick={() => { setUseRecoveryCode((v) => !v); setTwoFactorCode(''); setTwoFactorError(''); }}
-          className="font-medium text-[#c6e911] hover:text-[#adc40f]"
+          className="font-medium text-[var(--brand-text)] hover:underline"
         >
           {useRecoveryCode ? t('login.twoFactor.useCodeInstead') : t('login.twoFactor.useRecoveryCodeInstead')}
         </button>
@@ -332,7 +332,7 @@ const handleTwoFactorSubmit = async (e: React.FormEvent) => {
                 <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-900">{t('login.rememberMe')}</label>
               </div>
               <div className="text-sm">
-                <button type="button" onClick={handleForgotPassword} className="font-medium text-[#c6e911] hover:text-[#adc40f]">{t('login.forgotPassword')}</button>
+                <button type="button" onClick={handleForgotPassword} className="font-medium text-[var(--brand-text)] hover:underline">{t('login.forgotPassword')}</button>
               </div>
             </div>
 
