@@ -1400,7 +1400,7 @@ const Sales: React.FC = () => {
                                     curr === order.id ? null : order.id,
                                   );
                                 }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 active:scale-[0.96]"
                               >
                                 <MoreVertical className="h-4 w-4" />
                               </button>
@@ -1409,7 +1409,7 @@ const Sales: React.FC = () => {
                                 <div
                                   onClick={(e) => e.stopPropagation()}
                                   style={menuPosition}
-                                  className="fixed z-50 w-64 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl"
+                                  className="fixed z-50 w-64 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl animate-popover-in"
                                 >
                                   <button
                                     type="button"

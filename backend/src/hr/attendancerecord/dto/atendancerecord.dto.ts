@@ -87,7 +87,7 @@ export class UpdateAttendanceRecordDto extends PartialType(
 
 export class AttendanceRecordQueryDto {
   @IsOptional()
-  @IsUUID()
+  @IsString()
   subsidiaryId?: string;
 
   @IsOptional()

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator } from 'lucide-react';
+import { Calculator, X } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -216,22 +216,32 @@ const DialogShell: React.FC<{ title: string; onClose: () => void; children: Reac
 }) => {
   useEscapeKey(onClose);
   return (
-  <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      className="w-full max-w-md rounded-t-xl bg-white p-5 shadow-xl sm:rounded-xl"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <h4 className="mb-4 text-base font-semibold text-slate-800">{title}</h4>
-      {children}
+    <div className="fixed inset-0 z-50 modal-backdrop flex items-end justify-center sm:items-center sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-md rounded-t-[var(--radius-lg)] border border-[var(--border)] bg-white p-5 shadow-2xl sm:rounded-[var(--radius-lg)] animate-modal-in"
+      >
+        <div className="mb-4 flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <h4 className="text-base font-semibold text-slate-900">{title}</h4>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {children}
+      </div>
     </div>
-  </div>
   );
 };
 
-const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none';
+const inputClass =
+  'h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white px-3 text-sm text-slate-800 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c6e911]/40';
 
 const TeledeclareDialog: React.FC<DialogProps> = ({ declaration, onClose, onDone }) => {
   const toast = useToast();
@@ -259,7 +269,7 @@ const TeledeclareDialog: React.FC<DialogProps> = ({ declaration, onClose, onDone
       />
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>Annuler</Button>
-        <Button variant="brand" onClick={() => mutation.mutate()} disabled={!declarationNumber.trim() || mutation.isPending}>
+        <Button variant="brand" isLoading={mutation.isPending} onClick={() => mutation.mutate()} disabled={!declarationNumber.trim() || mutation.isPending}>
           Enregistrer
         </Button>
       </div>
@@ -325,7 +335,7 @@ const PayDialog: React.FC<DialogProps> = ({ declaration, onClose, onDone }) => {
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>Annuler</Button>
-        <Button variant="brand" onClick={() => mutation.mutate()} disabled={!treasuryAccountId || !transactionDate || mutation.isPending}>
+        <Button variant="brand" isLoading={mutation.isPending} onClick={() => mutation.mutate()} disabled={!treasuryAccountId || !transactionDate || mutation.isPending}>
           Payer
         </Button>
       </div>

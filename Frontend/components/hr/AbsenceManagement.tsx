@@ -15,7 +15,6 @@ import IconPrint from '../icons/IconPrint';
 import IconExport from '../icons/IconExport';
 import IconPdf from '../icons/IconPdf';
 import { UseMutateFunction, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import IconUsers from '../icons/IconUsers';
 import {
   addSubsidiaryHoliday,
   deleteSubsidiaryHoliday,
@@ -24,12 +23,24 @@ import {
   saveSubsidiaryWorkingDays,
 } from '../../services/apihr/apiAbsences';
 import { api } from '../../services/api';
-import { RefreshCw, Search, Filter, X, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  RefreshCw,
+  Search,
+  Filter,
+  X,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CalendarOff,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+} from 'lucide-react';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
-import ErpSelect from '../ui/ErpSelect';
+import { ErpSelect } from '../ui';
 
 interface AbsenceManagementProps {
   subsidiary: Subsidiary;
@@ -358,21 +369,29 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Section */}
-      <div className="rounded-[var(--radius-md)] bg-white p-5 sm:p-6 border border-[var(--border)]">
-        <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
-          <h2 className="text-base font-semibold text-slate-900">
-            {t('hr.absences.title')}
-          </h2>
-          <div className="flex items-center space-x-2 no-print flex-wrap">
-            {/* Bouton génération auto */}
+      <div className="rounded-[var(--radius-lg)] bg-white p-5 sm:p-6 border border-[var(--border)] shadow-2xs">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-slate-900">
+              {t('hr.absences.title')}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric' }).format(
+                new Date(calendarYear, calendarMonth, 1),
+              )}
+              {' · '}
+              {globalStats.total} absence(s) au cumul
+            </p>
+          </div>
+          <div className="flex items-center gap-2 no-print flex-wrap">
             <button
               onClick={handleGenerateDaily}
               disabled={generateMutation.isPending}
-              className="flex items-center space-x-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-lime-300 hover:bg-lime-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="h-9 flex items-center gap-2 rounded-[var(--radius-md)] border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               title={t('hr.absences.actions.generateTooltip')}
             >
               <RefreshCw
-                className={`h-4 w-4 ${
+                className={`h-3.5 w-3.5 ${
                   generateMutation.isPending ? 'animate-spin' : ''
                 }`}
               />
@@ -385,171 +404,169 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
 
             <button
               onClick={handleOpenAddModal}
-              className="flex items-center space-x-2 rounded-xl bg-[#c6e911] px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-[#b6d90e]"
+              className="h-9 flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--brand)] px-4 text-xs font-semibold text-[var(--brand-foreground)] shadow-2xs transition-[filter] hover:brightness-95"
             >
               <IconPlus className="h-4 w-4" />
               <span>{t('hr.absences.add')}</span>
             </button>
             <button
               onClick={handlePrint}
-              className="p-2 text-slate-700 hover:bg-slate-200 rounded-md transition-colors"
+              className="h-9 w-9 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-[var(--radius-md)] transition-colors"
               aria-label={t('common.print')}
               title={t('common.print')}
             >
-              <IconPrint className="h-5 w-5" />
+              <IconPrint className="h-4 w-4" />
             </button>
             <button
               onClick={handleExportCsv}
-              className="p-2 text-slate-700 hover:bg-slate-200 rounded-md transition-colors"
+              className="h-9 w-9 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-[var(--radius-md)] transition-colors"
               aria-label={t('common.export')}
               title={t('common.export')}
             >
-              <IconExport className="h-5 w-5" />
+              <IconExport className="h-4 w-4" />
             </button>
             <button
               onClick={handleExportPdf}
-              className="p-2 text-slate-700 hover:bg-slate-200 rounded-md transition-colors"
+              className="h-9 w-9 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-[var(--radius-md)] transition-colors"
               aria-label={t('common.exportPdf')}
               title={t('common.exportPdf')}
             >
-              <IconPdf className="h-5 w-5" />
+              <IconPdf className="h-4 w-4" />
             </button>
           </div>
         </div>
-
       </div>
 
-      {/* Vue calendrier par mois et par année */}
-      <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.75fr)] gap-5">
-        <div className="rounded-[var(--radius-md)] bg-white p-5 border border-[var(--border)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <div className="flex items-center gap-3"><span className="rounded-xl bg-lime-50 p-2.5 text-lime-700"><CalendarDays className="w-5 h-5" /></span><div><h2 className="font-bold text-slate-900">{t('hr.absences.calendar.title')}</h2><p className="text-sm text-slate-500">{t('hr.absences.calendar.subtitle')}</p></div></div>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => { const d = new Date(calendarYear, calendarMonth - 1, 1); setCalendarMonth(d.getMonth()); setCalendarYear(d.getFullYear()); setSelectedDay(''); setShowAllPeriods(false); }} className="p-2 rounded-lg border hover:bg-slate-50" aria-label={t('hr.absences.calendar.previousMonth')}><ChevronLeft className="w-4 h-4" /></button>
-              <ErpSelect<number>
-                ariaLabel={t('hr.absences.calendar.month')}
-                value={calendarMonth}
-                onChange={(val) => { setCalendarMonth(Number(val)); setSelectedDay(''); setShowAllPeriods(false); }}
-                options={Array.from({ length: 12 }, (_, m) => ({
-                  value: m,
-                  label: new Intl.DateTimeFormat(language, { month: 'long' }).format(new Date(2024, m, 1)),
-                }))}
-                size="sm"
-                className="min-w-[140px]"
-              />
-              <ErpSelect<number>
-                ariaLabel={t('hr.absences.calendar.year')}
-                value={calendarYear}
-                onChange={(val) => { setCalendarYear(Number(val)); setSelectedDay(''); setShowAllPeriods(false); }}
-                options={Array.from({ length: 9 }, (_, i) => calendarYear - 4 + i).map((year) => ({
-                  value: year,
-                  label: String(year),
-                }))}
-                size="sm"
-                className="min-w-[100px]"
-              />
-              <button type="button" onClick={() => { const d = new Date(calendarYear, calendarMonth + 1, 1); setCalendarMonth(d.getMonth()); setCalendarYear(d.getFullYear()); setSelectedDay(''); setShowAllPeriods(false); }} className="p-2 rounded-lg border hover:bg-slate-50" aria-label={t('hr.absences.calendar.nextMonth')}><ChevronRight className="w-4 h-4" /></button>
-            </div>
+      {/* Bandeau KPI sobre & interactif (directement en haut) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 no-print">
+        <button
+          type="button"
+          onClick={() => {
+            setTypeFilter('ALL');
+            setSelectedDay('');
+          }}
+          className={`text-left rounded-[var(--radius-lg)] bg-white border p-4 shadow-2xs transition-colors ${
+            typeFilter === 'ALL'
+              ? 'border-[var(--brand)] ring-1 ring-[var(--brand)]/25'
+              : 'border-[var(--border)] hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 truncate">
+              {t('common.total')} · {t('hr.absences.calendar.thisMonth')}
+            </span>
+            <span className="h-7 w-7 rounded-[var(--radius-sm)] bg-[var(--brand-soft)] text-[var(--brand-text)] inline-flex items-center justify-center shrink-0">
+              <CalendarOff className="w-3.5 h-3.5" />
+            </span>
           </div>
-          <div className="grid grid-cols-7 mb-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-400">{weekdayOptions.map((day) => <div key={day.value} className="py-2">{day.label}</div>)}</div>
-          <div className="grid grid-cols-7 gap-1.5">{calendarCells.map((day, index) => {
-            if (!day) return <div key={`empty-${index}`} />;
-            const key = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            const count = dayCounts[key] || 0;
-            const selected = selectedDay === key;
-            const holiday = holidayDates.has(key);
-            const working = subsidiaryCalendar?.workingDays.includes(new Date(`${key}T00:00:00.000Z`).getUTCDay()) ?? true;
-            return <button key={key} type="button" onClick={() => setSelectedDay(selected ? '' : key)} className={`min-h-[58px] rounded-lg border p-1 text-left transition ${selected ? 'border-lime-500 bg-lime-50 ring-2 ring-lime-200' : holiday ? 'border-violet-200 bg-violet-50 hover:border-violet-300' : count ? 'border-lime-200 bg-lime-50/70 hover:border-lime-400' : 'border-slate-100 hover:bg-slate-50'}`}><span className="block text-sm font-semibold text-slate-700">{day}</span>{holiday && <span className="mt-1 block truncate text-[10px] font-bold text-violet-800">{t('hr.absences.calendar.holidayTag')}</span>}{count > 0 && <span className="mt-1 inline-flex rounded-full bg-lime-200 px-1.5 py-0.5 text-[10px] font-bold text-lime-900">{t('hr.absences.calendar.dayCount', { count })}</span>}{!working && !holiday && <span className="mt-1 block text-[10px] text-slate-400">{t('hr.absences.calendar.restDay')}</span>}</button>;
-          })}</div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-lime-400" />{t('hr.absences.calendar.absenceDay')}</span><span>{t('hr.absences.calendar.monthCount', { count: monthAbsences.length })}</span></div>
-          <div className="mt-5 grid grid-cols-1 gap-5 border-t border-slate-100 pt-4 lg:grid-cols-2 no-print">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-800">{t('hr.absences.calendar.workingDaysTitle')}</h3>
-              <p className="mt-1 text-xs text-slate-500">{t('hr.absences.calendar.workingDaysHelp')}</p>
-              <div className="mt-3 flex flex-wrap gap-2">{weekdayOptions.map((day) => {
-                const checked = subsidiaryCalendar?.workingDays.includes(day.value) ?? [1, 2, 3, 4, 5].includes(day.value);
-                return <label key={day.value} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${checked ? 'border-lime-300 bg-lime-50 text-slate-800' : 'border-slate-200 text-slate-500'}`}><input type="checkbox" checked={checked} disabled={workingDaysMutation.isPending || (checked && (subsidiaryCalendar?.workingDays.length || 5) === 1)} onChange={(event) => {
-                  const current = subsidiaryCalendar?.workingDays ?? [1, 2, 3, 4, 5];
-                  const next = event.target.checked ? [...current, day.value] : current.filter((value) => value !== day.value);
-                  workingDaysMutation.mutate(next);
-                }} className="accent-lime-600" />{day.label}</label>;
-              })}</div>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-800">{t('hr.absences.calendar.holidaysTitle')}</h3>
-              <p className="mt-1 text-xs text-slate-500">{t('hr.absences.calendar.holidaysHelp')}</p>
-              <div className="mt-3 flex flex-wrap items-end gap-2">
-                <label className="text-xs text-slate-600">{t('hr.absences.calendar.date')}<input type="date" value={holidayDate} onChange={(event) => setHolidayDate(event.target.value)} className="mt-1 block rounded-lg border border-slate-200 px-2.5 py-2 text-sm" /></label>
-                <label className="min-w-32 flex-1 text-xs text-slate-600">{t('hr.absences.calendar.name')}<input type="text" maxLength={150} value={holidayName} onChange={(event) => setHolidayName(event.target.value)} placeholder={t('hr.absences.calendar.holidayPlaceholder')} className="mt-1 block w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm" /></label>
-                <button type="button" disabled={!holidayDate || !holidayName.trim() || addHolidayMutation.isPending} onClick={() => addHolidayMutation.mutate()} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{t('hr.absences.calendar.addHoliday')}</button>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">{(subsidiaryCalendar?.holidays || []).filter((holiday) => datePart(holiday.date).startsWith(`${calendarYear}-`)).map((holiday) => <span key={holiday.id} className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs text-violet-900">{formatDate(holiday.date)} · {holiday.name}<button type="button" onClick={() => removeHolidayMutation.mutate(holiday.id)} aria-label={t('hr.absences.calendar.deleteHoliday', { name: holiday.name })} className="ml-1 font-bold hover:text-red-600">×</button></span>)}</div>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-col justify-between rounded-[var(--radius-md)] bg-white p-5 text-slate-800 border border-[var(--border)]"><div><p className="text-sm text-slate-500">{t('hr.absences.calendar.globalTitle')}</p><p className="mt-2 text-4xl font-bold text-slate-900">{globalStats.total}</p><p className="text-sm text-slate-500">{t('hr.absences.calendar.globalTotal')}</p></div><div className="mt-6 space-y-4">
-          <div><div className="mb-1 flex justify-between text-sm"><span className="text-slate-600">{t('hr.absences.calendar.justified')}</span><strong>{globalStats.justified}</strong></div><div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-[#c6e911]" style={{ width: `${globalStats.total ? (globalStats.justified / globalStats.total) * 100 : 0}%` }} /></div></div>
-          <div><div className="mb-1 flex justify-between text-sm"><span className="text-slate-600">{t('hr.absences.calendar.unjustified')}</span><strong>{globalStats.unjustified}</strong></div><div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-rose-300" style={{ width: `${globalStats.total ? (globalStats.unjustified / globalStats.total) * 100 : 0}%` }} /></div></div>
-          <div className="flex justify-between border-t border-slate-100 pt-3 text-sm"><span className="text-slate-500">{t('hr.absences.calendar.monthLabel', { month: new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric' }).format(new Date(calendarYear, calendarMonth, 1)) })}</span><strong>{absenceStats.total}</strong></div>
-        </div></div>
-      </section>
+          <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight text-slate-900">
+            {absenceStats.total}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+            {globalStats.total} enregistrée(s) au cumul
+          </p>
+        </button>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 no-print">
-        <div className="rounded-[var(--radius-md)] bg-white p-4 border border-[var(--border)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-600 font-medium">{t('hr.absences.calendar.justified')} · {t('hr.absences.calendar.thisMonth')}</p>
-              <p className="text-2xl font-semibold text-slate-900">
-                {absenceStats.justified}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-100 text-lime-800">
-              <IconUsers className="h-10 w-10" />
-            </div>
+        <button
+          type="button"
+          onClick={() =>
+            setTypeFilter((cur) =>
+              cur === AbsenceType.JUSTIFIED ? 'ALL' : AbsenceType.JUSTIFIED,
+            )
+          }
+          className={`text-left rounded-[var(--radius-lg)] bg-white border p-4 shadow-2xs transition-colors ${
+            typeFilter === AbsenceType.JUSTIFIED
+              ? 'border-emerald-600 ring-1 ring-emerald-600/20'
+              : 'border-[var(--border)] hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 truncate">
+              {t('hr.absences.calendar.justified')}
+            </span>
+            <span className="h-7 w-7 rounded-[var(--radius-sm)] bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            </span>
           </div>
-        </div>
-        <div className="rounded-[var(--radius-md)] bg-white p-4 border border-[var(--border)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-600 font-medium">
-                {t('hr.absences.calendar.unjustified')} · {t('hr.absences.calendar.thisMonth')}
-              </p>
-              <p className="text-2xl font-semibold text-slate-900">
-                {absenceStats.unjustified}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
-              <IconUsers className="h-10 w-10" />
-            </div>
+          <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight text-slate-900">
+            {absenceStats.justified}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+            {absenceStats.total > 0
+              ? Math.round((absenceStats.justified / absenceStats.total) * 100)
+              : 0}
+            % du mois · {globalStats.justified} cumul
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setTypeFilter((cur) =>
+              cur === AbsenceType.UNJUSTIFIED ? 'ALL' : AbsenceType.UNJUSTIFIED,
+            )
+          }
+          className={`text-left rounded-[var(--radius-lg)] bg-white border p-4 shadow-2xs transition-colors ${
+            typeFilter === AbsenceType.UNJUSTIFIED
+              ? 'border-red-600 ring-1 ring-red-600/20'
+              : 'border-[var(--border)] hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 truncate">
+              {t('hr.absences.calendar.unjustified')}
+            </span>
+            <span
+              className={`h-7 w-7 rounded-[var(--radius-sm)] inline-flex items-center justify-center shrink-0 ${
+                absenceStats.unjustified > 0
+                  ? 'bg-red-50 text-red-600'
+                  : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+            </span>
           </div>
-        </div>
-        <div className="rounded-[var(--radius-md)] bg-white p-4 border border-[var(--border)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-600 font-medium">{t('common.total')} · {t('hr.absences.calendar.thisMonth')}</p>
-              <p className="text-2xl font-semibold text-slate-900">
-                {absenceStats.total}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-              <IconUsers className="h-10 w-10" />
-            </div>
+          <p
+            className={`mt-2 text-2xl font-bold tabular-nums tracking-tight ${
+              absenceStats.unjustified > 0 ? 'text-red-700' : 'text-slate-900'
+            }`}
+          >
+            {absenceStats.unjustified}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+            {globalStats.unjustified} cumul · Cliquer pour filtrer
+          </p>
+        </button>
+
+        <div className="rounded-[var(--radius-lg)] bg-white border border-[var(--border)] p-4 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 truncate">
+              Jours ouvrés & fériés
+            </span>
+            <span className="h-7 w-7 rounded-[var(--radius-sm)] bg-slate-100 text-slate-600 inline-flex items-center justify-center shrink-0">
+              <Clock className="w-3.5 h-3.5" />
+            </span>
           </div>
+          <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight text-slate-900">
+            {subsidiaryCalendar?.workingDays?.length ?? 5} j/sem
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+            {(subsidiaryCalendar?.holidays || []).length} jour(s) férié(s) configuré(s)
+          </p>
         </div>
       </div>
 
-      {/* Absences Table Section */}
-      <div className="rounded-[var(--radius-md)] bg-white p-5 sm:p-6 border border-[var(--border)]">
+      {/* Registre des absences (directement sous les KPIs) */}
+      <div className="rounded-[var(--radius-lg)] bg-white p-5 sm:p-6 border border-[var(--border)] shadow-2xs">
         <div className="mb-4">
-          <h2 className="text-lg font-semibold text-slate-800 mb-1">
+          <h2 className="text-lg font-semibold text-slate-900 mb-1">
             {t('hr.absences.registry.title')}
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             {t('hr.absences.registry.subtitle')}
           </p>
         </div>
-        <div className="no-print mb-5 space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+        <div className="no-print mb-5 space-y-3 rounded-[var(--radius-md)] border border-slate-100 bg-slate-50/70 p-4">
           <div className="flex flex-col gap-3 xl:flex-row">
             <div className="relative min-w-48 flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -559,7 +576,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
                 placeholder={t('hr.absences.filters.searchPlaceholder')}
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#c6e911]"
+                className="h-9 w-full rounded-[var(--radius-md)] border border-slate-200 bg-white pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand)]"
               />
             </div>
             <ErpSelect<'ALL' | AbsenceType>
@@ -574,24 +591,24 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
               size="sm"
               className="min-w-[180px]"
             />
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+            <label className="h-9 flex items-center gap-2 rounded-[var(--radius-md)] border border-slate-200 bg-white px-3 text-xs text-slate-700">
               <span>{t('hr.absences.filters.fromDate')}</span>
               <input
                 type="date"
                 value={dateFrom}
                 max={dateTo || undefined}
                 onChange={(event) => setDateFrom(event.target.value)}
-                className="min-w-0 text-sm focus:outline-none"
+                className="min-w-0 text-xs focus:outline-none"
               />
             </label>
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+            <label className="h-9 flex items-center gap-2 rounded-[var(--radius-md)] border border-slate-200 bg-white px-3 text-xs text-slate-700">
               <span>{t('hr.absences.filters.toDate')}</span>
               <input
                 type="date"
                 value={dateTo}
                 min={dateFrom || undefined}
                 onChange={(event) => setDateTo(event.target.value)}
-                className="min-w-0 text-sm focus:outline-none"
+                className="min-w-0 text-xs focus:outline-none"
               />
             </label>
           </div>
@@ -601,7 +618,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
                 type="button"
                 aria-pressed={showAllPeriods}
                 onClick={() => { setShowAllPeriods((current) => !current); setSelectedDay(''); }}
-                className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${showAllPeriods ? 'border-lime-400 bg-lime-50 font-semibold text-slate-900' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}`}
+                className={`h-8 rounded-[var(--radius-sm)] border px-3 text-xs transition-colors ${showAllPeriods ? 'border-[#D9F19C] bg-[var(--brand-soft)] font-semibold text-[var(--brand-text)]' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}`}
               >
                 {t('hr.absences.filters.allPeriods')}
               </button>
@@ -611,13 +628,13 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
               {selectedDay && <span className="text-xs text-slate-500">{t('hr.absences.filters.selectedDate', { date: selectedDay })}</span>}
             </div>
             <div className="flex items-center gap-4">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 tabular-nums">
                 {t('hr.absences.results.count', { count: filteredAbsences.length })}
                 {hasActiveFilters && absences.length > 0 ? ` ${t('hr.absences.results.ofTotal', { total: absences.length })}` : ''}
               </p>
               {hasActiveFilters && (
-                <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-800">
-                  <X className="h-4 w-4" />{t('hr.absences.filters.reset')}
+                <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-800">
+                  <X className="h-3.5 w-3.5" />{t('hr.absences.filters.reset')}
                 </button>
               )}
             </div>
@@ -625,7 +642,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] text-left text-slate-700">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-700">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               <tr>
                 <th scope="col" className="px-6 py-3">
                   {t('hr.absences.table.employee')}
@@ -671,10 +688,10 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
                         {t(`hr.absenceType.${record.typeAbsence}`)}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 tabular-nums">
                       {formatDate(record.startDate)}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 tabular-nums">
                       {formatDate(record.endDate)}
                     </td>
                     <td className="px-6 py-4 max-w-xs truncate">
@@ -686,7 +703,7 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
                           href={`${api.defaults.baseURL}${record.documentUrl}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center space-x-2 rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-lime-100 hover:text-lime-800"
+                          className="inline-flex items-center space-x-2 rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--brand-text)]"
                         >
                           <IconDownload className="h-4 w-4" />
                           <span>{t('hr.absences.table.download')}</span>
@@ -700,17 +717,17 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
                     <td className="px-6 py-4 text-center space-x-1 no-print">
                       <button
                         onClick={() => handleOpenEditModal(record)}
-                        className="rounded-full p-2 text-slate-500 transition-colors hover:bg-lime-50 hover:text-lime-800"
+                        className="rounded-full p-2 text-slate-500 transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--brand-text)]"
                         aria-label={t('common.edit')}
                       >
-                        <IconEdit className="h-5 w-5" />
+                        <IconEdit className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => handleOpenDeleteModal(record)}
                         className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors"
                         aria-label={t('common.delete')}
                       >
-                        <IconDelete className="h-5 w-5" />
+                        <IconDelete className="h-4 w-4" />
                       </button>
                     </td>
                   </tr>
@@ -726,6 +743,87 @@ const AbsenceManagement: React.FC<AbsenceManagementProps> = ({
           </table>
           <Pagination meta={absencesMeta} onPageChange={setPage} />
         </div>
+      </div>
+
+      {/* Calendrier mensuel & Paramétrage jours ouvrés/fériés côte à côte */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <section className="xl:col-span-8 rounded-[var(--radius-lg)] bg-white p-5 sm:p-6 border border-[var(--border)] shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div className="flex items-center gap-3">
+              <span className="rounded-[var(--radius-md)] bg-slate-100 p-2.5 text-slate-700">
+                <CalendarDays className="w-5 h-5" />
+              </span>
+              <div>
+                <h2 className="font-semibold text-slate-900">{t('hr.absences.calendar.title')}</h2>
+                <p className="text-xs text-slate-500">{t('hr.absences.calendar.subtitle')}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => { const d = new Date(calendarYear, calendarMonth - 1, 1); setCalendarMonth(d.getMonth()); setCalendarYear(d.getFullYear()); setSelectedDay(''); setShowAllPeriods(false); }} className="p-2 rounded-[var(--radius-sm)] border border-slate-200 hover:bg-slate-50" aria-label={t('hr.absences.calendar.previousMonth')}><ChevronLeft className="w-4 h-4" /></button>
+              <ErpSelect<number>
+                ariaLabel={t('hr.absences.calendar.month')}
+                value={calendarMonth}
+                onChange={(val) => { setCalendarMonth(Number(val)); setSelectedDay(''); setShowAllPeriods(false); }}
+                options={Array.from({ length: 12 }, (_, m) => ({
+                  value: m,
+                  label: new Intl.DateTimeFormat(language, { month: 'long' }).format(new Date(2024, m, 1)),
+                }))}
+                size="sm"
+                className="min-w-[140px]"
+              />
+              <ErpSelect<number>
+                ariaLabel={t('hr.absences.calendar.year')}
+                value={calendarYear}
+                onChange={(val) => { setCalendarYear(Number(val)); setSelectedDay(''); setShowAllPeriods(false); }}
+                options={Array.from({ length: 9 }, (_, i) => calendarYear - 4 + i).map((year) => ({
+                  value: year,
+                  label: String(year),
+                }))}
+                size="sm"
+                className="min-w-[100px]"
+              />
+              <button type="button" onClick={() => { const d = new Date(calendarYear, calendarMonth + 1, 1); setCalendarMonth(d.getMonth()); setCalendarYear(d.getFullYear()); setSelectedDay(''); setShowAllPeriods(false); }} className="p-2 rounded-[var(--radius-sm)] border border-slate-200 hover:bg-slate-50" aria-label={t('hr.absences.calendar.nextMonth')}><ChevronRight className="w-4 h-4" /></button>
+            </div>
+          </div>
+          <div className="grid grid-cols-7 mb-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-400">{weekdayOptions.map((day) => <div key={day.value} className="py-2">{day.label}</div>)}</div>
+          <div className="grid grid-cols-7 gap-1.5">{calendarCells.map((day, index) => {
+            if (!day) return <div key={`empty-${index}`} />;
+            const key = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const count = dayCounts[key] || 0;
+            const selected = selectedDay === key;
+            const holiday = holidayDates.has(key);
+            const working = subsidiaryCalendar?.workingDays.includes(new Date(`${key}T00:00:00.000Z`).getUTCDay()) ?? true;
+            return <button key={key} type="button" onClick={() => setSelectedDay(selected ? '' : key)} className={`min-h-[54px] rounded-[var(--radius-sm)] border p-1.5 text-left transition ${selected ? 'border-[#8FB300] bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]/30' : holiday ? 'border-slate-200 bg-slate-50 hover:border-slate-300' : count ? 'border-lime-200 bg-lime-50/60 hover:border-lime-300' : 'border-slate-100 hover:bg-slate-50'}`}><span className="block text-xs font-semibold tabular-nums text-slate-700">{day}</span>{holiday && <span className="mt-1 block truncate text-[10px] font-semibold text-slate-600">{t('hr.absences.calendar.holidayTag')}</span>}{count > 0 && <span className="mt-1 inline-flex rounded-full bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand-text)] tabular-nums">{t('hr.absences.calendar.dayCount', { count })}</span>}{!working && !holiday && <span className="mt-1 block text-[10px] text-slate-400">{t('hr.absences.calendar.restDay')}</span>}</button>;
+          })}</div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[var(--brand)]" />{t('hr.absences.calendar.absenceDay')}</span><span className="tabular-nums">{t('hr.absences.calendar.monthCount', { count: monthAbsences.length })}</span></div>
+        </section>
+
+        <aside className="xl:col-span-4 rounded-[var(--radius-lg)] bg-white p-5 border border-[var(--border)] shadow-2xs space-y-5 no-print">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">{t('hr.absences.calendar.workingDaysTitle')}</h3>
+            <p className="mt-1 text-xs text-slate-500">{t('hr.absences.calendar.workingDaysHelp')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">{weekdayOptions.map((day) => {
+              const checked = subsidiaryCalendar?.workingDays.includes(day.value) ?? [1, 2, 3, 4, 5].includes(day.value);
+              return <label key={day.value} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-xs font-medium ${checked ? 'border-[#D9F19C] bg-[var(--brand-soft)] text-[var(--brand-text)]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}><input type="checkbox" checked={checked} disabled={workingDaysMutation.isPending || (checked && (subsidiaryCalendar?.workingDays.length || 5) === 1)} onChange={(event) => {
+                const current = subsidiaryCalendar?.workingDays ?? [1, 2, 3, 4, 5];
+                const next = event.target.checked ? [...current, day.value] : current.filter((value) => value !== day.value);
+                workingDaysMutation.mutate(next);
+              }} className="accent-[#8FB300]" />{day.label}</label>;
+            })}</div>
+          </div>
+          <div className="border-t border-slate-100 pt-4">
+            <h3 className="text-sm font-semibold text-slate-900">{t('hr.absences.calendar.holidaysTitle')}</h3>
+            <p className="mt-1 text-xs text-slate-500">{t('hr.absences.calendar.holidaysHelp')}</p>
+            <div className="mt-3 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
+                <label className="text-xs text-slate-600">{t('hr.absences.calendar.date')}<input type="date" value={holidayDate} onChange={(event) => setHolidayDate(event.target.value)} className="mt-1 h-9 block w-full rounded-[var(--radius-sm)] border border-slate-200 px-2.5 text-sm" /></label>
+                <label className="text-xs text-slate-600">{t('hr.absences.calendar.name')}<input type="text" maxLength={150} value={holidayName} onChange={(event) => setHolidayName(event.target.value)} placeholder={t('hr.absences.calendar.holidayPlaceholder')} className="mt-1 h-9 block w-full rounded-[var(--radius-sm)] border border-slate-200 px-2.5 text-sm" /></label>
+              </div>
+              <button type="button" disabled={!holidayDate || !holidayName.trim() || addHolidayMutation.isPending} onClick={() => addHolidayMutation.mutate()} className="h-9 w-full rounded-[var(--radius-sm)] bg-[var(--brand)] px-3 text-xs font-semibold text-[var(--brand-foreground)] hover:brightness-95 disabled:opacity-50">{t('hr.absences.calendar.addHoliday')}</button>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5">{(subsidiaryCalendar?.holidays || []).filter((holiday) => datePart(holiday.date).startsWith(`${calendarYear}-`)).map((holiday) => <span key={holiday.id} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{formatDate(holiday.date)} · {holiday.name}<button type="button" onClick={() => removeHolidayMutation.mutate(holiday.id)} aria-label={t('hr.absences.calendar.deleteHoliday', { name: holiday.name })} className="ml-1 font-bold text-slate-400 hover:text-red-600">×</button></span>)}</div>
+          </div>
+        </aside>
       </div>
 
       {isFormModalOpen && (

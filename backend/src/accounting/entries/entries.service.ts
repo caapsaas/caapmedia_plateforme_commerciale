@@ -39,7 +39,13 @@ export interface AutomaticEntryLineInput {
   description?: string;
   debitAmount: number;
   creditAmount: number;
+  /** Tiers porté par les lignes 401/411, pour le lettrage et la balance âgée. */
+  thirdPartyType?: ThirdPartyType;
+  thirdPartyId?: string;
+  thirdPartyName?: string;
 }
+
+export type ThirdPartyType = 'CUSTOMER' | 'SUPPLIER';
 
 export interface CreateAutomaticEntryDto {
   date: Date;
@@ -271,6 +277,8 @@ export class EntriesService {
     original: Prisma.JournalEntryGetPayload<{ include: { lines: true } }>,
     userId?: string,
     allowExisting = false,
+    // Une extourne de clôture reste datée dans l'exercice qu'elle annule.
+    reversalDate = new Date(),
   ) {
     const { id } = original;
     const alreadyReversed = await tx.journalEntry.findFirst({
@@ -283,7 +291,6 @@ export class EntriesService {
       );
     }
 
-    const reversalDate = new Date();
     // `description` est un champ requis (non-nullable) sur JournalEntryLine —
     // toujours fournir une valeur définie, jamais `undefined` (Prisma rejette
     // l'écriture avec une erreur trompeuse sans rapport si on omet un champ requis).
@@ -385,6 +392,9 @@ export class EntriesService {
         description: line.description ?? dto.description,
         debitAmount: line.debitAmount,
         creditAmount: line.creditAmount,
+        thirdPartyType: line.thirdPartyType,
+        thirdPartyId: line.thirdPartyId,
+        thirdPartyName: line.thirdPartyName,
       };
     });
 
@@ -424,6 +434,9 @@ export class EntriesService {
               description: line.description,
               debitAmount: new Prisma.Decimal(line.debitAmount),
               creditAmount: new Prisma.Decimal(line.creditAmount),
+              thirdPartyType: line.thirdPartyType,
+              thirdPartyId: line.thirdPartyId,
+              thirdPartyName: line.thirdPartyName,
             })),
           },
         },

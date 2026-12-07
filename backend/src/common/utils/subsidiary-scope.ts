@@ -114,6 +114,12 @@ export function resolveEffectiveSubsidiaryId(
   if (ctx.hasGlobalScope) {
     return requestedSubsidiaryId || undefined;
   }
+  if (
+    requestedSubsidiaryId &&
+    getAllowedIds(ctx).includes(requestedSubsidiaryId)
+  ) {
+    return requestedSubsidiaryId;
+  }
   return ctx.subsidiaryId;
 }
 

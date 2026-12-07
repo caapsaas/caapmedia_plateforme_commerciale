@@ -17,6 +17,13 @@ export type SubsidiaryCreationData = Pick<Subsidiary,
   expenseBoxUnitLimit?: number;
   expenseBoxImprestCeiling?: number;
   safeMakerCheckerThreshold?: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  geofenceRadius?: number | null;
+  attendanceRequirePin?: boolean;
+  attendanceRequireGeofence?: boolean;
+  attendanceStartTime?: string;
+  lateToleranceMinutes?: number;
 };
 
 export type SubsidiaryUpdateData = Partial<SubsidiaryCreationData>;

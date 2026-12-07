@@ -285,19 +285,19 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className={`rounded-xl p-4 ${data.comptResultat.resultatNet >= 0 ? 'bg-emerald-50 border border-emerald-200' : 'bg-red-50 border border-red-200'}`}>
               <p className={`text-xs font-medium uppercase ${data.comptResultat.resultatNet >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>Résultat net</p>
-              <p className={`text-2xl font-bold mt-1 ${data.comptResultat.resultatNet >= 0 ? 'text-emerald-800' : 'text-red-800'}`}>
+              <p className={`text-2xl font-bold mt-1 tabular-nums ${data.comptResultat.resultatNet >= 0 ? 'text-emerald-800' : 'text-red-800'}`}>
                 {data.comptResultat.resultatNet >= 0 ? '+' : ''}{fmt(data.comptResultat.resultatNet)}
               </p>
               <p className="text-xs text-slate-500 mt-1">FCFA</p>
             </div>
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
               <p className="text-xs font-medium uppercase text-blue-600">EBE</p>
-              <p className="text-2xl font-bold text-blue-800 mt-1">{fmt(data.comptResultat.ebe)}</p>
+              <p className="text-2xl font-bold text-blue-800 mt-1 tabular-nums">{fmt(data.comptResultat.ebe)}</p>
               <p className="text-xs text-slate-500 mt-1">Excédent brut d'exploitation</p>
             </div>
-            <div className="bg-purple-50 border border-purple-200 rounded-xl p-4">
-              <p className="text-xs font-medium uppercase text-purple-600">Marge commerciale</p>
-              <p className="text-2xl font-bold text-purple-800 mt-1">{fmt(data.comptResultat.margeCommerciale)}</p>
+            <div className="bg-[var(--brand-soft)] border border-[var(--brand)]/40 rounded-xl p-4">
+              <p className="text-xs font-medium uppercase text-[var(--brand-text)]">Marge commerciale</p>
+              <p className="text-2xl font-bold text-[var(--brand-foreground)] mt-1 tabular-nums">{fmt(data.comptResultat.margeCommerciale)}</p>
               <p className="text-xs text-slate-500 mt-1">FCFA</p>
             </div>
           </div>

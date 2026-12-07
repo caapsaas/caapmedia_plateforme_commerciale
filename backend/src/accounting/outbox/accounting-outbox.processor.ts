@@ -149,7 +149,9 @@ export class AccountingOutboxProcessor {
       case 'TAX_DECLARATION_PAYMENT':
       case 'PREFINANCEMENT_USAGE':
       case 'EXTERNAL_TRANSACTION':
-      case 'TRANSACTION_REVERSAL': {
+      case 'TRANSACTION_REVERSAL':
+      case 'SALARY_ADVANCE_DISBURSEMENT':
+      case 'PAYROLL_BATCH_PAYMENT': {
         const context = payload as unknown as AccountingOutboxPayload;
         await this.journalizationService.journalize({
           ...context,
@@ -271,6 +273,8 @@ export class AccountingOutboxProcessor {
     subsidiaryId: string,
   ): Promise<void> {
     const { userId, operationDate, amount, description, sourceId } = payload;
+    const { accountType, treasuryAccountId } =
+      payload as Partial<AccountingOutboxPayload>;
 
     if (!sourceId) {
       throw new Error(
@@ -297,6 +301,8 @@ export class AccountingOutboxProcessor {
       description: description || `Paiement de charge patronale`,
       sourceType: 'PAYROLL_CHARGE_PAYMENT',
       sourceId,
+      accountType,
+      treasuryAccountId,
     });
 
     this.logger.log(

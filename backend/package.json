@@ -26,6 +26,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed": "npx ts-node prisma/seeds.ts",
     "seed:employees": "npx ts-node prisma/seeders/employee.seeder.ts",
+    "backfill:purchase-receipts": "npx ts-node prisma/seeders/backfill-purchase-receipts.ts",
     "images:r2:migrate": "ts-node scripts/migrate-product-images-r2.ts",
     "images:r2:export": "node scripts/sync-product-images-r2.cjs export",
     "images:r2:sync": "node scripts/sync-product-images-r2.cjs import",

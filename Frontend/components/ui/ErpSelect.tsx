@@ -63,11 +63,18 @@ export function ErpSelect<T extends string | number = string>({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
-  const [menuStyle, setMenuStyle] = useState<{ top: number; left: number; width: number; maxHeight: number }>({
+  const [menuStyle, setMenuStyle] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    origin: string;
+  }>({
     top: 0,
     left: 0,
     width: 220,
     maxHeight: 260,
+    origin: 'top left',
   });
 
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -106,7 +113,13 @@ export function ErpSelect<T extends string | number = string>({
     const preferTop = spaceBelow < 200 && spaceAbove > spaceBelow;
     const maxHeight = Math.min(280, Math.max(150, preferTop ? spaceAbove : spaceBelow));
     const top = preferTop ? Math.max(8, rect.top - maxHeight - 6) : rect.bottom + 6;
-    setMenuStyle({ top, left, width, maxHeight });
+    setMenuStyle({
+      top,
+      left,
+      width,
+      maxHeight,
+      origin: preferTop ? 'bottom left' : 'top left',
+    });
   };
 
   useEffect(() => {
@@ -116,7 +129,7 @@ export function ErpSelect<T extends string | number = string>({
     setHighlightedIndex(idx >= 0 ? idx : 0);
 
     if (shouldSearch) {
-      setTimeout(() => searchInputRef.current?.focus(), 20);
+      requestAnimationFrame(() => searchInputRef.current?.focus());
     }
 
     const handleReposition = () => updateMenuPosition();
@@ -178,7 +191,7 @@ export function ErpSelect<T extends string | number = string>({
     }
   };
 
-  const heightCls = size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-sm';
+  const heightCls = size === 'sm' ? 'h-9 px-2.5 text-xs' : 'h-9 px-3 text-sm';
   const variantCls =
     variant === 'subtle'
       ? 'bg-slate-50/90 border-[var(--border)] hover:bg-slate-100/80'
@@ -202,7 +215,7 @@ export function ErpSelect<T extends string | number = string>({
         aria-label={ariaLabel || label || placeholder}
         disabled={disabled}
         onClick={() => !disabled && setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border transition-all duration-150 text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50 focus:border-slate-400 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed ${heightCls} ${
+        className={`w-full flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border transition-[border-color,box-shadow,background-color] duration-120 ease-[var(--ease-out-ui)] text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#c6e911]/50 focus:border-slate-400 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed ${heightCls} ${
           error ? 'border-red-500 focus:ring-red-500/20' : variantCls
         } ${triggerClassName}`}
       >
@@ -255,8 +268,9 @@ export function ErpSelect<T extends string | number = string>({
               top: `${menuStyle.top}px`,
               left: `${menuStyle.left}px`,
               width: `${menuStyle.width}px`,
+              transformOrigin: menuStyle.origin,
             }}
-            className="fixed z-[9999] bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16)] overflow-hidden animate-modal-in"
+            className="fixed z-[9999] bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16)] overflow-hidden animate-popover-in"
           >
             {shouldSearch && (
               <div className="p-2 border-b border-[var(--border)] bg-slate-50/70">

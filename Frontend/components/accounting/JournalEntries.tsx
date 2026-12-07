@@ -400,7 +400,7 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
       {/* View entry modal */}
       {viewEntry && (
         <div className="fixed inset-0 modal-backdrop flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col animate-modal-in">
             <div className="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="p-2 bg-blue-50 rounded-lg">
@@ -411,7 +411,7 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
                   <p className="text-xs text-slate-500">{viewEntry.sequentialNumber || viewEntry.entryNumber}</p>
                 </div>
               </div>
-              <button onClick={() => setViewEntry(null)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+              <button type="button" onClick={() => setViewEntry(null)} aria-label="Fermer" className="inline-flex h-9 w-9 items-center justify-center hover:bg-slate-100 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>
@@ -453,16 +453,16 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
                         <tr key={line.id} className="text-sm">
                           <td className="px-3 py-2 font-mono text-slate-700">{line.account?.accountNumber || '—'}</td>
                           <td className="px-3 py-2 text-slate-800">{line.description || line.account?.accountName}</td>
-                          <td className="px-3 py-2 text-right text-slate-700">{Number(line.debitAmount) > 0 ? fmt(Number(line.debitAmount)) : '—'}</td>
-                          <td className="px-3 py-2 text-right text-slate-700">{Number(line.creditAmount) > 0 ? fmt(Number(line.creditAmount)) : '—'}</td>
+                          <td className="px-3 py-2 text-right text-slate-700 tabular-nums">{Number(line.debitAmount) > 0 ? fmt(Number(line.debitAmount)) : '—'}</td>
+                          <td className="px-3 py-2 text-right text-slate-700 tabular-nums">{Number(line.creditAmount) > 0 ? fmt(Number(line.creditAmount)) : '—'}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr className="bg-slate-100 font-semibold">
                         <td colSpan={2} className="px-3 py-2 text-right text-xs text-slate-600">Totaux</td>
-                        <td className="px-3 py-2 text-right text-slate-800">{fmt(viewEntry.lines.reduce((s, l) => s + Number(l.debitAmount), 0))}</td>
-                        <td className="px-3 py-2 text-right text-slate-800">{fmt(viewEntry.lines.reduce((s, l) => s + Number(l.creditAmount), 0))}</td>
+                        <td className="px-3 py-2 text-right text-slate-800 tabular-nums">{fmt(viewEntry.lines.reduce((s, l) => s + Number(l.debitAmount), 0))}</td>
+                        <td className="px-3 py-2 text-right text-slate-800 tabular-nums">{fmt(viewEntry.lines.reduce((s, l) => s + Number(l.creditAmount), 0))}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -476,10 +476,10 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
       {/* Create Entry Modal */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 modal-backdrop flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto animate-modal-in">
+            <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
               <h2 className="text-xl font-bold text-slate-800">Nouvelle écriture comptable</h2>
-              <button onClick={() => { setIsCreateModalOpen(false); resetForm(); }} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+              <button type="button" onClick={() => { setIsCreateModalOpen(false); resetForm(); }} aria-label="Fermer" className="inline-flex h-9 w-9 items-center justify-center hover:bg-slate-100 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>
@@ -601,7 +601,7 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot className="bg-slate-50 font-bold">
+                    <tfoot className="bg-slate-50 font-bold tabular-nums">
                       <tr>
                         <td colSpan={2} className="px-4 py-3 text-right text-sm text-slate-600">Totaux</td>
                         <td className="px-4 py-3 text-right text-sm">{fmt(totalDebit)} FCFA</td>
@@ -615,7 +615,7 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
                 {(totalDebit > 0 || totalCredit > 0) && (
                   <div className={`flex items-center justify-between p-4 rounded-xl border-2 ${isBalanced ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
                     <span className="font-semibold">{isBalanced ? 'Équilibré' : 'Non équilibré'}</span>
-                    <span className="font-bold">Écart : {fmt(Math.abs(totalDebit - totalCredit))} FCFA</span>
+                    <span className="font-bold tabular-nums">Écart : {fmt(Math.abs(totalDebit - totalCredit))} FCFA</span>
                   </div>
                 )}
               </div>
@@ -625,9 +625,10 @@ const JournalEntries: React.FC<JournalEntriesProps> = ({ fiscalPeriods }) => {
                   Annuler
                 </button>
                 <button
+                  type="button"
                   onClick={handleSubmit}
                   disabled={!isBalanced || createMutation.isPending}
-                  className="px-6 py-2.5 bg-[#c6e911] text-slate-800 rounded-lg hover:bg-[#b5d500] transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-6 py-2.5 bg-[var(--brand)] text-[var(--brand-foreground)] rounded-lg hover:bg-[var(--brand-hover)] active:scale-[0.985] transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {createMutation.isPending ? 'Création...' : 'Créer en brouillon'}
                 </button>

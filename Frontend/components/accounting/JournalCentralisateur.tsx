@@ -22,7 +22,7 @@ interface JournalCentralisateurProps {
 const JOURNAL_COLORS: Record<string, string> = {
   JV: 'bg-green-100 text-green-800',
   JA: 'bg-blue-100 text-blue-800',
-  JB: 'bg-purple-100 text-purple-800',
+  JB: 'bg-cyan-100 text-cyan-800',
   JC: 'bg-teal-100 text-teal-800',
   JOD: 'bg-orange-100 text-orange-800',
 };

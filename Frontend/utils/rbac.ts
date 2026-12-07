@@ -135,11 +135,7 @@ export const PERMISSION_ROLES: Record<AppPermission, readonly UserRole[]> = {
  * alignée sur les décorateurs `@Roles(...)` côté backend NestJS.
  */
 export const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
-  '/dashboard': [
-    UserRole.SUPER_ADMIN,
-    UserRole.ADMIN,
-    UserRole.FINANCIAL_DIRECTOR,
-  ],
+  '/dashboard': ALL_STANDARD_STAFF,
   '/dashboard/sales-analytics': [
     UserRole.SUPER_ADMIN,
     UserRole.ADMIN,

@@ -53,12 +53,16 @@ const ProgressiveFormSection: React.FC<ProgressiveFormSectionProps> = ({
         </div>
         <ChevronDown
           className={cn(
-            'w-4 h-4 text-[var(--muted-foreground)] shrink-0 transition-transform duration-200 ease-[var(--ease-out-ui)]',
+            'w-4 h-4 text-[var(--muted-foreground)] shrink-0 transition-transform duration-180 ease-[var(--ease-out-ui)]',
             isOpen && 'rotate-180',
           )}
         />
       </button>
-      {isOpen && <div className="p-4 border-t border-[var(--border)] space-y-4">{children}</div>}
+      <div className="erp-expandable" data-open={isOpen ? 'true' : 'false'}>
+        <div className="erp-expandable-inner">
+          <div className="p-4 border-t border-[var(--border)] space-y-4">{children}</div>
+        </div>
+      </div>
     </div>
   );
 };

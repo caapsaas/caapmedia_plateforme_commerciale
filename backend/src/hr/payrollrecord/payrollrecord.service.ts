@@ -16,6 +16,9 @@ import {
   PayrollRecord,
   EmployeeStatus,
   PayrollStatus,
+  AbsenceType,
+  InstallmentStatus,
+  PayrollBonusStatus,
   Prisma,
 } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -79,25 +82,32 @@ export class PayrollRecordService {
       );
     }
 
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
+    if (!employee) {
+      throw new NotFoundException(`Employé ${employeeId} introuvable`);
+    }
+
+    const riskGroup: 'A' | 'B' | 'C' =
+      employee.categoryCodeCNPS === 'A'
+        ? 'A'
+        : employee.categoryCodeCNPS === 'C'
+          ? 'C'
+          : 'B';
+
     let calculated = null;
     if (!dto.grossSalary || dto.grossSalary === 0) {
-      const employee = await this.prisma.employee.findUnique({
-        where: { id: employeeId },
-      });
-
-      if (!employee) {
-        throw new NotFoundException(`Employé ${employeeId} introuvable`);
-      }
       const payrollConfig = await this.prisma.payrollConfiguration.findUnique({
         where: { subsidiaryId },
       });
 
       calculated = this.calculator.calculate({
-        baseSalary: Number(employee.baseSalary),
-        bonus: Number(employee.bonus || 0),
+        baseSalary: Number(dto.baseSalary ?? employee.baseSalary),
+        bonus: Number(dto.bonus ?? employee.bonus ?? 0),
         allowances: Number(dto.allowances || 0),
         overtime: Number(dto.overtime || 0),
-        riskGroup: 'A',
+        riskGroup,
         applyCfc: true,
         applyFne: true,
         payrollConfig: this.getCalculatorConfig(payrollConfig),
@@ -106,11 +116,12 @@ export class PayrollRecordService {
 
     const data: Prisma.PayrollRecordCreateInput = {
       id: generateId(ID_PREFIXES.PAYROLL),
-      employeeName: dto.employeeName,
+      employeeName:
+        dto.employeeName || `${employee.firstName} ${employee.lastName}`,
       payrollPeriod: dto.payrollPeriod,
 
       // Rémunération
-      baseSalary: dto.baseSalary ?? calculated?.grossSalary ?? 0,
+      baseSalary: dto.baseSalary ?? Number(employee.baseSalary),
       bonus: dto.bonus ?? 0,
       allowances: dto.allowances ?? 0,
       overtime: dto.overtime ?? 0,
@@ -137,15 +148,16 @@ export class PayrollRecordService {
         calculated?.deductionsDetail ?? dto.deductionsDetail ?? null,
       calculationMeta: calculated
         ? {
-            riskGroup: 'A',
+            riskGroup,
             cnpsCap: 750000,
             calculatedAt: new Date().toISOString(),
           }
         : null,
 
       paymentDate: dto.paymentDate,
+      paymentMethod: employee.paymentMethod,
       signature: dto.signature,
-      status: dto.status ?? PayrollStatus.PENDING,
+      status: PayrollStatus.DRAFT,
       notes: dto.notes,
 
       employee: { connect: { id: employeeId } },
@@ -278,13 +290,21 @@ export class PayrollRecordService {
       where: { id },
     });
 
-    if (current?.status === PayrollStatus.PAID) {
+    // Une fiche validée par le DAF ne bouge plus : son budget a été accordé.
+    const lockedStatuses: PayrollStatus[] = [
+      PayrollStatus.VALIDATED,
+      PayrollStatus.IN_PAYMENT,
+      PayrollStatus.PAID,
+      PayrollStatus.SIGNED,
+    ];
+    if (current && lockedStatuses.includes(current.status)) {
       throw new BadRequestException(
-        'Impossible de modifier une fiche de paie déjà payée',
+        'Impossible de modifier une fiche de paie validée, en cours de paiement, payée ou signée',
       );
     }
 
-    const { employeeId, ...updateData } = dto as any;
+    // Le statut n'est jamais modifiable ici : il suit le circuit de paie.
+    const { employeeId, status, ...updateData } = dto as any;
 
     const gross = updateData.grossSalary ?? Number(current.grossSalary);
     const deductions = updateData.deductions ?? Number(current.deductions);
@@ -309,9 +329,14 @@ export class PayrollRecordService {
   async remove(id: string): Promise<PayrollRecord> {
     const record = await this.findOne(id);
 
-    if (record.status === PayrollStatus.PAID) {
+    const lockedStatuses: PayrollStatus[] = [
+      PayrollStatus.IN_PAYMENT,
+      PayrollStatus.PAID,
+      PayrollStatus.SIGNED,
+    ];
+    if (lockedStatuses.includes(record.status)) {
       throw new BadRequestException(
-        'Impossible de supprimer une fiche de paie déjà payée',
+        'Impossible de supprimer une fiche de paie en paiement, payée ou signée',
       );
     }
 
@@ -319,69 +344,41 @@ export class PayrollRecordService {
   }
 
   /**
-   * Signe une fiche de paie et la passe en statut PAID.
-   * Enqueue l'intention comptable via Outbox Pattern (traitement asynchrone par le Processor).
+   * Étape 4 du cycle Paie : émargement du bulletin par le salarié (ou RH pour compte).
+   * Strictement découplé du paiement : seule une fiche réglée par un lot
+   * (sortie de trésorerie + écriture) peut être émargée. Signer ne paie jamais.
    */
   async signPayrollRecord(
     id: string,
     signature: string,
-    userId: string = 'system',
+    userId: string,
   ): Promise<PayrollRecordWithDetails> {
-    this.logger.log(`Signature de la fiche de paie ${id}`);
-
     const record = await this.findOne(id);
 
-    if (record.status === PayrollStatus.PAID) {
-      throw new BadRequestException(
-        'Cette fiche de paie est déjà signée/payée',
+    if (record.status === PayrollStatus.SIGNED) {
+      throw new BadRequestException('Cette fiche de paie est déjà émargée.');
+    }
+    if (record.status !== PayrollStatus.PAID) {
+      throw new ConflictException(
+        "Émargement impossible : le salaire n'a pas encore été réglé par un lot de paiement.",
       );
     }
 
-    // Transaction atomique : signature + enqueue outbox
-    const updated = await this.prisma.$transaction(async (tx) => {
-      // 1. Signer la fiche
-      const payroll = await tx.payrollRecord.update({
-        where: { id },
-        data: {
-          signature,
-          status: PayrollStatus.PAID,
-          paymentDate: new Date(),
-        },
-        include: {
-          employee: {
-            select: {
-              firstName: true,
-              lastName: true,
-              baseSalary: true,
-              bonus: true,
-            },
-          },
-          subsidiary: { select: { id: true, subsidiaryName: true } },
-        },
-      });
-
-      // 2. Enqueue l'intention comptable (atomique avec la signature)
-      await this.outbox.enqueue(tx, {
-        eventType: 'PAYROLL_ENTRY',
-        subsidiaryId: payroll.subsidiaryId,
-        payload: {
-          userId,
-          operationDate:
-            payroll.paymentDate?.toISOString() || new Date().toISOString(),
-          amount: Number(payroll.grossSalary),
-          description: `Paie ${payroll.payrollPeriod} - ${payroll.employeeName}`,
-          sourceId: payroll.id,
-        },
-      });
-
-      this.logger.log(
-        `✅ Fiche signée + intention comptable enqueuée pour ${payroll.id}`,
-      );
-
-      return payroll;
+    const { count } = await this.prisma.payrollRecord.updateMany({
+      where: { id, status: PayrollStatus.PAID },
+      data: {
+        signature,
+        status: PayrollStatus.SIGNED,
+        signedById: userId,
+        signedAt: new Date(),
+      },
     });
-
-    return updated;
+    if (count !== 1) {
+      throw new ConflictException(
+        'Cette fiche de paie vient de changer d’état.',
+      );
+    }
+    return this.findOne(id);
   }
 
   /**
@@ -424,6 +421,7 @@ export class PayrollRecordService {
       where: {
         subsidiaryId,
         status: EmployeeStatus.ACTIVE,
+        isActive: true,
       },
     });
 
@@ -492,12 +490,17 @@ export class PayrollRecordService {
     if (options?.forceRegenerate && existingPayrolls.length > 0) {
       const protectedPayrolls = existingPayrolls.filter((payroll) =>
         (
-          [PayrollStatus.SIGNED, PayrollStatus.PAID] as PayrollStatus[]
+          [
+            PayrollStatus.VALIDATED,
+            PayrollStatus.IN_PAYMENT,
+            PayrollStatus.SIGNED,
+            PayrollStatus.PAID,
+          ] as PayrollStatus[]
         ).includes(payroll.status),
       );
       if (protectedPayrolls.length > 0) {
         throw new ConflictException(
-          `Régénération refusée : ${protectedPayrolls.length} fiche(s) sont signées ou payées. Corrigez-les par un processus de régularisation.`,
+          `Régénération refusée : ${protectedPayrolls.length} fiche(s) sont déjà validées, payées ou émargées.`,
         );
       }
       this.logger.log(
@@ -525,28 +528,64 @@ export class PayrollRecordService {
       };
     }
 
-    // --- 4. Calcul et préparation des données ---
-    const riskGroup = options?.riskGroup ?? 'A';
+    // --- 4. Pré-chargement des variables RH (absences injustifiées, primes approuvées, avances/prêts) ---
+    const defaultRiskGroup = options?.riskGroup;
     const applyCfc = options?.applyCfc ?? true;
     const applyFne = options?.applyFne ?? true;
 
-    // Recalculer les cumuls précédant la période à partir des fiches source.
-    // Cela évite de reprendre une fiche du même mois lors d'une régénération,
-    // et reste exact même si le cumul matérialisé doit être réparé.
     const year = period.substring(0, 4);
-    const previousPayrolls = await this.prisma.payrollRecord.findMany({
-      where: {
-        subsidiaryId,
-        payrollPeriod: { gte: `${year}-01`, lt: period },
-        employeeId: { in: employeesToProcess.map((e) => e.id) },
-      },
-      select: {
-        employeeId: true,
-        grossSalary: true,
-        cnpsEmployee: true,
-        irpp: true,
-      },
-    });
+    const monthNum = Number.parseInt(period.substring(5, 7), 10);
+    const yearNum = Number.parseInt(year, 10);
+    const monthStart = new Date(Date.UTC(yearNum, monthNum - 1, 1));
+    const monthEnd = new Date(Date.UTC(yearNum, monthNum, 1));
+    const empIds = employeesToProcess.map((e) => e.id);
+
+    const [
+      previousPayrolls,
+      unjustifiedAbsences,
+      approvedBonuses,
+      pendingInstallments,
+    ] = await Promise.all([
+      this.prisma.payrollRecord.findMany({
+        where: {
+          subsidiaryId,
+          payrollPeriod: { gte: `${year}-01`, lt: period },
+          employeeId: { in: empIds },
+        },
+        select: {
+          employeeId: true,
+          grossSalary: true,
+          cnpsEmployee: true,
+          irpp: true,
+        },
+      }),
+      this.prisma.absenceRecord.findMany({
+        where: {
+          subsidiaryId,
+          employeeId: { in: empIds },
+          typeAbsence: AbsenceType.UNJUSTIFIED,
+          startDate: { lt: monthEnd },
+          endDate: { gte: monthStart },
+        },
+      }),
+      this.prisma.payrollBonus.findMany({
+        where: {
+          subsidiaryId,
+          employeeId: { in: empIds },
+          period,
+          status: PayrollBonusStatus.APPROVED,
+        },
+      }),
+      this.prisma.loanInstallment.findMany({
+        where: {
+          dueMonth: period,
+          status: InstallmentStatus.PENDING,
+          advanceLoan: { employeeId: { in: empIds } },
+        },
+        include: { advanceLoan: { select: { employeeId: true } } },
+      }),
+    ]);
+
     const cumulativesMap = new Map<
       string,
       { gross: number; cnps: number; irpp: number }
@@ -563,14 +602,48 @@ export class PayrollRecordService {
       cumulativesMap.set(payroll.employeeId, previous);
     });
 
+    const absenceDaysByEmp = new Map<string, number>();
+    for (const abs of unjustifiedAbsences) {
+      const clampStart = new Date(
+        Math.max(abs.startDate.getTime(), monthStart.getTime()),
+      );
+      const clampEnd = new Date(
+        Math.min(abs.endDate.getTime(), monthEnd.getTime() - 86400_000),
+      );
+      if (clampEnd >= clampStart) {
+        const days =
+          Math.floor((clampEnd.getTime() - clampStart.getTime()) / 86400_000) +
+          1;
+        absenceDaysByEmp.set(
+          abs.employeeId,
+          (absenceDaysByEmp.get(abs.employeeId) ?? 0) + days,
+        );
+      }
+    }
+
+    const bonusByEmp = new Map<string, number>();
+    for (const b of approvedBonuses) {
+      bonusByEmp.set(
+        b.employeeId,
+        (bonusByEmp.get(b.employeeId) ?? 0) + Number(b.grossAmount),
+      );
+    }
+
+    const installmentsByEmp = new Map<string, typeof pendingInstallments>();
+    for (const inst of pendingInstallments) {
+      const list = installmentsByEmp.get(inst.advanceLoan.employeeId) ?? [];
+      list.push(inst);
+      installmentsByEmp.set(inst.advanceLoan.employeeId, list);
+    }
+
+    const installmentLinks: { installmentId: string; payrollId: string }[] = [];
+
     const newPayrollsData = employeesToProcess.map((employee) => {
-      // Récupérer les cumuls pour cet employé
       const employeeCumulative = cumulativesMap.get(employee.id);
       const previousCnpsCumulative = employeeCumulative?.cnps ?? 0;
       const previousIrppCumulative = employeeCumulative?.irpp ?? 0;
       const previousGrossCumulative = employeeCumulative?.gross ?? 0;
 
-      // Convertir les indemnities en allowances (sum)
       const totalIndemnities = Array.isArray(employee.indemnities)
         ? (employee.indemnities as any[]).reduce(
             (sum, ind) => sum + (Number(ind.amount) || 0),
@@ -578,30 +651,68 @@ export class PayrollRecordService {
           )
         : 0;
 
+      const empBonus =
+        Number(employee.bonus || 0) + (bonusByEmp.get(employee.id) ?? 0);
+      const empRiskGroup: 'A' | 'B' | 'C' =
+        defaultRiskGroup ??
+        (employee.categoryCodeCNPS === 'A'
+          ? 'A'
+          : employee.categoryCodeCNPS === 'C'
+            ? 'C'
+            : 'B');
+
       const calc = this.calculator.calculate({
         baseSalary: Number(employee.baseSalary),
-        bonus: Number(employee.bonus || 0),
+        bonus: empBonus,
         allowances: totalIndemnities,
-        riskGroup,
+        riskGroup: empRiskGroup,
         applyCfc,
         applyFne,
-        // Phase 4: Passer les cumuls pour calculs progressifs
         previousCnpsCumulative,
         previousIrppCumulative,
         previousGrossCumulative,
         payrollConfig: this.getCalculatorConfig(payrollConfig),
       });
 
+      const empAbsenceDays = absenceDaysByEmp.get(employee.id) ?? 0;
+      const absenceDeduction =
+        empAbsenceDays > 0
+          ? Math.round(
+              (Number(employee.baseSalary) / 30) * empAbsenceDays * 100,
+            ) / 100
+          : 0;
+
+      const empInstallments = installmentsByEmp.get(employee.id) ?? [];
+      const advanceDeduction =
+        Math.round(
+          empInstallments.reduce((s, inst) => s + Number(inst.amount), 0) * 100,
+        ) / 100;
+
+      const otherDeductions =
+        Math.round((absenceDeduction + advanceDeduction) * 100) / 100;
+      const totalDeductions =
+        Math.round((calc.totalDeductions + otherDeductions) * 100) / 100;
+      const netSalary = Math.max(
+        0,
+        Math.round((calc.grossSalary - totalDeductions) * 100) / 100,
+      );
+
+      const payrollId = generateId(ID_PREFIXES.PAYROLL);
+      for (const inst of empInstallments) {
+        installmentLinks.push({ installmentId: inst.id, payrollId });
+      }
+
       return {
-        id: generateId(ID_PREFIXES.PAYROLL),
+        id: payrollId,
         employeeId: employee.id,
         employeeName: `${employee.firstName} ${employee.lastName}`,
         payrollPeriod: period,
 
         baseSalary: employee.baseSalary,
-        bonus: employee.bonus || 0,
+        bonus: empBonus,
         allowances: totalIndemnities,
         overtime: 0,
+        overtimeHours: 0,
         otherEarnings: 0,
         grossSalary: calc.grossSalary,
 
@@ -609,9 +720,13 @@ export class PayrollRecordService {
         cfcEmployee: calc.cfcEmployee,
         irpp: calc.irpp,
         cac: calc.cac,
-        otherDeductions: 0,
-        deductions: calc.totalDeductions,
-        netSalary: calc.netSalary,
+        unjustifiedAbsenceDays: empAbsenceDays,
+        absenceDeduction,
+        isAbsenceDeducted: true,
+        advanceDeduction,
+        otherDeductions,
+        deductions: totalDeductions,
+        netSalary,
 
         cnpsEmployer:
           calc.cnpsEmployerPension +
@@ -623,7 +738,24 @@ export class PayrollRecordService {
 
         deductionsDetail: [
           ...calc.deductionsDetail,
-          // Ajouter les indemnités au détail
+          ...(absenceDeduction > 0
+            ? [
+                {
+                  label: `Retenue absences injustifiées (${empAbsenceDays} j)`,
+                  amount: absenceDeduction,
+                  type: 'ABSENCE_DEDUCTION',
+                },
+              ]
+            : []),
+          ...(advanceDeduction > 0
+            ? [
+                {
+                  label: 'Retenue avances / prêts employés',
+                  amount: advanceDeduction,
+                  type: 'ADVANCE_LOAN',
+                },
+              ]
+            : []),
           ...(Array.isArray(employee.indemnities) &&
           employee.indemnities.length > 0
             ? employee.indemnities.map((ind: any) => ({
@@ -634,7 +766,7 @@ export class PayrollRecordService {
             : []),
         ],
         calculationMeta: {
-          riskGroup,
+          riskGroup: empRiskGroup,
           cnpsCap: Number(payrollConfig?.cnpsCap ?? 750000),
           cnpsEmployeeRate: Number(payrollConfig?.cnpsEmployeeRate ?? 0.042),
           cfcEmployeeRate: applyCfc ? 0.01 : 0,
@@ -642,15 +774,25 @@ export class PayrollRecordService {
           calculatedAt: new Date().toISOString(),
         },
 
-        status: PayrollStatus.PENDING,
+        paymentMethod: employee.paymentMethod,
+        status: PayrollStatus.DRAFT,
         subsidiaryId,
       };
     });
 
-    // --- 5. Création en masse ---
-    const result = await this.prisma.payrollRecord.createMany({
-      data: newPayrollsData,
-      skipDuplicates: true,
+    // --- 5. Création en masse + liaison échéances avances/prêts ---
+    const result = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.payrollRecord.createMany({
+        data: newPayrollsData,
+        skipDuplicates: true,
+      });
+      for (const link of installmentLinks) {
+        await tx.loanInstallment.updateMany({
+          where: { id: link.installmentId, payrollRecordId: null },
+          data: { payrollRecordId: link.payrollId },
+        });
+      }
+      return created;
     });
 
     this.logger.log(
@@ -691,7 +833,7 @@ export class PayrollRecordService {
       where: {
         subsidiaryId,
         payrollPeriod: period,
-        status: PayrollStatus.PENDING,
+        status: { in: [PayrollStatus.DRAFT, PayrollStatus.PENDING] },
       },
     });
 

@@ -684,6 +684,7 @@ export class PurchaseOrdersService {
     order: {
       id: string;
       subsidiaryId: string;
+      supplierId: string;
       supplierName: string;
       applyTax: boolean;
       taxRate: Decimal | null;
@@ -704,6 +705,11 @@ export class PurchaseOrdersService {
         vatDeductible: order.vatDeductible,
         description: `Réception BC ${order.id.slice(0, 8)} — ${order.supplierName}`,
         sourceId: `${order.id}:${randomUUID()}`,
+        thirdParty: {
+          type: 'SUPPLIER',
+          id: order.supplierId,
+          name: order.supplierName,
+        },
       },
     });
   }

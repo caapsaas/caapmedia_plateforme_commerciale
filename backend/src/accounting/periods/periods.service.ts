@@ -110,20 +110,4 @@ export class PeriodsService {
       data: { isClosed: true, isActive: false },
     });
   }
-
-  /** Réouverture d'un exercice clôturé — nécessaire si une correction (extourne)
-   * doit y être rattachée après coup. */
-  async reopen(id: string, user: JwtUser) {
-    const fy = await this.prisma.fiscalYear.findFirst({
-      where: { id, subsidiaryId: user.subsidiaryId },
-    });
-    if (!fy) throw new NotFoundException('Exercice introuvable.');
-    if (!fy.isClosed)
-      throw new BadRequestException('Cet exercice est déjà ouvert.');
-
-    return this.prisma.fiscalYear.update({
-      where: { id },
-      data: { isClosed: false, isActive: true },
-    });
-  }
 }

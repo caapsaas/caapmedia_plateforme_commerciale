@@ -321,6 +321,11 @@ export class DebtsService {
           description: transaction.description,
           sourceId: transaction.id,
           accountType: account.accountType,
+          thirdParty: {
+            type: 'SUPPLIER',
+            id: debt.purchaseOrder.supplierId,
+            name: debt.supplierName,
+          },
         },
       });
 

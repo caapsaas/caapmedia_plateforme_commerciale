@@ -94,8 +94,8 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4" onClick={onClose}>
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl animate-modal-in" onClick={e => e.stopPropagation()}>
                 <form onSubmit={handleSubmit}>
                     <div className="p-6 border-b">
                         <h3 className="text-lg font-bold text-slate-900">{t('purchasing.modal.addTitle')}</h3>
@@ -182,7 +182,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ isOpen,
                                      <input type="number" placeholder={t('purchasing.form.quantity')} value={quantity} onChange={e => setQuantity(Number(e.target.value))} className="w-full border-slate-300 rounded-md shadow-sm py-2 px-4 border" />
                                 </div>
                              </div>
-                             <button type="button" onClick={handleAddProduct} className="w-full py-2 bg-[#c6e911] text-white rounded-md hover:bg-[#a8c70f] transition-colors">{t('purchasing.form.addProduct')}</button>
+                             <button type="button" onClick={handleAddProduct} className="w-full py-2 bg-[var(--brand)] text-[var(--brand-foreground)] font-medium rounded-md hover:bg-[var(--brand-hover)] active:scale-[0.985] transition-colors">{t('purchasing.form.addProduct')}</button>
                         </div>
 
                         {vat.isAvailable && (

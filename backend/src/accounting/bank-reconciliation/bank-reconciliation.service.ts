@@ -19,6 +19,7 @@ import {
   withSubsidiaryScope,
 } from 'src/common/utils/subsidiary-scope';
 import { MappingsService } from '../accounts/mappings.service';
+import { ensureBankLedgerAccount } from '../accounts/bank-ledger-account';
 import { ACCOUNTING_GLOBAL_SCOPE_ROLES } from '../shared/accounting-scope-roles.const';
 import {
   AddStatementLinesDto,
@@ -63,6 +64,7 @@ export class BankReconciliationService {
     if (treasury.accountType !== AccountType.BANQUE) {
       throw new BadRequestException('Seul un compte bancaire se rapproche.');
     }
+    await ensureBankLedgerAccount(this.prisma, treasury.id);
     const periodStart = new Date(dto.periodStart);
     const periodEnd = new Date(dto.periodEnd);
     if (periodEnd < periodStart) {

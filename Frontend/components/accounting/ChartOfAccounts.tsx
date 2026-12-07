@@ -31,7 +31,7 @@ const TYPE_LABELS: Record<AccountingAccountType, string> = {
 const TYPE_COLORS: Record<AccountingAccountType, string> = {
   ASSET: 'bg-blue-100 text-blue-800',
   LIABILITY: 'bg-red-100 text-red-800',
-  EQUITY: 'bg-purple-100 text-purple-800',
+  EQUITY: 'bg-amber-100 text-amber-800',
   REVENUE: 'bg-green-100 text-green-800',
   EXPENSE: 'bg-orange-100 text-orange-800',
 };
@@ -188,29 +188,31 @@ const ChartOfAccounts: React.FC = () => {
           <h3 className="text-xl font-bold text-slate-800">Plan comptable</h3>
           <p className="text-sm text-slate-500">Référentiel des comptes SYSCOHADA révisé 2017.</p>
         </div>
-        <div className="flex items-center space-x-3 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
           {canModify && (
             <button
+              type="button"
               onClick={() => seedMutation.mutate()}
               disabled={seedMutation.isPending}
-              className="flex items-center space-x-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-2 px-3.5 bg-slate-100 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
             >
-              <RefreshCw className={`w-4 h-4 ${seedMutation.isPending ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 shrink-0 ${seedMutation.isPending ? 'animate-spin' : ''}`} />
               <span>{seedMutation.isPending ? 'Initialisation...' : 'Initialiser SYSCOHADA'}</span>
             </button>
           )}
-          <button onClick={handlePrint} disabled={isPrinting} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Imprimer">
-            <Printer className="w-5 h-5" />
+          <button onClick={handlePrint} disabled={isPrinting} className="inline-flex h-9 w-9 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 rounded-lg transition-colors shrink-0 disabled:opacity-60 disabled:cursor-not-allowed" title="Imprimer" aria-label="Imprimer">
+            <Printer className="w-4 h-4" />
           </button>
-          <button onClick={handleExportPDF} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors" title="Exporter en PDF">
-            <Download className="w-5 h-5" />
+          <button onClick={handleExportPDF} className="inline-flex h-9 w-9 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 rounded-lg transition-colors shrink-0" title="Exporter en PDF" aria-label="Exporter en PDF">
+            <Download className="w-4 h-4" />
           </button>
           {canModify && (
             <button
+              type="button"
               onClick={handleNewAccount}
-              className="flex items-center space-x-2 px-4 py-2 bg-[#c6e911] text-slate-800 font-semibold rounded-lg hover:bg-[#b5d500] transition-colors shadow-sm"
+              className="inline-flex h-9 items-center gap-2 px-4 bg-[var(--brand)] text-[var(--brand-foreground)] text-sm font-semibold rounded-lg hover:bg-[var(--brand-hover)] active:scale-[0.985] transition-colors shadow-2xs whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Nouveau compte</span>
             </button>
           )}
@@ -272,7 +274,7 @@ const ChartOfAccounts: React.FC = () => {
                   <td className="px-6 py-4 font-mono font-bold text-slate-700">{account.accountNumber}</td>
                   <td className="px-6 py-4 font-medium text-slate-800">{account.accountName}</td>
                   <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold ${TYPE_COLORS[account.accountType]}`}>
+                    <span className={`inline-block whitespace-nowrap px-2 py-1 rounded text-[10px] font-bold ${TYPE_COLORS[account.accountType]}`}>
                       {TYPE_LABELS[account.accountType]}
                     </span>
                   </td>
@@ -315,11 +317,16 @@ const ChartOfAccounts: React.FC = () => {
 
       {/* Create/Edit modal */}
       {isAccountModalOpen && (
-        <div className="fixed inset-0 modal-backdrop flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+        <div
+          className="fixed inset-0 modal-backdrop flex items-center justify-center z-50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="account-modal-title"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-modal-in">
             <div className="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-slate-800">{accountToEdit ? 'Modifier le compte' : 'Nouveau compte comptable'}</h2>
-              <button onClick={() => setIsAccountModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+              <h2 id="account-modal-title" className="text-xl font-bold text-slate-800">{accountToEdit ? 'Modifier le compte' : 'Nouveau compte comptable'}</h2>
+              <button type="button" onClick={() => setIsAccountModalOpen(false)} aria-label="Fermer" className="inline-flex h-9 w-9 items-center justify-center hover:bg-slate-100 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>

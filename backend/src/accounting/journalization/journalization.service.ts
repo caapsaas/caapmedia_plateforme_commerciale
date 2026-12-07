@@ -5,6 +5,8 @@ import { PeriodsService } from '../periods/periods.service';
 import { MappingsService } from '../accounts/mappings.service';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { DEFAULT_VAT_WHERE } from '../../ecommerce/taxes/tax-settings';
+import type { ThirdPartyRef } from '../outbox/accounting-outbox.service';
+import { ensureBankLedgerAccount } from '../accounts/bank-ledger-account';
 
 export type OperationSource =
   | 'TREASURY_INCOME'
@@ -26,7 +28,9 @@ export type OperationSource =
   | 'PAYROLL_CHARGE_PAYMENT'
   | 'BONUS_PAYMENT'
   | 'PURCHASE_RECEIPT'
-  | 'TAX_DECLARATION_PAYMENT';
+  | 'TAX_DECLARATION_PAYMENT'
+  | 'SALARY_ADVANCE_DISBURSEMENT'
+  | 'PAYROLL_BATCH_PAYMENT';
 
 export interface JournalizationContext {
   subsidiaryId: string;
@@ -56,6 +60,10 @@ export interface JournalizationContext {
   vatCollected?: number; // déclaration TVA : TVA collectée du mois soldée
   deductibleUsed?: number; // déclaration TVA : TVA déductible imputée
   penaltyAmount?: number; // déclaration : pénalité de retard payée
+  thirdParty?: ThirdPartyRef; // client/fournisseur, reporté sur les lignes 411/401
+  bankAccountCode?: string; // sous-compte 5211NN de la banque source
+  destinationBankAccountCode?: string; // sous-compte 5211NN de la banque destination (virement)
+  treasuryAccountId?: string; // compte payeur choisi (déclaration, charge soldée par déclaration)
 }
 
 export interface PayrollBreakdown {
@@ -179,6 +187,16 @@ const CASH_FAMILY_ACCOUNT_TYPES: AccountType[] = [
   AccountType.EXPENSE_BOX,
 ];
 
+// Opérations dont la source est une transaction financière sur un compte de trésorerie.
+const TREASURY_BACKED_SOURCES: OperationSource[] = [
+  'TREASURY_INCOME',
+  'TREASURY_EXPENSE',
+  'TREASURY_TRANSFER',
+  'EXPENSE_RECORD_PAYMENT',
+  'SUPPLIER_DEBT_PAYMENT',
+  'EXTERNAL_TRANSACTION',
+];
+
 // Mapping des catégories de dépenses → numéros de comptes SYSCOHADA
 const EXPENSE_CATEGORY_ACCOUNT: Record<string, string> = {
   RENT: '613000',
@@ -260,7 +278,7 @@ export class JournalizationService {
       ? await this.getDefaultTvaRate()
       : 0;
     const { journalCode, lines } = this.buildLines(
-      await this.loadPayrollDetails(ctx),
+      await this.loadBankAccounts(await this.loadPayrollDetails(ctx)),
       mappings,
       tvaRate,
     );
@@ -274,7 +292,7 @@ export class JournalizationService {
       subsidiaryId,
       sourceType,
       sourceId,
-      lines,
+      lines: attachThirdParty(lines, ctx.thirdParty),
     });
   }
 
@@ -312,6 +330,42 @@ export class JournalizationService {
     return ctx;
   }
 
+  /** Les opérations de trésorerie portent sur une banque précise : son sous-compte remplace le 521 global. */
+  private async loadBankAccounts(
+    ctx: JournalizationContext,
+  ): Promise<JournalizationContext> {
+    if (ctx.treasuryAccountId) {
+      const code = await ensureBankLedgerAccount(
+        this.prisma,
+        ctx.treasuryAccountId,
+      );
+      return { ...ctx, bankAccountCode: code ?? undefined };
+    }
+    if (!TREASURY_BACKED_SOURCES.includes(ctx.sourceType)) return ctx;
+    const transaction = await this.prisma.financialTransaction.findUnique({
+      where: { id: ctx.sourceId },
+      select: {
+        treasuryAccountId: true,
+        sourceAccountId: true,
+        destinationAccountId: true,
+      },
+    });
+    if (!transaction) return ctx;
+    const sourceId =
+      transaction.sourceAccountId ?? transaction.treasuryAccountId;
+    const [bankAccountCode, destinationBankAccountCode] = await Promise.all([
+      sourceId ? ensureBankLedgerAccount(this.prisma, sourceId) : null,
+      transaction.destinationAccountId
+        ? ensureBankLedgerAccount(this.prisma, transaction.destinationAccountId)
+        : null,
+    ]);
+    return {
+      ...ctx,
+      bankAccountCode: bankAccountCode ?? undefined,
+      destinationBankAccountCode: destinationBankAccountCode ?? undefined,
+    };
+  }
+
   private requiresTvaRate(ctx: JournalizationContext): boolean {
     return (
       (ctx.sourceType === 'EXPENSE_RECORD' && ctx.taxAmount === undefined) ||
@@ -347,7 +401,7 @@ export class JournalizationService {
         ? mappings['EXPENSE_BOX_ACCOUNT'] || '571100'
         : isCashFamily
           ? mappings['CASH_ACCOUNT'] || '571000'
-          : mappings['BANK_ACCOUNT'] || '521000';
+          : ctx.bankAccountCode || mappings['BANK_ACCOUNT'] || '521000';
 
     switch (sourceType) {
       // ── VIREMENT INTER-COMPTES TRÉSORERIE (décaissement typé) ────────
@@ -359,7 +413,9 @@ export class JournalizationService {
           CASH_FAMILY_ACCOUNT_TYPES.includes(destinationAccountType);
         const destinationAccount = isDestCashFamily
           ? mappings['CASH_ACCOUNT'] || '571000'
-          : mappings['BANK_ACCOUNT'] || '521000';
+          : ctx.destinationBankAccountCode ||
+            mappings['BANK_ACCOUNT'] ||
+            '521000';
         return {
           journalCode: 'JOD',
           lines: [
@@ -838,7 +894,16 @@ export class JournalizationService {
             `Type de charge de paie inconnu : ${ctx.chargeType}.`,
           );
         }
-        const isCash = ctx.chargeType === 'SALAIRE_ESPECE';
+        // Payée par déclaration : le compte choisi fait foi ; sinon, ancien
+        // comportement (espèces pour SALAIRE_ESPECE, banque pour le reste).
+        const isCash = ctx.accountType
+          ? isCashFamily
+          : ctx.chargeType === 'SALAIRE_ESPECE';
+        const paymentAccount = ctx.accountType
+          ? treasuryAccount
+          : isCash
+            ? mappings['CASH_ACCOUNT'] || '571000'
+            : mappings['BANK_ACCOUNT'] || '521000';
         return {
           journalCode: isCash ? 'JC' : 'JB',
           lines: [
@@ -849,9 +914,7 @@ export class JournalizationService {
               creditAmount: 0,
             },
             {
-              accountNumber: isCash
-                ? mappings['CASH_ACCOUNT'] || '571000'
-                : mappings['BANK_ACCOUNT'] || '521000',
+              accountNumber: paymentAccount,
               description: 'Paiement',
               debitAmount: 0,
               creditAmount: amount,
@@ -880,6 +943,46 @@ export class JournalizationService {
           ],
         };
 
+      // ── DÉCAISSEMENT AVANCE / PRÊT EMPLOYÉ (421000 → Trésorerie) ──────
+      case 'SALARY_ADVANCE_DISBURSEMENT':
+        return {
+          journalCode: isCashFamily ? 'JC' : 'JB',
+          lines: [
+            {
+              accountNumber: mappings['PAYROLL_ADVANCES'] || '421000',
+              description: ctx.description,
+              debitAmount: amount,
+              creditAmount: 0,
+            },
+            {
+              accountNumber: treasuryAccount,
+              description: 'Décaissement avance / prêt salarié',
+              debitAmount: 0,
+              creditAmount: amount,
+            },
+          ],
+        };
+
+      // ── PAIEMENT PAR LOT DE PAIE (422000 → Trésorerie) ────────────────
+      case 'PAYROLL_BATCH_PAYMENT':
+        return {
+          journalCode: isCashFamily ? 'JC' : 'JB',
+          lines: [
+            {
+              accountNumber: mappings['PAYROLL_NET_PAYABLE'] || '422000',
+              description: ctx.description,
+              debitAmount: amount,
+              creditAmount: 0,
+            },
+            {
+              accountNumber: treasuryAccount,
+              description: 'Règlement salaires par lot',
+              debitAmount: 0,
+              creditAmount: amount,
+            },
+          ],
+        };
+
       default:
         // Sans règle comptable, l'événement doit rester en échec dans l'outbox
         // plutôt que d'être marqué traité sans aucune écriture.
@@ -888,4 +991,32 @@ export class JournalizationService {
         );
     }
   }
+}
+
+const THIRD_PARTY_ACCOUNT_PREFIX: Record<ThirdPartyRef['type'], string> = {
+  CUSTOMER: '411',
+  SUPPLIER: '401',
+};
+
+/** Le tiers ne s'attache qu'aux comptes de tiers qui lui correspondent, pour le lettrage et la balance âgée. */
+export function attachThirdParty<T extends { accountNumber: string }>(
+  lines: T[],
+  thirdParty?: ThirdPartyRef,
+): (T & {
+  thirdPartyType?: ThirdPartyRef['type'];
+  thirdPartyId?: string;
+  thirdPartyName?: string;
+})[] {
+  if (!thirdParty) return lines;
+  const prefix = THIRD_PARTY_ACCOUNT_PREFIX[thirdParty.type];
+  return lines.map((line) =>
+    line.accountNumber.startsWith(prefix)
+      ? {
+          ...line,
+          thirdPartyType: thirdParty.type,
+          thirdPartyId: thirdParty.id,
+          thirdPartyName: thirdParty.name,
+        }
+      : line,
+  );
 }

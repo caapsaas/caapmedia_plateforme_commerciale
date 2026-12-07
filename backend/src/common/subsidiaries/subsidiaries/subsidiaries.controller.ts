@@ -109,6 +109,44 @@ class CreateSubsidiaryDto {
   @IsNumber()
   @Min(0)
   safeMakerCheckerThreshold?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(10)
+  @Max(50000)
+  geofenceRadius?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  attendanceRequirePin?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  attendanceRequireGeofence?: boolean;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, {
+    message: 'L’heure de début doit être au format HH:mm.',
+  })
+  attendanceStartTime?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(120)
+  lateToleranceMinutes?: number;
 }
 
 class UpdateSubsidiaryDto {
@@ -195,6 +233,44 @@ class UpdateSubsidiaryDto {
   @IsNumber()
   @Min(0)
   safeMakerCheckerThreshold?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(10)
+  @Max(50000)
+  geofenceRadius?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  attendanceRequirePin?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  attendanceRequireGeofence?: boolean;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, {
+    message: 'L’heure de début doit être au format HH:mm.',
+  })
+  attendanceStartTime?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(120)
+  lateToleranceMinutes?: number;
 }
 
 class SearchSubsidiariesDto extends PaginationQueryDto {

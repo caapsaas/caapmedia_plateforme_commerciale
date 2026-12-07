@@ -249,14 +249,14 @@ export const AttendanceQRComponent: React.FC<AttendanceQRComponentProps> = ({ su
     <div className="space-y-6">
       {/* Messages */}
       {errorMessage && (
-        <div className="bg-red-50 border-l-4 border-red-600 rounded-lg p-4 flex items-center gap-3">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
           <IconCancelX className="w-6 h-6 text-red-600 flex-shrink-0" />
           <p className="text-red-800 font-semibold">{errorMessage}</p>
         </div>
       )}
 
       {successMessage && (
-        <div className="bg-green-50 border-l-4 border-green-600 rounded-lg p-4 flex items-center gap-3">
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3">
           <IconCheckCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
           <p className="text-green-800 font-semibold">{successMessage}</p>
         </div>
@@ -350,10 +350,10 @@ export const AttendanceQRComponent: React.FC<AttendanceQRComponentProps> = ({ su
               return (
                 <div key={employee.id} id={`card-${employee.id}`} className="bg-white rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)]">
                   {/* Employee Header */}
-                  <div className="bg-gradient-to-r from-indigo-500 to-indigo-600 p-6 text-white text-center">
+                  <div className="bg-slate-900 border-b-2 border-[var(--brand)] p-6 text-white text-center">
                     <h3 className="text-xl font-bold mb-1">{employee.firstName} {employee.lastName}</h3>
-                    <p className="text-sm text-indigo-100">{employee.positions || 'Poste non défini'}</p>
-                    <p className="text-xs text-indigo-200 mt-1">{employee.department || 'Département non défini'}</p>
+                    <p className="text-sm text-slate-300">{employee.positions || 'Poste non défini'}</p>
+                    <p className="text-xs text-slate-400 mt-1">{employee.department || 'Département non défini'}</p>
                   </div>
 
                   {/* QR Code */}

@@ -27,6 +27,6 @@ export const createFiscalYear = async (dto: CreateFiscalYearDto): Promise<Fiscal
 };
 
 export const reopenFiscalYear = async (id: string): Promise<FiscalYear> => {
-  const { data } = await api.patch<FiscalYear>(`/accounting/periods/${id}/reopen`);
+  const { data } = await api.patch<FiscalYear>(`/accounting/closing/${id}/reopen`);
   return data;
 };

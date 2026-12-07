@@ -7,6 +7,7 @@ import {
   ConflictException,
   HttpException,
 } from '@nestjs/common';
+import bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { CreateEmployeeDto, UpdateEmployeeDto } from './dto/employee.dto';
 import {
@@ -241,11 +242,20 @@ export class EmployeeService {
       // Resolve salary if in NET mode
       const salaryResolution = this.resolveSalaryIfNetMode(createEmployeeDto);
 
+      // Lier automatiquement un compte User existant partageant le meme email (si libre)
+      const matchingUser = await this.prisma.user.findUnique({
+        where: { email: createEmployeeDto.email },
+        select: { id: true, employeeProfile: { select: { id: true } } },
+      });
+      const linkedUserId =
+        matchingUser && !matchingUser.employeeProfile ? matchingUser.id : null;
+
       const employee = await this.prisma.$transaction(async (prisma) => {
         // Create employee
         const newEmployee = await prisma.employee.create({
           data: {
             id: generateId(ID_PREFIXES.EMPLOYEE),
+            userId: linkedUserId,
             // Map all fields from the DTO to the Prisma model explicitly
             lastName: createEmployeeDto.lastName,
             firstName: createEmployeeDto.firstName,
@@ -438,6 +448,7 @@ export class EmployeeService {
     subsidiaryId: string | null | undefined,
     includeRelations = false,
     paginationQuery: PaginationQueryDto = {},
+    includeArchived = false,
   ): Promise<PaginatedResult<Employee>> {
     const include = includeRelations
       ? {
@@ -454,9 +465,10 @@ export class EmployeeService {
       : {};
 
     // SUPER_ADMIN (subsidiaryId === null or undefined) voit tous les employés toutes filiales
-    const where: Prisma.EmployeeWhereInput = subsidiaryId
-      ? { subsidiaryId }
-      : {};
+    const where: Prisma.EmployeeWhereInput = {
+      ...(subsidiaryId ? { subsidiaryId } : {}),
+      ...(includeArchived ? {} : { isActive: true }),
+    };
 
     if (paginationQuery.search) {
       where.OR = [
@@ -1014,31 +1026,109 @@ export class EmployeeService {
   }
 
   /**
-   * DELETE employee
+   * Profil employé rattaché à l'utilisateur connecté (self-service Lot 7).
    */
-  async remove(id: string): Promise<Employee> {
+  async findMe(userId: string) {
+    const employee = await this.prisma.employee.findUnique({
+      where: { userId },
+      include: {
+        subsidiary: {
+          select: {
+            id: true,
+            subsidiaryName: true,
+            attendanceRequirePin: true,
+            attendanceRequireGeofence: true,
+            attendanceStartTime: true,
+          },
+        },
+        leaveBalances: true,
+        attendanceCredential: { select: { employeeId: true, updatedAt: true } },
+      },
+    });
+    if (!employee) {
+      return null;
+    }
+    const { attendanceCredential, ...rest } = employee;
+    return {
+      ...this.convertEmployeeToDTO(rest),
+      hasPin: Boolean(attendanceCredential),
+      pinUpdatedAt: attendanceCredential?.updatedAt ?? null,
+    };
+  }
+
+  /**
+   * Définit ou réinitialise le code PIN de pointage d'un employé (haché bcrypt).
+   */
+  async setAttendancePin(
+    employeeId: string,
+    pin: string,
+    updatedBy: string,
+  ): Promise<{ success: boolean; employeeId: string; updatedAt: Date }> {
+    const cleaned = String(pin ?? '').trim();
+    if (!/^\d{4,8}$/.test(cleaned)) {
+      throw new BadRequestException(
+        'Le code PIN doit contenir entre 4 et 8 chiffres.',
+      );
+    }
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: { id: true },
+    });
+    if (!employee) {
+      throw new NotFoundException(`Employee with ID ${employeeId} not found`);
+    }
+    const pinHash = await bcrypt.hash(cleaned, 10);
+    const cred = await this.prisma.attendanceCredential.upsert({
+      where: { employeeId },
+      create: {
+        employeeId,
+        pinHash,
+        failedAttempts: 0,
+        lockedUntil: null,
+        updatedBy,
+      },
+      update: {
+        pinHash,
+        failedAttempts: 0,
+        lockedUntil: null,
+        updatedBy,
+      },
+    });
+    return {
+      success: true,
+      employeeId,
+      updatedAt: cred.updatedAt,
+    };
+  }
+
+  /**
+   * ARCHIVE employee (remplace la suppression destructive)
+   */
+  async remove(id: string, archivedById?: string): Promise<Employee> {
     try {
-      const employee = await this.prisma.employee.delete({
+      const employee = await this.prisma.employee.update({
         where: { id },
+        data: {
+          isActive: false,
+          archivedAt: new Date(),
+          archivedById: archivedById ?? null,
+        },
       });
-      this.logger.log(`Employee ${id} deleted successfully`);
+      this.logger.log(`Employee ${id} archived successfully`);
       return this.convertEmployeeToDTO(employee);
     } catch (error) {
       this.logger.error(
-        `Failed to delete employee ${id}: ${error.message}`,
+        `Failed to archive employee ${id}: ${error.message}`,
         error.stack,
       );
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2025') {
           throw new NotFoundException(`Employee with ID ${id} not found`);
         }
-        if (error.code === 'P2003') {
-          throw new BadRequestException(
-            `Cannot delete employee ${id} because of related records (foreign key constraint).`,
-          );
-        }
       }
-      throw new InternalServerErrorException(`Could not delete employee ${id}`);
+      throw new InternalServerErrorException(
+        `Could not archive employee ${id}`,
+      );
     }
   }
 

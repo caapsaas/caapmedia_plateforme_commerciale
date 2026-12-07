@@ -884,12 +884,12 @@ export default function NeedRequests() {
               </section>
             )}
             {selected.purchaseOrder && (
-              <section className="space-y-2 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 text-sm">
-                <h3 className="flex items-center gap-2 font-bold text-indigo-900">
-                  <ClipboardList className="h-4 w-4" />
+              <section className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                <h3 className="flex items-center gap-2 font-bold text-slate-800">
+                  <ClipboardList className="h-4 w-4 text-[var(--brand-text)]" />
                   {t("needs.linkedPo")} : #{selected.purchaseOrder.id.slice(-8).toUpperCase()}
                 </h3>
-                <p className="font-semibold text-indigo-950">
+                <p className="font-semibold text-slate-900">
                   {selected.purchaseOrder.supplierName} — {formatCurrency(Number(selected.purchaseOrder.totalAmount))}
                 </p>
               </section>

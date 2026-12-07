@@ -140,8 +140,24 @@
       "forbidden": "L’accès au pointage a été refusé. Scannez à nouveau le QR code affiché dans vos locaux. Si le problème persiste, contactez les RH.",
       "tooManyAttempts": "Trop de tentatives de pointage. Attendez une minute avant de réessayer.",
       "network": "Impossible de joindre le service de pointage. Vérifiez votre connexion Internet et réessayez.",
-      "unavailable": "Le pointage n’a pas pu être confirmé. Réessayez dans quelques instants. Si le problème persiste, contactez les RH."
-    }
+      "unavailable": "Le pointage n’a pas pu être confirmé. Réessayez dans quelques instants. Si le problème persiste, contactez les RH.",
+      "invalidPin": "Code PIN incorrect. Vérifiez votre code à 4-8 chiffres.",
+      "pinRequired": "Veuillez saisir votre code PIN employé pour pointer.",
+      "pinNotConfigured": "Aucun code PIN configuré pour ce matricule. Demandez au service RH de l’activer.",
+      "pinLocked": "Trop de tentatives PIN erronées. Accès bloqué temporairement (15 min).",
+      "geolocationRequired": "La géolocalisation GPS est obligatoire pour pointer dans cette filiale.",
+      "outsideGeofence": "Vous êtes hors du périmètre GPS autorisé pour cette filiale."
+    },
+    "pinLabel": "Code PIN personnel (4 à 8 chiffres)",
+    "pinPlaceholder": "Saisissez votre PIN",
+    "gpsWaiting": "Détection GPS en cours…",
+    "gpsReady": "Position GPS détectée (précision ±{{meters}} m)",
+    "gpsDenied": "GPS indisponible ou refusé — autorisez la géolocalisation dans votre navigateur.",
+    "distanceBadge": "Distance au site : {{meters}} m",
+    "outsideBadge": "Hors périmètre ({{meters}} m)",
+    "regularizeLink": "Demander une régularisation de pointage",
+    "regularizeTitle": "Demande de régularisation",
+    "regularizeSuccess": "Votre demande de régularisation a été transmise aux RH."
   },
   "popups": {
     "confirmTitle": "Confirmation",
@@ -4831,5 +4847,49 @@
     "to": "Au",
     "customerOrder": "Commande client",
     "manualEntry": "Saisie commerciale"
+  },
+  "hrLot7": {
+    "groups": {
+      "personnel": "Personnel",
+      "time": "Temps & Absences",
+      "payroll": "Avances & Paie",
+      "selfService": "Mon espace RH"
+    },
+    "tabs": {
+      "regularizations": "Régularisations",
+      "leaveRequests": "Demandes de congés",
+      "advancesLoans": "Avances & Prêts",
+      "mySpace": "Mon espace RH"
+    },
+    "payrollStages": {
+      "DRAFT": "Brouillon (Préparation)",
+      "PENDING": "En attente (Validation)",
+      "VALIDATED": "Validé DAF",
+      "IN_PAYMENT": "Paiement Maker-Checker",
+      "PAID": "Payé",
+      "SIGNED": "Émargé",
+      "CANCELLED": "Annulé"
+    },
+    "actions": {
+      "submitPeriod": "Soumettre à la validation DAF",
+      "validatePeriod": "Valider le budget (DAF)",
+      "payByBatch": "Payer par lot (Banque/Caisse)",
+      "approveBatch": "Approuver lot (Maker-Checker)",
+      "downloadPayslip": "Bulletin PDF",
+      "downloadTransferOrder": "Ordre de virement PDF"
+    },
+    "batch": {
+      "batchIntro": "Regroupe les fiches validées ({{count}}) correspondant au mode choisi. Le lot reste en attente jusqu’à son approbation par le DAF (maker-checker), qui passe l’écriture de règlement en trésorerie.",
+      "batchCreatedTitle": "Lot créé, en attente d’approbation DAF",
+      "batchCreatedBody": "Référence {{reference}} · {{count}} salarié(s)."
+    }
+  },
+  "cockpit": {
+    "title": "Cockpit Décisionnel",
+    "actionQueue": "À traiter maintenant",
+    "noPendingActions": "Aucune action prioritaire en attente.",
+    "raciMetricsTab": "Indicateurs RACI",
+    "all": "Tous",
+    "overdue": "En retard"
   }
 }

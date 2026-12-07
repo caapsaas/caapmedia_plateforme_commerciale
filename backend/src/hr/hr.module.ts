@@ -4,6 +4,9 @@ import { AttendancerecordModule } from './attendancerecord/attendancerecord.modu
 import { PayrollrecordModule } from './payrollrecord/payrollrecord.module';
 import { AbsencerecordModule } from './absencerecord/absencerecord.module';
 import { PreHireTrainingModule } from './pre-hire-training/pre-hire-training.module';
+import { RegularizationModule } from './regularization/regularization.module';
+import { LeavesModule } from './leaves/leave-requests.module';
+import { AdvancesModule } from './advances/advances-loans.module';
 
 @Module({
   imports: [
@@ -12,6 +15,9 @@ import { PreHireTrainingModule } from './pre-hire-training/pre-hire-training.mod
     PayrollrecordModule,
     AbsencerecordModule,
     PreHireTrainingModule,
+    RegularizationModule,
+    LeavesModule,
+    AdvancesModule,
   ],
 })
 export class HrModule {}

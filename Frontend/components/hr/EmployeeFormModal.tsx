@@ -251,7 +251,7 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
                 onClick={() => setActiveTab(tab)}
                 className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
                     activeTab === tab 
-                    ? 'border-b-2 border-[#c6e911] text-[#c6e911]' 
+                    ? 'border-b-2 border-[var(--brand)] text-[var(--brand-text)] font-semibold' 
                     : 'text-slate-500 hover:text-slate-700'
                 }`}
             >
@@ -260,8 +260,8 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ isOpen, onClose, 
         );
 
         return (
-            <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4" onClick={onClose}>
-                <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] overflow-x-auto" onClick={e => e.stopPropagation()}>
+            <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4">
+                <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] overflow-x-auto animate-modal-in" onClick={e => e.stopPropagation()}>
                     <form onSubmit={handleSubmit}>
                         <div className="p-6 border-b">
                             <h3 className="text-lg font-bold text-slate-900">

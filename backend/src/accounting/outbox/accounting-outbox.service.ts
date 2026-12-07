@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AccountType, ExpenseCategory, Prisma } from '@prisma/client';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
+import type { ThirdPartyType } from 'src/accounting/entries/entries.service';
 
 // Types d'événements qu'on peut enqueuer dans l'Outbox
 export type OutboxEventType =
@@ -31,9 +32,11 @@ export type OutboxEventType =
   // Trésorerie & Contrepassation (Lot 2)
   | 'CASH_REMITTANCE_WITH_DISCREPANCY'
   | 'TRANSACTION_REVERSAL'
-  // Immobilisations
+  // Immobilisations & RH (Lot 7)
   | 'FIXED_ASSET_ACQUISITION'
-  | 'PAYROLL_CHARGE_PAYMENT';
+  | 'PAYROLL_CHARGE_PAYMENT'
+  | 'SALARY_ADVANCE_DISBURSEMENT'
+  | 'PAYROLL_BATCH_PAYMENT';
 
 /** Payload sérialisable d'un `JournalizationContext` — `operationDate` en ISO
  * string car `Json` Prisma ne préserve pas le type `Date`. */
@@ -62,6 +65,16 @@ export interface AccountingOutboxPayload {
   reason?: string;
   reversedSourceId?: string;
   originalSourceId?: string;
+  /** Client ou fournisseur de l'opération, reporté sur les lignes 411/401. */
+  thirdParty?: ThirdPartyRef;
+  /** Compte de trésorerie payeur, quand l'opération n'est pas une transaction financière. */
+  treasuryAccountId?: string;
+}
+
+export interface ThirdPartyRef {
+  type: ThirdPartyType;
+  id: string;
+  name: string;
 }
 
 export interface EnqueueAccountingEventDto {

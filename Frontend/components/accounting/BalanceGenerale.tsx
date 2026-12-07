@@ -90,12 +90,12 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
           <h3 className="text-xl font-bold text-slate-800">Balance générale</h3>
           <p className="text-sm text-slate-500">Soldes d’ouverture, mouvements et soldes de clôture de tous les comptes.</p>
         </div>
-        <div className="flex items-center space-x-3 w-full md:w-auto">
-          <button onClick={handlePrint} disabled={isPrinting || lines.length === 0} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Imprimer">
-            <Printer className="w-5 h-5" />
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <button onClick={handlePrint} disabled={isPrinting || lines.length === 0} className="inline-flex h-9 w-9 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Imprimer" aria-label="Imprimer">
+            <Printer className="w-4 h-4" />
           </button>
-          <button onClick={handleExportPDF} disabled={lines.length === 0} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Exporter en PDF">
-            <Download className="w-5 h-5" />
+          <button onClick={handleExportPDF} disabled={lines.length === 0} className="inline-flex h-9 w-9 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Exporter en PDF" aria-label="Exporter en PDF">
+            <Download className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -167,12 +167,12 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
                   <tr key={line.accountNumber} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-4 py-2.5 text-sm font-mono font-semibold text-slate-800">{line.accountNumber}</td>
                     <td className="px-4 py-2.5 text-sm text-slate-700">{line.accountName}</td>
-                    <td className="px-4 py-2.5 text-sm text-right text-slate-600">{line.soldeOuvertureDebiteur > 0 ? fmt(line.soldeOuvertureDebiteur) : '—'}</td>
-                    <td className="px-4 py-2.5 text-sm text-right text-slate-600">{line.soldeOuvertureCrediteur > 0 ? fmt(line.soldeOuvertureCrediteur) : '—'}</td>
-                    <td className="px-4 py-2.5 text-sm text-right text-blue-700">{fmt(line.mouvDebit)}</td>
-                    <td className="px-4 py-2.5 text-sm text-right text-red-700">{fmt(line.mouvCredit)}</td>
-                    <td className="px-4 py-2.5 text-sm text-right font-medium text-slate-800">{line.soldeDebiteur > 0 ? fmt(line.soldeDebiteur) : '—'}</td>
-                    <td className="px-4 py-2.5 text-sm text-right font-medium text-slate-800">{line.soldeCrediteur > 0 ? fmt(line.soldeCrediteur) : '—'}</td>
+                    <td className="px-4 py-2.5 text-sm text-right text-slate-600 tabular-nums">{line.soldeOuvertureDebiteur > 0 ? fmt(line.soldeOuvertureDebiteur) : '—'}</td>
+                    <td className="px-4 py-2.5 text-sm text-right text-slate-600 tabular-nums">{line.soldeOuvertureCrediteur > 0 ? fmt(line.soldeOuvertureCrediteur) : '—'}</td>
+                    <td className="px-4 py-2.5 text-sm text-right text-blue-700 tabular-nums">{fmt(line.mouvDebit)}</td>
+                    <td className="px-4 py-2.5 text-sm text-right text-red-700 tabular-nums">{fmt(line.mouvCredit)}</td>
+                    <td className="px-4 py-2.5 text-sm text-right font-medium text-slate-800 tabular-nums">{line.soldeDebiteur > 0 ? fmt(line.soldeDebiteur) : '—'}</td>
+                    <td className="px-4 py-2.5 text-sm text-right font-medium text-slate-800 tabular-nums">{line.soldeCrediteur > 0 ? fmt(line.soldeCrediteur) : '—'}</td>
                   </tr>
                 ))
               ) : (
@@ -183,12 +183,12 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
               <tfoot>
                 <tr className="bg-slate-800 text-white">
                   <td colSpan={2} className="px-4 py-3 text-sm font-bold uppercase">Totaux généraux</td>
-                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalSoldeOuvertureDebiteur)}</td>
-                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalSoldeOuvertureCrediteur)}</td>
-                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalMouvDebit)}</td>
-                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalMouvCredit)}</td>
-                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalSoldeDebiteur)}</td>
-                  <td className="px-4 py-3 text-sm text-right font-bold">{fmt(totaux.totalSoldeCrediteur)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold tabular-nums">{fmt(totaux.totalSoldeOuvertureDebiteur)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold tabular-nums">{fmt(totaux.totalSoldeOuvertureCrediteur)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold tabular-nums">{fmt(totaux.totalMouvDebit)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold tabular-nums">{fmt(totaux.totalMouvCredit)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold tabular-nums">{fmt(totaux.totalSoldeDebiteur)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-bold tabular-nums">{fmt(totaux.totalSoldeCrediteur)}</td>
                 </tr>
               </tfoot>
             )}

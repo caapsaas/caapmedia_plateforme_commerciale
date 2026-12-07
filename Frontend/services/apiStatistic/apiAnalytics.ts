@@ -152,6 +152,62 @@ export interface PurchaseAnalysis {
     averageOrderValue: number;
     spendingBySupplier: SpendingBySupplier[];
     topPurchasedProducts: TopPurchasedProduct[];
+    purchaseHistory?: { date: string; total: number }[];
+}
+
+export interface CockpitKpi {
+    key: string;
+    label: string;
+    value: number;
+    formatted: string;
+    hint?: string;
+    tone?: 'default' | 'success' | 'warning' | 'danger' | 'brand';
+    link?: string;
+}
+
+export interface CockpitActionItem {
+    id: string;
+    title: string;
+    detail: string;
+    severity: 'danger' | 'warning' | 'info';
+    count?: number;
+    category: string;
+    link: string;
+    raciRole?: 'R' | 'A' | 'C' | 'I';
+    dueDate?: string | null;
+}
+
+export interface CockpitChartSeries {
+    id: string;
+    title: string;
+    subtitle?: string;
+    kind: 'area' | 'bar' | 'donut';
+    xKey: string;
+    series: { key: string; label: string; color: string }[];
+    data: Record<string, string | number>[];
+}
+
+export interface RoleCockpitPayload {
+    role: string;
+    subsidiaryId?: string;
+    kpis: CockpitKpi[];
+    actions: CockpitActionItem[];
+    raciCounts: { R: number; A: number; C: number; I: number; overdue: number };
+    charts: CockpitChartSeries[];
+}
+
+export interface RaciMetricsPayload {
+    workloadByUser: {
+        userId: string;
+        userName: string;
+        R: number;
+        A: number;
+        total: number;
+    }[];
+    avgApprovalHours: number;
+    onTimeRatePct: number;
+    blockedConsultations: number;
+    totalOpenSteps: number;
 }
 
 // --- API Functions ---
@@ -174,5 +230,19 @@ export const getSalesAnalysis = async (query: PeriodFilterDto, subsidiaryId?: st
 
 export const getPurchaseAnalysis = async (query: PeriodFilterDto, subsidiaryId?: string): Promise<PurchaseAnalysis> => {
     const { data } = await api.get<PurchaseAnalysis>('/analytics/purchases', { params: { ...query, subsidiaryId } });
+    return data;
+};
+
+export const getRoleCockpit = async (subsidiaryId?: string): Promise<RoleCockpitPayload> => {
+    const { data } = await api.get<RoleCockpitPayload>('/analytics/cockpit', {
+        params: subsidiaryId ? { subsidiaryId } : undefined,
+    });
+    return data;
+};
+
+export const getRaciMetrics = async (subsidiaryId?: string): Promise<RaciMetricsPayload> => {
+    const { data } = await api.get<RaciMetricsPayload>('/analytics/raci-metrics', {
+        params: subsidiaryId ? { subsidiaryId } : undefined,
+    });
     return data;
 };

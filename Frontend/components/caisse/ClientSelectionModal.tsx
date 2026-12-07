@@ -50,11 +50,14 @@ const ClientSelectionModal: React.FC<ClientSelectionModalProps> = ({ isOpen, onC
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4" onClick={onClose}>
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-lg" onClick={e => e.stopPropagation()}>
-                <div className="flex border-b">
-                    <button onClick={() => setActiveTab('select')} className={`flex-1 py-3 font-semibold text-center ${activeTab === 'select' ? 'text-[#c6e911] border-b-2 border-[#c6e911]' : 'text-slate-500'}`}>{t('cashRegister.clientSection.selectTab')}</button>
-                    <button onClick={() => setActiveTab('create')} className={`flex-1 py-3 font-semibold text-center ${activeTab === 'create' ? 'text-[#c6e911] border-b-2 border-[#c6e911]' : 'text-slate-500'}`}>{t('cashRegister.clientSection.createTab')}</button>
+        <div
+            className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
+            onClick={activeTab === 'select' ? onClose : undefined}
+        >
+            <div className="bg-white rounded-xl shadow-xl w-full max-w-lg animate-modal-in overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="flex border-b border-slate-200">
+                    <button type="button" onClick={() => setActiveTab('select')} className={`flex-1 py-3 font-semibold text-center transition-colors ${activeTab === 'select' ? 'text-[var(--brand-text)] border-b-2 border-[var(--brand)]' : 'text-slate-500 hover:text-slate-700'}`}>{t('cashRegister.clientSection.selectTab')}</button>
+                    <button type="button" onClick={() => setActiveTab('create')} className={`flex-1 py-3 font-semibold text-center transition-colors ${activeTab === 'create' ? 'text-[var(--brand-text)] border-b-2 border-[var(--brand)]' : 'text-slate-500 hover:text-slate-700'}`}>{t('cashRegister.clientSection.createTab')}</button>
                 </div>
                 {activeTab === 'select' ? (
                     <div className="p-6">
@@ -97,7 +100,7 @@ const ClientSelectionModal: React.FC<ClientSelectionModalProps> = ({ isOpen, onC
                             <label className="block text-sm font-medium text-slate-700">{t('configuration.form.address')} <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>
                             <input type="text" name="address" value={newClientData.address} onChange={handleNewClientChange} required className="mt-1 block w-full border-slate-300 rounded-md shadow-sm"/>
                         </div>
-                        <button type="submit" className="w-full py-3 bg-[#c6e911] text-slate-800 font-bold rounded-lg hover:bg-[#adc40f]">{t('createAndSelect')}</button>
+                        <button type="submit" className="w-full py-2.5 bg-[var(--brand)] text-[var(--brand-foreground)] font-bold rounded-lg hover:bg-[var(--brand-hover)] active:scale-[0.985] transition-colors">{t('createAndSelect')}</button>
                     </form>
                 )}
             </div>

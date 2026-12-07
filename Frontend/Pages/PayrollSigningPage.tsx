@@ -5,7 +5,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { useToast } from '../context/ToastContext';
-import { getPayrollRecords, signPayrollRecord, getPayrollRecordById } from '../services/apihr/apiPayroll';
+import { getPayrollRecords, signPayrollRecord, getPayrollRecordById, downloadPayslipPdf } from '../services/apihr/apiPayroll';
+import { Download } from 'lucide-react';
 import { PayrollRecord, PayrollStatus } from '../types';
 import PayrollSignatureModal from '../components/hr/PayrollSignatureModal';
 import PayrollDetailsModal from '../components/hr/PayrollDetailsModal';
@@ -201,45 +202,66 @@ const PayrollSigningPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                      record.status === PayrollStatus.PAID
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-yellow-100 text-yellow-800'
+                      record.status === PayrollStatus.SIGNED || record.signature
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : record.status === PayrollStatus.PAID
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-amber-100 text-amber-800'
                     }`}>
-                      {record.status === PayrollStatus.PAID
-                        ? t('hr.payroll.status_PAID')
-                        : t('hr.payroll.status_PENDING')}
+                      {t(`hrLot7.payrollStages.${record.status}`) || t(`hr.payroll.status_${record.status}`)}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const blob = await downloadPayslipPdf(record.id);
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `bulletin-${record.payrollPeriod}-${record.employeeName.replace(/\s+/g, '_')}.pdf`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          } catch {
+                            toast.error('Impossible de télécharger le PDF');
+                          }
+                        }}
+                        className="h-9 px-3 border border-slate-200 bg-white text-slate-700 text-xs rounded-md hover:bg-slate-50 transition-colors inline-flex items-center gap-1"
+                        title={t('hrLot7.actions.downloadPayslip')}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        PDF
+                      </button>
                       {/* Bouton Voir/Exporter - toujours visible */}
                       <button
                         onClick={() => {
                           setPayslipRecord(record);
                           setShowPayslip(true);
                         }}
-                        className="px-3 py-2 bg-slate-600 text-white text-xs rounded-md hover:bg-slate-700 transition-colors inline-flex items-center gap-1"
+                        className="h-9 px-3 bg-slate-700 text-white text-xs rounded-md hover:bg-slate-800 transition-colors inline-flex items-center gap-1"
                         title="Afficher le bulletin et options d'export"
                       >
                         <IconEye className="h-4 w-4" />
                         {t('common.view')}
                       </button>
 
-                      {/* Bouton Signer - uniquement si PENDING */}
-                      {record.status === PayrollStatus.PENDING && (
+                      {/* Étape 4 : l'émargement suit toujours le règlement du lot (PAID). */}
+                      {record.status === PayrollStatus.PAID && !record.signature && (
                         <button
                           onClick={() => handleSign(record)}
-                          className="px-3 py-2 bg-blue-600 text-white text-xs rounded-md hover:bg-blue-700 transition-colors font-medium"
-                          title="Signer la fiche de paie"
+                          className="h-9 px-3 bg-[var(--brand)] text-[var(--brand-foreground)] text-xs rounded-md hover:brightness-95 transition-[filter] font-semibold"
+                          title="Émarger la fiche de paie"
                         >
-                          ✍️ {t('hr.payroll.sign')}
+                          {t('hr.payroll.sign')}
                         </button>
                       )}
 
-                      {/* Badge Signé - si PAID */}
-                      {record.status === PayrollStatus.PAID && (
-                        <span className="px-3 py-2 bg-green-100 text-green-800 text-xs font-medium rounded-md">
-                          ✓ {t('hr.payroll.status_PAID')}
+                      {/* Badge Émargé */}
+                      {(record.status === PayrollStatus.SIGNED || !!record.signature) && (
+                        <span className="h-9 inline-flex items-center px-3 bg-emerald-100 text-emerald-800 text-xs font-medium rounded-md">
+                          Émargé
                         </span>
                       )}
                     </div>

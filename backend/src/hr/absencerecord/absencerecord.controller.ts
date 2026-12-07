@@ -8,7 +8,6 @@ import {
   Delete,
   UseGuards,
   Request,
-  ParseUUIDPipe,
   BadRequestException,
   Query,
 } from '@nestjs/common';
@@ -51,7 +50,11 @@ export class AbsencerecordController {
     }
 
     const ctx = resolveScopeContext(req.user);
-    const subsidiaryId = resolveEffectiveSubsidiaryId(ctx);
+    const subsidiaryId =
+      resolveEffectiveSubsidiaryId(
+        ctx,
+        (createAbsenceRecordDto as { subsidiaryId?: string }).subsidiaryId,
+      ) ?? ctx.subsidiaryId;
 
     return this.absenceRecordService.create(
       createAbsenceRecordDto,
@@ -184,7 +187,7 @@ export class AbsencerecordController {
   @Patch(':id')
   @Roles('HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')
   async update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id') id: string,
     @Body() updateAbsenceRecordDto: UpdateAbsenceRecordDto,
     @Request() req,
   ) {

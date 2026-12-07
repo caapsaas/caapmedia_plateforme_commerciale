@@ -1,6 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, Lock, Unlock } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Building2,
+  Clock,
+  FileSpreadsheet,
+  FileText,
+  Landmark,
+  Layers,
+  LayoutDashboard,
+  Link2,
+  ListTree,
+  Lock,
+  Receipt,
+  Scale,
+  Settings,
+  Unlock,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCanModifyAccounting } from '../hooks/useCanModifyAccounting';
 import { getFiscalYears, FiscalYear } from '../services/apiAccounting/apiPeriods';
@@ -20,7 +37,7 @@ import TaxDeclarations from '../components/accounting/TaxDeclarations';
 import AccountingSettings from '../components/accounting/AccountingSettings';
 import AccountingAccessRequestView from '../components/accounting/AccountingAccessRequestView';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
-import { Badge, PageHeader, TabBar, TabItem } from '../components/ui';
+import { Badge, ModuleNavGroup, ModuleSplitShell, PageHeader } from '../components/ui';
 
 type AccountingTab =
   | 'dashboard'
@@ -37,23 +54,7 @@ type AccountingTab =
   | 'flux-tresorerie'
   | 'rapprochement';
 
-const TAB_LABELS: Record<AccountingTab, string> = {
-  dashboard: 'Tableau de bord',
-  ecritures: 'Écritures',
-  'journal-centralisateur': 'Journal centralisateur',
-  'grand-livre': 'Grand livre',
-  balance: 'Balance générale',
-  lettrage: 'Lettrage',
-  rapprochement: 'Rapprochement bancaire',
-  'flux-tresorerie': 'Flux de trésorerie',
-  'plan-comptable': 'Plan comptable',
-  immobilisations: 'Immobilisations',
-  parametres: 'Paramètres',
-  'etats-financiers': 'États financiers',
-  'declarations-fiscales': 'Déclarations fiscales',
-};
-
-/** Badge d'accès JIT actif — recalculé toutes les 30s, cf. Accounting.tsx (gmo) `AccessCountdown`. */
+/** Badge d'accès JIT actif — recalculé toutes les 30s, cf. AccessCountdown. */
 const AccessCountdown: React.FC<{ expiresAt: string }> = ({ expiresAt }) => {
   const [now, setNow] = useState(() => Date.now());
   React.useEffect(() => {
@@ -68,7 +69,7 @@ const AccessCountdown: React.FC<{ expiresAt: string }> = ({ expiresAt }) => {
   const remaining = hoursLeft > 0 ? `${hoursLeft}h ${minutesLeft}min` : `${minutesLeft}min`;
 
   return (
-    <div className="flex items-center gap-1.5 text-xs font-medium text-green-700 bg-green-100 px-3 py-1.5 rounded-full">
+    <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
       <Clock className="w-3.5 h-3.5" />
       Accès actif — expire dans {remaining}
     </div>
@@ -100,22 +101,129 @@ const Accounting: React.FC = () => {
     [fiscalPeriods],
   );
 
-  const availableTabs = useMemo(() => {
-    const tabs: AccountingTab[] = [
-      'dashboard',
-      'ecritures',
-      'journal-centralisateur',
-      'grand-livre',
-      'balance',
-      'lettrage',
-      'rapprochement',
-      'plan-comptable',
-      'immobilisations',
-      'parametres',
+  // Navigation ouverte groupée par cycle SYSCOHADA (loi de Hick : 13 rubriques structurées)
+  const navGroups = useMemo<ModuleNavGroup<AccountingTab>[]>(() => {
+    const groups: ModuleNavGroup<AccountingTab>[] = [
+      {
+        title: 'Vue d’ensemble',
+        items: [
+          {
+            value: 'dashboard',
+            label: 'Tableau de bord',
+            icon: <LayoutDashboard className="h-4 w-4" />,
+            subtitle: 'Synthèse des écritures validées, brouillons et soldes clés de l’exercice.',
+          },
+        ],
+      },
+      {
+        title: 'Saisie & Livres légaux',
+        items: [
+          {
+            value: 'ecritures',
+            label: 'Écritures comptables',
+            icon: <FileText className="h-4 w-4" />,
+            subtitle: 'Saisie des pièces, validation en journal officiel et extournes intangibles.',
+          },
+          {
+            value: 'journal-centralisateur',
+            label: 'Journal centralisateur',
+            icon: <Layers className="h-4 w-4" />,
+            subtitle: 'Totaux débit/crédit regroupés par journal auxiliaire (JV, JA, JB, JC, JOD).',
+          },
+          {
+            value: 'grand-livre',
+            label: 'Grand livre',
+            icon: <BookOpen className="h-4 w-4" />,
+            subtitle: 'Mouvements chronologiques et soldes cumulés compte par compte.',
+          },
+          {
+            value: 'balance',
+            label: 'Balance générale',
+            icon: <Scale className="h-4 w-4" />,
+            subtitle: 'Balance à 6 colonnes : ouverture, mouvements de la période et clôture.',
+          },
+        ],
+      },
+      {
+        title: 'Pointage & Trésorerie',
+        items: [
+          {
+            value: 'lettrage',
+            label: 'Lettrage des tiers',
+            icon: <Link2 className="h-4 w-4" />,
+            subtitle: 'Rapprochement factures/règlements 411 & 401 et balance âgée.',
+          },
+          {
+            value: 'rapprochement',
+            label: 'Rapprochement bancaire',
+            icon: <Landmark className="h-4 w-4" />,
+            subtitle: 'Pointage des extraits bancaires face aux écritures des comptes 52.',
+          },
+          ...(canSeeStatements
+            ? [
+                {
+                  value: 'flux-tresorerie' as const,
+                  label: 'Flux de trésorerie',
+                  icon: <ArrowLeftRight className="h-4 w-4" />,
+                  subtitle: 'Tableau des flux de trésorerie (méthode directe) avec export PDF.',
+                },
+              ]
+            : []),
+        ],
+      },
     ];
-    if (canSeeStatements) tabs.push('etats-financiers', 'flux-tresorerie', 'declarations-fiscales');
-    return tabs;
+
+    if (canSeeStatements) {
+      groups.push({
+        title: 'États & Fiscalité',
+        items: [
+          {
+            value: 'etats-financiers',
+            label: 'États financiers',
+            icon: <FileSpreadsheet className="h-4 w-4" />,
+            subtitle: 'Bilan SYSCOHADA actif/passif et compte de résultat de l’exercice.',
+          },
+          {
+            value: 'declarations-fiscales',
+            label: 'Déclarations fiscales',
+            icon: <Receipt className="h-4 w-4" />,
+            subtitle: 'CNPS, IRPP+CAC, CFC, FNE et TVA nette : télédéclaration et règlement.',
+          },
+        ],
+      });
+    }
+
+    groups.push({
+      title: 'Référentiel & Clôture',
+      items: [
+        {
+          value: 'plan-comptable',
+          label: 'Plan comptable',
+          icon: <ListTree className="h-4 w-4" />,
+          subtitle: 'Nomenclature des comptes SYSCOHADA révisé 2017 (classes 1 à 8).',
+        },
+        {
+          value: 'immobilisations',
+          label: 'Immobilisations',
+          icon: <Building2 className="h-4 w-4" />,
+          subtitle: 'Registre des actifs immobilisés, dotations annuelles et cessions.',
+        },
+        {
+          value: 'parametres',
+          label: 'Paramètres & Clôture',
+          icon: <Settings className="h-4 w-4" />,
+          subtitle: 'Mappings automatiques, journaux auxiliaires, exercices et clôture annuelle.',
+        },
+      ],
+    });
+
+    return groups;
   }, [canSeeStatements]);
+
+  const availableTabs = useMemo(
+    () => navGroups.flatMap((g) => g.items.map((i) => i.value)),
+    [navGroups],
+  );
 
   if (!subsidiary || isLoadingAccess) {
     return <CrmListSkeleton columns={5} />;
@@ -125,11 +233,10 @@ const Accounting: React.FC = () => {
     return <AccountingAccessRequestView status={accessStatus!} />;
   }
 
+  const safeActiveTab = availableTabs.includes(activeTab) ? activeTab : 'dashboard';
+
   const renderContent = () => {
-    if (!availableTabs.includes(activeTab)) {
-      return <div className="py-16 text-center text-slate-400">Vous n'avez pas accès à cette section.</div>;
-    }
-    switch (activeTab) {
+    switch (safeActiveTab) {
       case 'dashboard':
         return <AccountingDashboard fiscalPeriods={fiscalPeriods} />;
       case 'plan-comptable':
@@ -159,11 +266,6 @@ const Accounting: React.FC = () => {
     }
   };
 
-  const tabItems: TabItem<AccountingTab>[] = availableTabs.map((tab) => ({
-    value: tab,
-    label: TAB_LABELS[tab],
-  }));
-
   return (
     <div className="space-y-5">
       <PageHeader
@@ -177,20 +279,28 @@ const Accounting: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             {accessStatus.reason === 'APPROVED' && <AccessCountdown expiresAt={accessStatus.expiresAt} />}
             {currentPeriod && (
-              <Badge variant={currentPeriod.isClosed ? 'danger' : 'success'} size="sm" icon={currentPeriod.isClosed ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}>
+              <Badge
+                variant={currentPeriod.isClosed ? 'danger' : 'success'}
+                size="sm"
+                icon={currentPeriod.isClosed ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+              >
                 {currentPeriod.name} {currentPeriod.isClosed ? '(clôturé)' : '(ouvert)'}
               </Badge>
             )}
           </div>
         }
         className="no-print"
-      >
-        <TabBar tabs={tabItems} active={activeTab} onChange={setActiveTab} />
-      </PageHeader>
+      />
 
-      <div className="bg-white rounded-[var(--radius-lg)] shadow-2xs border border-[var(--border)] p-5 min-h-[600px]">
-        {renderContent()}
-      </div>
+      <ModuleSplitShell<AccountingTab>
+        groups={navGroups}
+        active={safeActiveTab}
+        onChange={setActiveTab}
+      >
+        <div className="bg-white rounded-[var(--radius-lg)] shadow-2xs border border-[var(--border)] p-5 min-h-[600px]">
+          {renderContent()}
+        </div>
+      </ModuleSplitShell>
     </div>
   );
 };

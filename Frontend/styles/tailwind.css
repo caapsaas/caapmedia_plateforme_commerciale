@@ -71,6 +71,7 @@
   --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-ui: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-elastic-end: cubic-bezier(0.22, 1.22, 0.36, 1);
 }
 
 /* Correctif Tailwind v4 : restaure des bordures hairline claires (--border) par défaut
@@ -149,11 +150,114 @@
 }
 
 .animate-drawer-in {
-  animation: drawer-in-right 250ms var(--ease-drawer) both;
+  animation: drawer-in-right 220ms var(--ease-drawer) both;
 }
 
 .animate-modal-in {
-  animation: modal-in 180ms var(--ease-out-ui) both;
+  animation: modal-in 170ms var(--ease-out-ui) both;
+}
+
+@keyframes popover-in {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-popover-in {
+  animation: popover-in 140ms var(--ease-out-ui) both;
+}
+
+/* Pulsation unique pour confirmer une action métier (validation, lettrage, enregistrement) */
+@keyframes erp-confirm-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.42);
+    transform: scale(0.985);
+  }
+  55% {
+    box-shadow: 0 0 0 7px rgba(5, 150, 105, 0);
+    transform: scale(1.015);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+    transform: scale(1);
+  }
+}
+
+.animate-confirm-pulse {
+  animation: erp-confirm-pulse 360ms var(--ease-out-ui) both;
+}
+
+/* Révéler avec un masque (clip-path GPU) sans déplacement de mise en page */
+@keyframes erp-mask-reveal {
+  from {
+    clip-path: inset(0 0 100% 0 round var(--radius-md));
+    opacity: 0.7;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round var(--radius-md));
+    opacity: 1;
+  }
+}
+
+.animate-mask-reveal {
+  animation: erp-mask-reveal 200ms var(--ease-out-ui) both;
+}
+
+/* Léger rebond élastique en fin de course (cartes déposées, succès rare) */
+@keyframes erp-elastic-settle {
+  0% {
+    transform: scale(0.96) translateY(4px);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-elastic-settle {
+  animation: erp-elastic-settle 260ms var(--ease-elastic-end) both;
+}
+
+/* Agrandir en place au lieu de remplacer (accordéons, formulaires progressifs) */
+.erp-expandable {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 190ms var(--ease-out-ui), opacity 160ms var(--ease-out-ui);
+}
+
+.erp-expandable[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.erp-expandable-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Transition d'icônes par fondu flouté (IconSwap) */
+.erp-icon-swap-layer {
+  transition: opacity 150ms var(--ease-out-ui), transform 150ms var(--ease-out-ui), filter 150ms var(--ease-out-ui);
+}
+
+.erp-icon-swap-layer[data-active='true'] {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+}
+
+.erp-icon-swap-layer[data-active='false'] {
+  opacity: 0;
+  transform: scale(0.84);
+  filter: blur(2.5px);
+  pointer-events: none;
 }
 
 @keyframes erp-pulse-ring {
@@ -225,8 +329,18 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-drawer-in,
   .animate-modal-in,
+  .animate-popover-in,
+  .animate-confirm-pulse,
+  .animate-mask-reveal,
+  .animate-elastic-settle,
   .animate-slideDown,
   .animate-blink {
-    animation: fadeIn 150ms ease both !important;
+    animation: fadeIn 140ms ease both !important;
+  }
+  .erp-expandable,
+  .erp-icon-swap-layer {
+    transition: opacity 120ms ease !important;
+    filter: none !important;
+    transform: none !important;
   }
 }

@@ -32,7 +32,7 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
   className,
 }) => {
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState({ top: 0, left: 0, origin: 'top right' });
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -80,10 +80,11 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
               ? rect.bottom + MENU_GAP
               : Math.max(MENU_GAP, rect.top - MENU_GAP - height),
             left: Math.max(MENU_GAP, rect.right - MENU_WIDTH),
+            origin: fitsBelow ? 'top right' : 'bottom right',
           });
           setOpen((v) => !v);
         }}
-        className="p-1.5 rounded-[var(--radius-sm)] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+        className="h-9 w-9 inline-flex items-center justify-center rounded-[var(--radius-sm)] text-slate-500 hover:text-slate-800 hover:bg-slate-100 active:scale-[0.96] transition-[background-color,color,transform] duration-120 ease-[var(--ease-out-ui)] cursor-pointer"
       >
         <MoreVertical className="w-4 h-4" />
       </button>
@@ -92,9 +93,9 @@ const RowActionMenu: React.FC<RowActionMenuProps> = ({
         <div
           ref={menuRef}
           role="menu"
-          style={{ ...position, width: MENU_WIDTH }}
+          style={{ top: position.top, left: position.left, width: MENU_WIDTH, transformOrigin: position.origin }}
           onClick={(e) => e.stopPropagation()}
-          className="fixed bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-md py-1 z-50"
+          className="fixed bg-white rounded-[var(--radius-md)] border border-[var(--border)] shadow-md py-1 z-50 animate-popover-in"
         >
           {items.map((item) => (
             <button

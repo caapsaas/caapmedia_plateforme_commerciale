@@ -283,6 +283,11 @@ export class CreditNotesService {
               tvaRetainedAmount: note.tvaRetainedAmount.toNumber(),
               description: `Avoir client ${note.creditNoteNumber} (${note.invoice.invoiceNumber})`,
               sourceId: note.id,
+              thirdParty: {
+                type: 'CUSTOMER',
+                id: note.customerId,
+                name: note.invoice.customerName,
+              },
             },
           });
         }

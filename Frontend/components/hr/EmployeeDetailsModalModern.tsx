@@ -49,11 +49,11 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({ title, icon: Ic
     <div className="border border-slate-200 rounded-xl overflow-hidden hover:border-slate-300 transition-colors">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-5 py-3 bg-gradient-to-r from-slate-50 to-white hover:from-slate-100 hover:to-slate-50 flex items-center justify-between transition-all duration-200"
+        className="w-full px-5 py-3 bg-gradient-to-r from-slate-50 to-white hover:from-slate-100 hover:to-slate-50 flex items-center justify-between transition-colors duration-200"
       >
         <span className="font-semibold text-slate-900 flex items-center gap-2.5 text-sm">
-          <div className="p-1.5 bg-gradient-to-br from-[#c6e911]/20 to-[#c6e911]/10 rounded-lg">
-            <Icon size={16} color="#c6e911" />
+          <div className="p-1.5 bg-[var(--brand-soft)] rounded-lg">
+            <Icon size={16} color="var(--brand-text)" />
           </div>
           {title}
         </span>
@@ -143,9 +143,9 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
 
   return (
     <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4 overflow-y-auto">
-      <Card className="w-full max-w-4xl my-8 shadow-2xl transform transition-all animate-in fade-in zoom-in-95 rounded-3xl overflow-hidden">
+      <Card className="w-full max-w-4xl my-8 shadow-2xl transform transition-transform rounded-3xl overflow-hidden">
         {/* Header with Summary */}
-        <div className="bg-gradient-to-br from-[#c6e911] via-[#b8dd0a] to-[#adc40f] px-6 py-6 text-slate-900 relative overflow-hidden">
+        <div className="bg-[var(--brand)] px-6 py-6 text-[var(--brand-foreground)] relative overflow-hidden">
           {/* Background decoration */}
           <div className="absolute -right-20 -top-20 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
           <div className="absolute -left-20 -bottom-20 w-40 h-40 bg-white/5 rounded-full blur-3xl"></div>
@@ -431,14 +431,14 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
             <CollapsibleSection title={t('hr.details.performanceReviews')} icon={Shield} defaultOpen={true}>
               <div className="space-y-2">
                 {employeeData.performanceReviews.map((review, index) => (
-                  <div key={index} className="p-4 bg-gradient-to-r from-purple-50 to-purple-100/50 border border-purple-200 rounded-lg">
+                  <div key={index} className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
                     <div className="flex items-start justify-between mb-2">
                       <div>
-                        <p className="text-xs font-bold text-purple-700 uppercase tracking-wide">{t('hr.details.reviewer')}</p>
+                        <p className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t('hr.details.reviewer')}</p>
                         <p className="text-sm font-semibold text-slate-900 mt-1">{review.reviewer}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs font-bold text-purple-700 uppercase tracking-wide">{t('hr.details.rating')}</p>
+                        <p className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t('hr.details.rating')}</p>
                         <div className="flex gap-1 mt-1 justify-end">
                           {Array.from({ length: 5 }).map((_, i) => (
                             <span

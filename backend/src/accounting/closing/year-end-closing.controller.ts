@@ -1,4 +1,12 @@
-import { Body, Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { AccountingAccessGuard } from 'src/accounting-access/accounting-access.guard';
 import { JwtUser } from 'src/common/auth/jwt/jwt-user.interface';
 import { JwtAuthGuard } from 'src/common/auth/jwt/jwt.guard';
@@ -30,5 +38,13 @@ export class YearEndClosingController {
     @Body() dto: CloseFiscalYearDto,
   ) {
     return this.closing.close(req.user, fiscalYearId, dto);
+  }
+
+  @Patch(':fiscalYearId/reopen')
+  reopen(
+    @Req() req: AuthenticatedRequest,
+    @Param('fiscalYearId') fiscalYearId: string,
+  ) {
+    return this.closing.reopen(req.user, fiscalYearId);
   }
 }

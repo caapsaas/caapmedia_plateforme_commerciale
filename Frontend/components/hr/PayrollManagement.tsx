@@ -1,10 +1,18 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Subsidiary, PayrollRecord, PayrollStatus, Employee, UserRole } from '../../types';
+import {
+  Subsidiary,
+  PayrollRecord,
+  PayrollStatus,
+  Employee,
+  UserRole,
+  PaymentMethod,
+  PayrollPaymentBatch,
+  TreasuryAccount,
+} from '../../types';
 import { useI18n } from '../../i18n';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
-import IconSignature from '../icons/IconSignature';
 import ViewSignatureModal from './ViewSignatureModal';
 import PayrollDetailsModal from './PayrollDetailsModal';
 import PayrollSignatureModal from './PayrollSignatureModal';
@@ -14,15 +22,38 @@ import IconPrint from '../icons/IconPrint';
 import IconExport from '../icons/IconExport';
 import IconPdf from '../icons/IconPdf';
 import IconEye from '../icons/IconEye';
-import { UseMutateFunction } from '@tanstack/react-query';
+import { UseMutateFunction, useQuery, useQueryClient } from '@tanstack/react-query';
 import SearchBar from './SearchBar';
-import { getPayrollRecordsGlobal, accumulateCharges } from '../../services/apihr/apiPayroll';
+import {
+  getPayrollRecordsGlobal,
+  accumulateCharges,
+  submitPayrollPeriod,
+  validatePayrollPeriod,
+  listPayrollBatches,
+  createPayrollBatch,
+  approvePayrollBatch,
+  downloadPayslipPdf,
+  downloadBatchTransferOrderPdf,
+} from '../../services/apihr/apiPayroll';
+import { getTreasuryAccounts } from '../../services/apiFinance/apiTreasury';
 import TableSkeleton from '../ui/TableSkeleton';
 import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
-import { ErpKpiCard, SegmentedProgressBar } from '../ui';
-import { Banknote, Clock, TrendingUp, Users, Wallet } from 'lucide-react';
+import { ErpKpiCard, ErpSelect, SegmentedProgressBar } from '../ui';
+import ModalShell from '../ui/ModalShell';
+import Button from '../ui/Button';
+import {
+  Banknote,
+  CheckCircle2,
+  Clock,
+  Download,
+  Send,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -74,6 +105,7 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
   const toast = useToast();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // États des modales
   const [viewingSignature, setViewingSignature] = useState<{
@@ -87,6 +119,22 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
     getLocalPayrollPeriod(),
   );
   const [isProcessing, setIsProcessing] = useState(false);
+
+  // Lot 7 : 4-stage workflow & batches
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [batchMethod, setBatchMethod] = useState<PaymentMethod>(
+    PaymentMethod.BANK_TRANSFER,
+  );
+  const [batchTreasuryId, setBatchTreasuryId] = useState('');
+  const [batchNotes, setBatchNotes] = useState('');
+  const [workflowBusy, setWorkflowBusy] = useState(false);
+
+  const activeRole = user?.activeRole ?? user?.userRole;
+  const isFinanceOrSuper =
+    activeRole === UserRole.FINANCIAL_DIRECTOR ||
+    activeRole === UserRole.SUPER_ADMIN;
+  // Mirrors the backend @Roles on validate-period, which also lets ADMIN validate.
+  const canValidatePeriod = isFinanceOrSuper || activeRole === UserRole.ADMIN;
 
   // État pour la sélection de filiale (SUPER_ADMIN uniquement)
   const [selectedSubsidiaryId, setSelectedSubsidiaryId] = useState<string | undefined>(
@@ -111,6 +159,28 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
 
   // Filiale cible pour les opérations
   const targetSubsidiaryId = selectedSubsidiaryId || subsidiary.id;
+
+  const { data: batches = [] } = useQuery<PayrollPaymentBatch[]>({
+    queryKey: ['payroll-batches', targetSubsidiaryId, selectedPeriod],
+    queryFn: () =>
+      listPayrollBatches({
+        period: selectedPeriod,
+        subsidiaryId: targetSubsidiaryId,
+      }),
+    enabled: !!targetSubsidiaryId && !globalView,
+  });
+
+  const { data: treasuryAccounts = [] } = useQuery<TreasuryAccount[]>({
+    queryKey: ['treasury-accounts', targetSubsidiaryId],
+    queryFn: () => getTreasuryAccounts(targetSubsidiaryId),
+    enabled: !!targetSubsidiaryId && !globalView,
+  });
+
+  const refreshPayrollWorkflow = () => {
+    queryClient.invalidateQueries({ queryKey: ['payrolls'] });
+    queryClient.invalidateQueries({ queryKey: ['payroll-batches'] });
+    queryClient.invalidateQueries({ queryKey: ['treasury-accounts'] });
+  };
 
   // Handler pour basculer la vue globale
   const handleToggleGlobalView = async () => {
@@ -212,13 +282,37 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
       0,
     );
     const pendingCount = filteredPayrolls.filter(
-      (r) => r.status === PayrollStatus.PENDING,
+      (r) =>
+        r.status === PayrollStatus.DRAFT ||
+        r.status === PayrollStatus.PENDING ||
+        r.status === PayrollStatus.VALIDATED ||
+        r.status === PayrollStatus.IN_PAYMENT,
     ).length;
     const paidCount = filteredPayrolls.filter(
-      (r) => r.status === PayrollStatus.PAID,
+      (r) =>
+        r.status === PayrollStatus.PAID || r.status === PayrollStatus.SIGNED,
+    ).length;
+    const draftCount = filteredPayrolls.filter(
+      (r) => r.status === PayrollStatus.DRAFT && !r.submittedAt,
+    ).length;
+    const pendingValidationCount = filteredPayrolls.filter(
+      (r) =>
+        r.status === PayrollStatus.DRAFT || r.status === PayrollStatus.PENDING,
+    ).length;
+    const validatedCount = filteredPayrolls.filter(
+      (r) => r.status === PayrollStatus.VALIDATED,
     ).length;
 
-    return { totalGross, totalNet, totalDeductions, pendingCount, paidCount };
+    return {
+      totalGross,
+      totalNet,
+      totalDeductions,
+      pendingCount,
+      paidCount,
+      draftCount,
+      pendingValidationCount,
+      validatedCount,
+    };
   }, [filteredPayrolls]);
 
   // Historique réel de la masse salariale par période (Payroll Overview)
@@ -331,12 +425,131 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
 
   const getStatusClass = (status: PayrollStatus | string) => {
     switch (status) {
+      case PayrollStatus.SIGNED:
+        return 'bg-emerald-100 text-emerald-900 border border-emerald-200';
       case PayrollStatus.PAID:
         return 'bg-green-100 text-green-800';
+      case PayrollStatus.VALIDATED:
+        return 'bg-sky-100 text-sky-800';
+      case PayrollStatus.IN_PAYMENT:
+        return 'bg-indigo-100 text-indigo-800';
       case PayrollStatus.PENDING:
-        return 'bg-yellow-100 text-yellow-800';
+        return 'bg-amber-100 text-amber-800';
+      case PayrollStatus.DRAFT:
+        return 'bg-slate-100 text-slate-700';
       default:
         return 'bg-slate-100 text-slate-800';
+    }
+  };
+
+  const handleSubmitPeriod = async () => {
+    setWorkflowBusy(true);
+    try {
+      const res = await submitPayrollPeriod({
+        period: selectedPeriod,
+        subsidiaryId: targetSubsidiaryId,
+      });
+      toast.success(
+        'Période soumise au DAF',
+        `${res.submittedCount} fiche(s) envoyée(s) en validation.`,
+      );
+      refreshPayrollWorkflow();
+    } catch (err: any) {
+      toast.error('Erreur', err?.response?.data?.message || 'Soumission impossible.');
+    } finally {
+      setWorkflowBusy(false);
+    }
+  };
+
+  const handleValidatePeriod = async () => {
+    setWorkflowBusy(true);
+    try {
+      const res = await validatePayrollPeriod({
+        period: selectedPeriod,
+        subsidiaryId: targetSubsidiaryId,
+      });
+      toast.success(
+        'Budget paie validé',
+        `${res.validatedCount} fiche(s) validée(s) · Dettes DGI/CNPS accumulées.`,
+      );
+      refreshPayrollWorkflow();
+    } catch (err: any) {
+      toast.error('Erreur validation', err?.response?.data?.message || 'Validation impossible.');
+    } finally {
+      setWorkflowBusy(false);
+    }
+  };
+
+  const handleCreateBatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!batchTreasuryId) return;
+    setWorkflowBusy(true);
+    try {
+      const batch = await createPayrollBatch({
+        period: selectedPeriod,
+        subsidiaryId: targetSubsidiaryId,
+        paymentMethod: batchMethod,
+        treasuryAccountId: batchTreasuryId,
+        notes: batchNotes || undefined,
+      });
+      toast.success(
+        t('hrLot7.batch.batchCreatedTitle'),
+        t('hrLot7.batch.batchCreatedBody', {
+          reference: batch.reference,
+          count: batch.recordsCount,
+        }),
+      );
+      setIsBatchModalOpen(false);
+      setBatchNotes('');
+      refreshPayrollWorkflow();
+    } catch (err: any) {
+      toast.error(
+        'Erreur paiement lot',
+        err?.response?.data?.message || 'Vérifiez le solde et les fiches validées.',
+      );
+    } finally {
+      setWorkflowBusy(false);
+    }
+  };
+
+  const handleApproveBatch = async (batchId: string) => {
+    setWorkflowBusy(true);
+    try {
+      await approvePayrollBatch(batchId);
+      toast.success('Lot approuvé et payé', 'Les salaires et mensualités ont été soldés.');
+      refreshPayrollWorkflow();
+    } catch (err: any) {
+      toast.error('Erreur approbation', err?.response?.data?.message || 'Action impossible.');
+    } finally {
+      setWorkflowBusy(false);
+    }
+  };
+
+  const handleDownloadPayslip = async (record: PayrollRecord) => {
+    try {
+      const blob = await downloadPayslipPdf(record.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bulletin-${record.payrollPeriod}-${record.employeeName.replace(/\s+/g, '_')}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Erreur PDF', 'Impossible de télécharger le bulletin.');
+    }
+  };
+
+  const handleDownloadTransferOrder = async (batch: PayrollPaymentBatch) => {
+    try {
+      const blob = await downloadBatchTransferOrderPdf(batch.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ordre-virement-${batch.reference}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Erreur PDF', 'Impossible de générer l’ordre de virement.');
     }
   };
 
@@ -422,19 +635,37 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 no-print">
-          <button onClick={() => handleProcessPayroll()} disabled={isProcessing || globalView} className="inline-flex h-10 items-center justify-center rounded-xl bg-[#c6e911] px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-[#b6d90e] disabled:cursor-not-allowed disabled:opacity-50" title={t('hr.payroll.processHelp')}>
+          <button onClick={() => handleProcessPayroll()} disabled={isProcessing || globalView} className="inline-flex h-9 items-center justify-center rounded-[var(--radius-md)] bg-[var(--brand)] px-4 text-xs font-semibold text-[var(--brand-foreground)] shadow-2xs transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50" title={t('hr.payroll.processHelp')}>
             {isProcessing ? t('hr.payroll.processing') : t('hr.payroll.process')}
           </button>
-          <button onClick={handleGoToBonus} className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">{t('hr.payroll.bonusPayments')}</button>
-          <button onClick={handleAccumulateCharges} disabled={isGeneratingCharges || globalView} className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+          {summary.draftCount > 0 && !globalView && (
+            <button onClick={handleSubmitPeriod} disabled={workflowBusy} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50">
+              <Send className="w-3.5 h-3.5" />
+              {t('hrLot7.actions.submitPeriod')} ({summary.draftCount})
+            </button>
+          )}
+          {summary.pendingValidationCount > 0 && canValidatePeriod && !globalView && (
+            <button onClick={handleValidatePeriod} disabled={workflowBusy} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              {t('hrLot7.actions.validatePeriod')} ({summary.pendingValidationCount})
+            </button>
+          )}
+          {summary.validatedCount > 0 && !globalView && (
+            <button onClick={() => setIsBatchModalOpen(true)} disabled={workflowBusy} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-emerald-600 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {t('hrLot7.actions.payByBatch')} ({summary.validatedCount})
+            </button>
+          )}
+          <button onClick={handleGoToBonus} className="inline-flex h-9 items-center justify-center rounded-[var(--radius-md)] border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50">{t('hr.payroll.bonusPayments')}</button>
+          <button onClick={handleAccumulateCharges} disabled={isGeneratingCharges || globalView} className="inline-flex h-9 items-center justify-center rounded-[var(--radius-md)] border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             {isGeneratingCharges ? t('hr.payroll.generatingCharges') : t('hr.payroll.generateCharges')}
           </button>
-          <button onClick={() => navigate({ to: '/dashboard/hr/signing' })} className="inline-flex h-10 items-center justify-center rounded-xl bg-slate-900 px-3.5 text-sm font-medium text-white transition hover:bg-slate-700">{t('hr.payroll.goToPayments')}</button>
+          <button onClick={() => navigate({ to: '/dashboard/hr/signing' })} className="inline-flex h-9 items-center justify-center rounded-[var(--radius-md)] border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">{t('hr.payroll.goToPayments')}</button>
           <span className="mx-1 hidden h-6 border-l border-slate-200 sm:block" />
           <div className="ml-auto flex items-center gap-1">
-            <button onClick={handlePrint} className="rounded-xl p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('common.print')} aria-label={t('common.print')}><IconPrint className="h-5 w-5" /></button>
-            <button onClick={handleExportCsv} className="rounded-xl p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('common.export')} aria-label={t('common.export')}><IconExport className="h-5 w-5" /></button>
-            <button onClick={handleExportPdf} className="rounded-xl p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('common.exportPdf')} aria-label={t('common.exportPdf')}><IconPdf className="h-5 w-5" /></button>
+            <button onClick={handlePrint} className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('common.print')} aria-label={t('common.print')}><IconPrint className="h-4 w-4" /></button>
+            <button onClick={handleExportCsv} className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('common.export')} aria-label={t('common.export')}><IconExport className="h-4 w-4" /></button>
+            <button onClick={handleExportPdf} className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('common.exportPdf')} aria-label={t('common.exportPdf')}><IconPdf className="h-4 w-4" /></button>
           </div>
         </div>
       </section>
@@ -561,6 +792,68 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
         ]}
       />
 
+      {!globalView && batches.length > 0 && (
+        <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] p-4 space-y-3 no-print">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+              Lots de paiement — {selectedPeriod} ({batches.length})
+            </h4>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {batches.map((b) => (
+              <div
+                key={b.id}
+                className="rounded-[var(--radius-md)] border border-slate-200 p-3 text-xs space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    {b.reference}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      b.status === 'PAID'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {b.status}
+                  </span>
+                </div>
+                <p className="text-slate-600 tabular-nums">
+                  {b.recordsCount} salarié(s) ·{' '}
+                  <strong className="text-slate-900">
+                    {formatCurrency(Number(b.totalAmount))}
+                  </strong>
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {b.paymentMethod} · {b.treasuryAccount?.accountName || 'Compte'}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {b.status === 'PENDING_MAKER_CHECKER' && isFinanceOrSuper && (
+                    <button
+                      type="button"
+                      disabled={workflowBusy || b.createdById === user?.id}
+                      onClick={() => handleApproveBatch(b.id)}
+                      className="h-8 px-2.5 rounded bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {t('hrLot7.actions.approveBatch')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadTransferOrder(b)}
+                    className="h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-700 text-[11px] font-medium hover:bg-slate-50 inline-flex items-center gap-1"
+                  >
+                    <Download className="w-3 h-3" />
+                    {t('hrLot7.actions.downloadTransferOrder')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Recherche */}
       <div className="no-print">
         <SearchBar
@@ -632,7 +925,7 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
                     <span
                       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClass(record.status)}`}
                     >
-                      {t(`hr.payroll.status_${record.status}`)}
+                      {t(`hrLot7.payrollStages.${record.status}`) || t(`hr.payroll.status_${record.status}`)}
                     </span>
                   </td>
                   {/* <td className="px-4 py-3 text-center no-print">
@@ -668,7 +961,18 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
                     </button>
                   </td> */}
                   <td className="px-5 py-4 text-right no-print">
-                    <button onClick={() => setViewingDetails(record)} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('hr.payroll.details')} aria-label={t('hr.payroll.details')}><IconEye className="h-4 w-4" /></button>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadPayslip(record)}
+                        className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                        title={t('hrLot7.actions.downloadPayslip')}
+                        aria-label={t('hrLot7.actions.downloadPayslip')}
+                      >
+                        <Download className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => setViewingDetails(record)} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" title={t('hr.payroll.details')} aria-label={t('hr.payroll.details')}><IconEye className="h-4 w-4" /></button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -704,7 +1008,7 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
               <button
                 onClick={handleRegenerateConfirm}
                 disabled={isProcessing}
-                className="px-4 py-2 bg-orange-600 text-white font-semibold rounded-md hover:bg-orange-700 transition-colors disabled:opacity-50"
+                className="px-4 py-2 bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter] disabled:opacity-50"
               >
                 {isProcessing ? 'Régénération...' : 'Regénérer'}
               </button>
@@ -751,8 +1055,8 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
             <div className="max-h-[65vh] space-y-4 overflow-y-auto p-5 sm:p-6">
               {/* Salaires par mode de paiement - SECTION PRINCIPALE */}
               {chargesData.salaryDeductions?.grandTotal > 0 && (
-                <div className="bg-gradient-to-br from-[#f0fde4] to-white rounded-xl p-5 border-2 border-[#c6e911]/30">
-                  <p className="text-sm font-bold text-[#5a7c0f] mb-4 uppercase tracking-wide">💰 Salaires par mode de paiement</p>
+                <div className="bg-[var(--brand-soft)]/50 rounded-xl p-5 border border-[#D9F19C]">
+                  <p className="text-sm font-bold text-[var(--brand-text)] mb-4 uppercase tracking-wide">Salaires par mode de paiement</p>
                   <div className="space-y-3">
                     {Object.entries(chargesData.salaryDeductions.byPaymentMethod).map(([method, deductions]: [string, any]) => {
                       const methodLabel: Record<string, string> = {
@@ -762,46 +1066,46 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
                         UNKNOWN: 'Autre',
                       };
                       return (
-                        <div key={method} className="bg-white rounded-lg p-4 border border-[#e0f0a0] hover:border-[#c6e911] transition-colors">
+                        <div key={method} className="bg-white rounded-lg p-4 border border-slate-200 hover:border-[#A8CC14] transition-colors">
                           <p className="font-bold text-slate-800 mb-3">{methodLabel[method] || method}</p>
                           <div className="space-y-2 text-sm">
                             <div className="flex justify-between items-center">
                               <span className="text-slate-600">Salaire brut</span>
-                              <span className="font-semibold text-slate-900">{formatCurrency(deductions.grossSalary)}</span>
+                              <span className="font-semibold tabular-nums text-slate-900">{formatCurrency(deductions.grossSalary)}</span>
                             </div>
-                            <div className="border-t border-[#e0f0a0] pt-2"></div>
-                            <div className="flex justify-between items-center text-slate-600 text-xs">
+                            <div className="border-t border-slate-100 pt-2"></div>
+                            <div className="flex justify-between items-center text-slate-600 text-xs tabular-nums">
                               <span>CNPS</span>
                               <span>{deductions.cnps > 0 ? `- ${formatCurrency(deductions.cnps)}` : '-'}</span>
                             </div>
                             {deductions.cfc > 0 && (
-                              <div className="flex justify-between items-center text-slate-600 text-xs">
+                              <div className="flex justify-between items-center text-slate-600 text-xs tabular-nums">
                                 <span>CFC</span>
                                 <span>- {formatCurrency(deductions.cfc)}</span>
                               </div>
                             )}
                             {deductions.irpp > 0 && (
-                              <div className="flex justify-between items-center text-slate-600 text-xs">
+                              <div className="flex justify-between items-center text-slate-600 text-xs tabular-nums">
                                 <span>IRPP</span>
                                 <span>- {formatCurrency(deductions.irpp)}</span>
                               </div>
                             )}
                             {deductions.cac > 0 && (
-                              <div className="flex justify-between items-center text-slate-600 text-xs">
+                              <div className="flex justify-between items-center text-slate-600 text-xs tabular-nums">
                                 <span>CAC</span>
                                 <span>- {formatCurrency(deductions.cac)}</span>
                               </div>
                             )}
                             {deductions.other > 0 && (
-                              <div className="flex justify-between items-center text-slate-600 text-xs">
+                              <div className="flex justify-between items-center text-slate-600 text-xs tabular-nums">
                                 <span>Autres retenues</span>
                                 <span>- {formatCurrency(deductions.other)}</span>
                               </div>
                             )}
-                            <div className="border-t border-[#e0f0a0] pt-2"></div>
-                            <div className="flex justify-between items-center bg-gradient-to-r from-[#c6e911]/10 to-transparent p-3 rounded-lg">
-                              <span className="font-bold text-[#5a7c0f]">Salaire net</span>
-                              <span className="font-bold text-lg text-[#5a7c0f]">{formatCurrency(deductions.netSalary)}</span>
+                            <div className="border-t border-slate-100 pt-2"></div>
+                            <div className="flex justify-between items-center bg-[#F4FCE3] p-3 rounded-lg">
+                              <span className="font-bold text-[var(--brand-text)]">Salaire net</span>
+                              <span className="font-bold text-lg tabular-nums text-[var(--brand-text)]">{formatCurrency(deductions.netSalary)}</span>
                             </div>
                           </div>
                         </div>
@@ -856,14 +1160,14 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
               )}
 
               {/* Total général - En évidence */}
-              <div className="bg-gradient-to-br from-[#c6e911] to-[#a8c90d] rounded-xl p-6 shadow-lg">
+              <div className="bg-[var(--brand)] rounded-xl p-6 shadow-sm">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-bold text-slate-700 uppercase tracking-widest">Montant total des charges</p>
-                    <p className="text-xs text-slate-600 mt-1">Tous les éléments ci-dessus</p>
+                    <p className="text-sm font-bold text-[var(--brand-foreground)] uppercase tracking-widest">Montant total des charges</p>
+                    <p className="text-xs text-[var(--brand-foreground)]/80 mt-1">Tous les éléments ci-dessus</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-4xl font-black text-slate-900">
+                    <p className="text-3xl font-black tabular-nums text-[var(--brand-foreground)]">
                       {formatCurrency(totalAllCharges)}
                     </p>
                   </div>
@@ -884,6 +1188,68 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
         </div>
         );
       })()}
+
+      <ModalShell
+        isOpen={isBatchModalOpen}
+        onClose={() => setIsBatchModalOpen(false)}
+        title={`Payer les salaires validés — ${selectedPeriod}`}
+        closeOnBackdrop={false}
+      >
+        <form onSubmit={handleCreateBatch} className="space-y-4">
+          <p className="text-xs text-slate-600">
+            {t('hrLot7.batch.batchIntro', { count: summary.validatedCount })}
+          </p>
+          <ErpSelect<PaymentMethod>
+            label="Mode de paiement du lot"
+            value={batchMethod}
+            onChange={setBatchMethod}
+            options={[
+              { value: PaymentMethod.BANK_TRANSFER, label: 'Virement bancaire groupé' },
+              { value: PaymentMethod.CHECK, label: 'Chèques' },
+              { value: PaymentMethod.CASH, label: 'Caisse / Espèces' },
+            ]}
+            className="w-full"
+          />
+          <ErpSelect
+            label="Compte de trésorerie payeur"
+            value={batchTreasuryId}
+            onChange={setBatchTreasuryId}
+            placeholder="Sélectionnez un compte..."
+            options={treasuryAccounts.map((acc) => ({
+              value: acc.id,
+              label: `${acc.accountName} (${formatCurrency(Number(acc.balance))})`,
+            }))}
+            className="w-full"
+          />
+          <label className="block text-xs font-semibold text-slate-700">
+            Note / Référence interne
+            <input
+              type="text"
+              value={batchNotes}
+              onChange={(e) => setBatchNotes(e.target.value)}
+              className="mt-1 h-9 w-full rounded-md border border-slate-300 px-3 text-sm"
+              placeholder="Virement paie fin de mois..."
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setIsBatchModalOpen(false)}
+            >
+              Annuler
+            </Button>
+            <Button
+              type="submit"
+              variant="brand"
+              disabled={!batchTreasuryId}
+              isLoading={workflowBusy}
+            >
+              Exécuter le lot
+            </Button>
+          </div>
+        </form>
+      </ModalShell>
 
       {/* Modales */}
       {viewingSignature && (

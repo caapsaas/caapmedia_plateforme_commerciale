@@ -263,7 +263,7 @@ const LeaveManagementSection: React.FC<LeaveManagementSectionProps> = ({
             </h3>
             <button
               onClick={() => setShowAddRecord(!showAddRecord)}
-              className="inline-flex items-center gap-2 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+              className="inline-flex items-center gap-2 h-9 px-3 text-xs font-semibold bg-[var(--brand)] text-[var(--brand-foreground)] rounded-[var(--radius-sm)] hover:brightness-95 transition-[filter]"
             >
               <Plus size={16} />
               {t('hr.leaves.addLeaveRecord')}
@@ -342,7 +342,7 @@ const LeaveManagementSection: React.FC<LeaveManagementSectionProps> = ({
                 >
                   {t('hr.cancel')}
                 </Button>
-                <Button type="button" variant="primary" onClick={handleAddRecord}>
+                <Button type="button" variant="brand" onClick={handleAddRecord}>
                   {t('hr.leaves.addRecord')}
                 </Button>
               </div>

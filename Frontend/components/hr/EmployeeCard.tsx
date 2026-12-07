@@ -44,7 +44,7 @@ const EmployeeCard: React.FC<EmployeeCardProps> = ({ employee, onEdit, onView, o
   const { t, formatCurrency } = useI18n();
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
       {/* Header with Avatar */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">

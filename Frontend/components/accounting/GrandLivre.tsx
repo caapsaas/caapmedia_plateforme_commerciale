@@ -114,12 +114,12 @@ const GrandLivre: React.FC<GrandLivreProps> = ({ fiscalPeriods }) => {
           <h3 className="text-xl font-bold text-slate-800">Grand livre</h3>
           <p className="text-sm text-slate-500">Détail des mouvements par compte.</p>
         </div>
-        <div className="flex items-center space-x-3 w-full md:w-auto">
-          <button onClick={handlePrint} disabled={isPrinting || accounts.length === 0} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Imprimer">
-            <Printer className="w-5 h-5" />
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <button onClick={handlePrint} disabled={isPrinting || accounts.length === 0} className="inline-flex h-9 w-9 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Imprimer" aria-label="Imprimer">
+            <Printer className="w-4 h-4" />
           </button>
-          <button onClick={handleExportPDF} disabled={accounts.length === 0} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Exporter en PDF">
-            <Download className="w-5 h-5" />
+          <button onClick={handleExportPDF} disabled={accounts.length === 0} className="inline-flex h-9 w-9 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed" title="Exporter en PDF" aria-label="Exporter en PDF">
+            <Download className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -190,15 +190,15 @@ const GrandLivre: React.FC<GrandLivreProps> = ({ fiscalPeriods }) => {
           <div className="grid grid-cols-3 gap-4">
             <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
               <p className="text-xs text-blue-600 font-medium uppercase">Total Débit</p>
-              <p className="text-xl font-bold text-blue-800 mt-1">{fmt(totalDebit)} FCFA</p>
+              <p className="text-xl font-bold text-blue-800 mt-1 tabular-nums">{fmt(totalDebit)} FCFA</p>
             </div>
             <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3">
               <p className="text-xs text-red-600 font-medium uppercase">Total Crédit</p>
-              <p className="text-xl font-bold text-red-800 mt-1">{fmt(totalCredit)} FCFA</p>
+              <p className="text-xl font-bold text-red-800 mt-1 tabular-nums">{fmt(totalCredit)} FCFA</p>
             </div>
             <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3">
               <p className="text-xs text-emerald-600 font-medium uppercase">Comptes mouvementés</p>
-              <p className="text-xl font-bold text-emerald-800 mt-1">{accounts.length}</p>
+              <p className="text-xl font-bold text-emerald-800 mt-1 tabular-nums">{accounts.length}</p>
             </div>
           </div>
 
@@ -212,12 +212,12 @@ const GrandLivre: React.FC<GrandLivreProps> = ({ fiscalPeriods }) => {
                     onClick={() => setExpandedAccount(isExpanded ? null : entry.account.accountNumber)}
                   >
                     <div className="flex items-center gap-3">
-                      {isExpanded ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                      <ChevronRight className={`w-4 h-4 text-slate-400 transition-transform duration-150 ${isExpanded ? 'rotate-90' : ''}`} />
                       <span className="font-mono font-semibold text-slate-800">{entry.account.accountNumber}</span>
                       <span className="text-slate-600 text-sm">{entry.account.accountName}</span>
-                      <span className="text-xs text-slate-400">({entry.movements.length} mvt.)</span>
+                      <span className="text-xs text-slate-400 tabular-nums">({entry.movements.length} mvt.)</span>
                     </div>
-                    <div className="flex gap-6 text-sm">
+                    <div className="flex gap-6 text-sm tabular-nums">
                       <span className="text-blue-700 font-medium">{fmt(entry.totalDebit)}</span>
                       <span className="text-red-700 font-medium">{fmt(entry.totalCredit)}</span>
                       <span className={`font-bold ${entry.balance >= 0 ? 'text-slate-800' : 'text-red-700'}`}>

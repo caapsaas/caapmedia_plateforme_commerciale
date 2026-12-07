@@ -91,7 +91,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 
 
                 {isSuccess ? (
                     <div className="p-12 text-center flex flex-col items-center justify-center h-full">
-                        <div className="bg-green-100 p-4 rounded-full mb-4 animate-bounce">
+                        <div className="bg-green-100 p-4 rounded-full mb-4 animate-elastic-settle animate-confirm-pulse">
                             <IconCheckCircle className="h-16 w-16 text-green-600" />
                         </div>
                         <h3 className="text-2xl font-bold text-slate-800 mb-2">{t('contactModal.successTitle')}</h3>
@@ -115,7 +115,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 
                                 value={formData.name} 
                                 onChange={handleChange} 
                                 required 
-                                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-all outline-none"
+                                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-[border-color,box-shadow] duration-150 outline-none"
                                 placeholder="John Doe"
                             />
                         </div>
@@ -131,7 +131,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 
                                     value={formData.email} 
                                     onChange={handleChange} 
                                     required 
-                                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-all outline-none"
+                                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-[border-color,box-shadow] duration-150 outline-none"
                                     placeholder="john@example.com"
                                 />
                             </div>
@@ -144,7 +144,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 
                                     maxLength={40}
                                     value={formData.phone} 
                                     onChange={handleChange} 
-                                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-all outline-none"
+                                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-[border-color,box-shadow] duration-150 outline-none"
                                     placeholder="+237..."
                                 />
                             </div>
@@ -159,7 +159,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 
                                 maxLength={160}
                                 value={formData.subject} 
                                 onChange={handleChange} 
-                                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-all outline-none"
+                                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-[border-color,box-shadow] duration-150 outline-none"
                                 placeholder="Demande d'information..."
                             />
                         </div>
@@ -174,7 +174,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 
                                 onChange={handleChange} 
                                 required 
                                 rows={4} 
-                                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-all outline-none resize-none"
+                                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#c6e911] focus:border-[#c6e911] transition-[border-color,box-shadow] duration-150 outline-none resize-none"
                                 placeholder="Bonjour, je souhaiterais..."
                             ></textarea>
                         </div>
