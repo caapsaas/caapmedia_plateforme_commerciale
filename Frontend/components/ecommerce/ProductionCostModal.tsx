@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { EquipmentWithCost, CommercialParams, ResolvedWorkflow } from '../../services/apiProduction/apiProduction';
 import { useI18n } from '../../i18n';
+import type { QuoteCostLineInput } from '../../services/apiCrm/apiQuotes';
 import IconPlus from '../icons/IconPlus';
 import IconDelete from '../icons/IconDelete';
 import ErpSelect from '../ui/ErpSelect';
@@ -23,6 +24,9 @@ export interface ProductionSummary {
 export interface ProductionCostResult {
     steps: ProductionStep[];
     summary: ProductionSummary;
+    /** Postes de coût (commande directe) : le serveur en tire étapes, résumé et devis. */
+    costLines?: QuoteCostLineInput[];
+    marginPercent?: number;
 }
 
 interface Props {

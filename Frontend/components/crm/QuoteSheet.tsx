@@ -7,6 +7,7 @@ import { AsyncSelect } from '../ui/AsyncSelect';
 import FormRenderer from '../common/FormRenderer';
 import CostLinesEditor from './CostLinesEditor';
 import { useI18n } from '../../i18n';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useToast } from '../../context/ToastContext';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { Contact, Product } from '../../types';
@@ -83,15 +84,6 @@ const cleanInput = (input: QuoteInput): QuoteInput => ({
     costLines: input.costLines.map((line) => ({ ...line, rate: line.rate ?? 0 })),
 });
 
-function useDebounced<T>(value: T, delay: number): T {
-    const [debounced, setDebounced] = useState(value);
-    useEffect(() => {
-        const timer = setTimeout(() => setDebounced(value), delay);
-        return () => clearTimeout(timer);
-    }, [value, delay]);
-    return debounced;
-}
-
 /** Fiche de devis : client, service, quantité, postes de coût, marge et prix. */
 const QuoteSheet: React.FC<QuoteSheetProps> = ({ quoteId, onClose }) => {
     const { t } = useI18n();
@@ -116,7 +108,7 @@ const QuoteSheet: React.FC<QuoteSheetProps> = ({ quoteId, onClose }) => {
     });
     const { data: params } = useQuery({ queryKey: ['commercial-params'], queryFn: getCommercialParams });
 
-    const debounced = useDebounced(form, PREVIEW_DELAY_MS);
+    const debounced = useDebouncedValue(form, PREVIEW_DELAY_MS);
     const preview = useQuery({
         queryKey: ['quotes', 'preview', debounced],
         queryFn: ({ signal }) => previewQuote(cleanInput({ ...debounced, clientName: debounced.clientName || '-' }), signal),

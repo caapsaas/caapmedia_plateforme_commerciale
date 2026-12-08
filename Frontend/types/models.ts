@@ -1,3 +1,4 @@
+import type { QuoteCostLineInput } from '../services/apiCrm/apiQuotes';
 import React from 'react';
 
 export enum AppMode {
@@ -554,6 +555,9 @@ export interface OrderItem {
   specSnapshot?: FormDefinition | null;
   productionSteps?: OrderItemProductionStep[];
   productionSummary?: OrderItemProductionSummary | null;
+  // Commande directe : postes de coût saisis, recalculés par le serveur.
+  costLines?: QuoteCostLineInput[];
+  marginPercent?: number;
 }
 
 export interface OrderGroup{

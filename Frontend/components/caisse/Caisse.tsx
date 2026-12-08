@@ -40,6 +40,8 @@ type CaisseCartItem = CartItem & {
     assemblyPrice?: number;
     productionSteps?: ProductionCostResult['steps'];
     productionSummary?: ProductionCostResult['summary'];
+    costLines?: ProductionCostResult['costLines'];
+    marginPercent?: number;
 };
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getServicesCatalog } from '../../services/apiE-commerce/apiProducts';
@@ -119,11 +121,6 @@ const Caisse: React.FC = () => {
     const { data: taxRates = [] } = useQuery<TaxRate[]>({
         queryKey: ['taxes'],
         queryFn: getTaxes,
-    });
-
-    const { data: configuredEquipments = [] } = useQuery<EquipmentWithCost[]>({
-        queryKey: ['equipment-configured'],
-        queryFn: () => getProductionEquipments(),
     });
 
     const { data: commercialParams = null } = useQuery<CommercialParams | null>({
@@ -275,6 +272,8 @@ const Caisse: React.FC = () => {
                 specValues,
                 productionSteps: result.steps,
                 productionSummary: result.summary,
+                costLines: result.costLines,
+                marginPercent: result.marginPercent,
                 options: {},
             }
         ]);
@@ -350,6 +349,8 @@ const Caisse: React.FC = () => {
                 specValues: item.specValues,
                 productionSteps: item.productionSteps,
                 productionSummary: item.productionSummary,
+                costLines: item.costLines,
+                marginPercent: item.marginPercent,
             })),
             customerId: selectedContact.id,
             paymentMethod: selectedPaymentMethod,
@@ -776,7 +777,7 @@ const Caisse: React.FC = () => {
                 <AddItemMultiStepModal
                     productName={addItemModalState.product.name}
                     quantity={addItemModalState.quantity}
-                    configuredEquipments={configuredEquipments}
+                    productId={addItemModalState.product.id}
                     commercialParams={commercialParams}
                     resolvedWorkflow={addItemModalState.resolvedWorkflow}
                     schema={addItemModalState.schema}

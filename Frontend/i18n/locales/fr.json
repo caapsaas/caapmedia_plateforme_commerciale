@@ -5050,5 +5050,18 @@
       "waste": "Gâche %",
       "sheetsHint": "{{sheets}} feuilles nécessaires (gâche incluse)"
     }
+  },
+  "orderCosting": {
+    "batch": "Lot de production",
+    "workflowPrefilled": "Workflow pré-rempli",
+    "totalCost": "Coût de production (lot)",
+    "totalHt": "Prix de vente total (HT)",
+    "forUnits": "pour {{count}} unité(s)",
+    "unitPrice": "Prix unitaire HT",
+    "noLines": "Ajoutez au moins un poste de coût.",
+    "noMargin": "Saisissez une marge.",
+    "pending": "Calcul en cours, patientez un instant.",
+    "next": "Suivant",
+    "addToCart": "Ajouter au panier"
   }
 }

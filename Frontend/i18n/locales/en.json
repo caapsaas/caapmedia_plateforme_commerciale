@@ -5050,5 +5050,18 @@
       "waste": "Waste %",
       "sheetsHint": "{{sheets}} sheets needed (waste included)"
     }
+  },
+  "orderCosting": {
+    "batch": "Production batch",
+    "workflowPrefilled": "Workflow prefilled",
+    "totalCost": "Production cost (batch)",
+    "totalHt": "Total selling price (excl. tax)",
+    "forUnits": "for {{count}} unit(s)",
+    "unitPrice": "Unit price excl. tax",
+    "noLines": "Add at least one cost post.",
+    "noMargin": "Enter a margin.",
+    "pending": "Computing, please wait a moment.",
+    "next": "Next",
+    "addToCart": "Add to cart"
   }
 }

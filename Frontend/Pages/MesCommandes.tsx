@@ -115,6 +115,8 @@ const MesCommandes: React.FC = () => {
                 assemblyPrice: item.assemblyPrice,
                 productionSteps: item.productionSteps,
                 productionSummary: item.productionSummary,
+                costLines: item.costLines,
+                marginPercent: item.marginPercent,
                 options: item.options ? Object.entries(item.options).map(([key, value]) => ({
                     optionType: key,
                     optionValue: value

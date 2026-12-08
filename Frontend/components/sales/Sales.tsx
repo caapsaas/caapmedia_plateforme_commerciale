@@ -520,6 +520,8 @@ const Sales: React.FC = () => {
         specValues: item.specValues,
         productionSteps: item.productionSteps,
         productionSummary: item.productionSummary,
+        costLines: item.costLines,
+        marginPercent: item.marginPercent,
       };
     });
 

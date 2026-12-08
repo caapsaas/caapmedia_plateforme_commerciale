@@ -1,28 +1,22 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { FormDefinition } from '../../types';
 import { SpecFieldType } from '../../types/models';
-import { EquipmentWithCost, CommercialParams, ResolvedWorkflow } from '../../services/apiProduction/apiProduction';
-import { ProductionCostResult, ProductionStep } from './ProductionCostModal';
+import { useQuery } from '@tanstack/react-query';
+import { CommercialParams, ResolvedWorkflow } from '../../services/apiProduction/apiProduction';
+import { ProductionCostResult } from './ProductionCostModal';
+import { QuoteCostLineInput, previewQuote } from '../../services/apiCrm/apiQuotes';
+import CostLinesEditor from '../crm/CostLinesEditor';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { getApiErrorMessage } from '../../utils/apiError';
 import FormRenderer, { SpecValues } from '../common/FormRenderer';
-import IconPlus from '../icons/IconPlus';
-import IconDelete from '../icons/IconDelete';
 import { useI18n } from '../../i18n';
-import ErpSelect from '../ui/ErpSelect';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface StepRow {
-    id: string;
-    equipmentId: string;
-    equipmentNameSnapshot: string;
-    estimatedTimeHours: string;
-    hourlyRateSnapshot: number;
-}
-
 interface Props {
+    productId: string;
     productName: string;
     quantity: number;
-    configuredEquipments: EquipmentWithCost[];
     commercialParams: CommercialParams | null;
     resolvedWorkflow: ResolvedWorkflow | null;
     schema: FormDefinition | null;
@@ -31,9 +25,6 @@ interface Props {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const fmt = (n: number) =>
-    n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
 function hasSpecContent(schema: FormDefinition | null): boolean {
     if (!schema) return false;
@@ -48,12 +39,13 @@ function getRequiredKeys(schema: FormDefinition): string[] {
 }
 
 // ─── Panel 1 — Coût de production ─────────────────────────────────────────────
-// Toujours monté → état (machines, marge) préservé lors du retour depuis étape 2
+// Toujours monté → état (postes, marge) préservé lors du retour depuis étape 2.
+// Même éditeur et même moteur que le devis : le serveur recalcule à la commande.
 
 interface CostPanelProps {
+    productId: string;
     productName: string;
     quantity: number;
-    configuredEquipments: EquipmentWithCost[];
     commercialParams: CommercialParams | null;
     resolvedWorkflow: ResolvedWorkflow | null;
     hasSpecs: boolean;
@@ -61,230 +53,139 @@ interface CostPanelProps {
     onClose: () => void;
 }
 
+const PREVIEW_DELAY_MS = 400;
+
+const workflowLines = (workflow: ResolvedWorkflow | null): QuoteCostLineInput[] =>
+    (workflow?.steps ?? []).map((step) => ({
+        label: step.equipmentName,
+        kind: 'MACHINE',
+        equipmentId: step.equipmentId,
+        hours: undefined,
+        rate: step.hourlyRate ?? 0,
+    }));
+
 const ProductionCostPanel: React.FC<CostPanelProps> = ({
-    productName, quantity, configuredEquipments, commercialParams,
+    productId, productName, quantity, commercialParams,
     resolvedWorkflow, hasSpecs, onNext, onClose,
 }) => {
-    const { t } = useI18n();
-    const [steps, setSteps] = useState<StepRow[]>([]);
+    const { t, formatCurrency } = useI18n();
+    const [lines, setLines] = useState<QuoteCostLineInput[]>([]);
     const [marginPercent, setMarginPercent] = useState('');
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        if (resolvedWorkflow?.steps?.length) {
-            setSteps(resolvedWorkflow.steps.map(s => ({
-                id: crypto.randomUUID(),
-                equipmentId: s.equipmentId,
-                equipmentNameSnapshot: s.equipmentName,
-                estimatedTimeHours: '',
-                hourlyRateSnapshot: s.hourlyRate ?? 0,
-            })));
-        }
-    }, [resolvedWorkflow]);
-
-    const addStep = () => setSteps(prev => [...prev, {
-        id: crypto.randomUUID(), equipmentId: '', equipmentNameSnapshot: '', estimatedTimeHours: '', hourlyRateSnapshot: 0,
-    }]);
-
-    const removeStep = (id: string) => setSteps(prev => prev.filter(s => s.id !== id));
-
-    const updateEquipment = (id: string, equipmentId: string) => {
-        const eq = configuredEquipments.find(e => e.id === equipmentId);
-        setSteps(prev => prev.map(s => s.id === id
-            ? { ...s, equipmentId, equipmentNameSnapshot: eq?.equipmentName ?? '', hourlyRateSnapshot: eq?.hourlyRate ?? 0 }
-            : s
-        ));
-    };
-
-    const updateTime = (id: string, value: string) =>
-        setSteps(prev => prev.map(s => s.id === id ? { ...s, estimatedTimeHours: value } : s));
-
-    const totalProductionCost = useMemo(() =>
-        steps.reduce((sum, s) => {
-            const h = parseFloat(s.estimatedTimeHours);
-            return sum + (isNaN(h) ? 0 : Number((h * s.hourlyRateSnapshot).toFixed(2)));
-        }, 0), [steps]);
+    useEffect(() => { setLines(workflowLines(resolvedWorkflow)); }, [resolvedWorkflow]);
 
     const marginVal = parseFloat(marginPercent);
-    const finalPrice = !isNaN(marginVal) && totalProductionCost > 0 ? Number((totalProductionCost * (1 + marginVal / 100)).toFixed(2)) : 0;
-    const unitPrice = finalPrice > 0 && quantity > 0 ? finalPrice / quantity : 0;
+    // Mémoïsé : une nouvelle référence à chaque rendu relancerait le délai sans fin.
+    const current = useMemo(() => ({
+        clientName: '-',
+        serviceItemId: productId,
+        quantity,
+        marginPercent: isNaN(marginVal) ? 0 : marginVal,
+        costLines: lines.map((line) => ({ ...line, rate: line.rate ?? 0 })),
+    }), [productId, quantity, marginVal, lines]);
+    const input = useDebouncedValue(current, PREVIEW_DELAY_MS);
+    const preview = useQuery({
+        queryKey: ['quotes', 'preview', 'order-line', input],
+        queryFn: ({ signal }) => previewQuote(input, signal),
+        enabled: input.costLines.length > 0,
+        retry: false,
+    });
+    const stale = current !== input || preview.isFetching;
+    const totals = preview.data?.totals;
+    const totalCost = totals ? Number(totals.totalCost) : 0;
+    const finalPrice = totals ? Number(totals.totalHt) : 0;
+    const unitPrice = totals ? Number(totals.unitPriceHt) : 0;
 
     const minMargin = commercialParams ? Number(commercialParams.minMarginPercent) : null;
     const maxMargin = commercialParams ? Number(commercialParams.maxMarginPercent) : null;
-
     const margeColor = isNaN(marginVal) ? 'text-slate-400'
-        : marginVal < 0 ? 'text-red-600'
         : marginVal < (minMargin ?? 10) ? 'text-orange-500'
         : 'text-green-600';
 
     const handleNext = () => {
         setError('');
-        if (steps.length === 0) { setError('Ajoutez au moins une machine.'); return; }
-        if (steps.some(s => !s.equipmentId)) { setError('Sélectionnez une machine pour chaque étape.'); return; }
-        if (steps.some(s => isNaN(parseFloat(s.estimatedTimeHours)) || parseFloat(s.estimatedTimeHours) <= 0)) {
-            setError('Saisissez un temps valide pour chaque étape.'); return;
+        if (!lines.length) { setError(t('orderCosting.noLines')); return; }
+        if (isNaN(marginVal) || marginVal < 0) { setError(t('orderCosting.noMargin')); return; }
+        if (!totals || stale) {
+            setError(t('orderCosting.pending')); return;
         }
-        if (isNaN(marginVal)) { setError('Saisissez une marge.'); return; }
-        const builtSteps: ProductionStep[] = steps.map((s, i) => {
-            const h = parseFloat(s.estimatedTimeHours);
-            return { equipmentId: s.equipmentId, equipmentNameSnapshot: s.equipmentNameSnapshot, stepOrder: i + 1, estimatedTimeHours: h, hourlyRateSnapshot: s.hourlyRateSnapshot, calculatedCost: Number((h * s.hourlyRateSnapshot).toFixed(2)) };
+        onNext({
+            steps: [],
+            summary: { totalProductionCost: totalCost, marginPercent: marginVal, finalPrice },
+            costLines: current.costLines,
+            marginPercent: marginVal,
         });
-        onNext({ steps: builtSteps, summary: { totalProductionCost: Number(totalProductionCost.toFixed(2)), marginPercent: marginVal, finalPrice } });
     };
 
     return (
         <div className="flex flex-col">
-            {/* Corps — grandit avec le contenu, scroll si nécessaire */}
             <div className="p-6 space-y-5" style={{ maxHeight: 'calc(90vh - 230px)', overflowY: 'auto' }}>
-
-                {/* Contexte lot */}
                 <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
-                        <svg className="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                        </svg>
-                    </div>
                     <div>
-                        <p className="text-xs text-slate-500">Lot de production</p>
+                        <p className="text-xs text-slate-500">{t('orderCosting.batch')}</p>
                         <p className="text-sm font-semibold text-slate-800">
                             <span className="text-[#6b8a00] font-bold">{quantity}</span> × {productName}
                         </p>
-                        <p className="text-xs text-slate-400 mt-0.5">Les heures sont pour l'ensemble du lot.</p>
                     </div>
                     {resolvedWorkflow && (
                         <span className="ml-auto text-[10px] px-2 py-1 bg-blue-50 text-blue-600 rounded-full font-medium shrink-0">
-                            Workflow pré-rempli
+                            {t('orderCosting.workflowPrefilled')}
                         </span>
                     )}
                 </div>
 
-                {/* Tableau machines */}
-                <div>
-                    <div className="flex items-center justify-between mb-3">
-                        <h4 className="text-sm font-semibold text-slate-700">Étapes de production</h4>
-                        <button type="button" onClick={addStep}
-                            className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
-                            <IconPlus className="h-3.5 w-3.5" /> Ajouter une machine
-                        </button>
-                    </div>
+                <CostLinesEditor lines={lines} onChange={setLines} preview={preview.data?.lines} />
 
-                    {steps.length === 0 ? (
-                        <button type="button" onClick={addStep}
-                            className="w-full py-8 border-2 border-dashed border-slate-200 rounded-xl text-slate-400 hover:border-slate-300 hover:text-slate-500 transition-colors flex flex-col items-center gap-2">
-                            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
-                            </svg>
-                            <span className="text-sm">Cliquez pour ajouter la première machine</span>
-                        </button>
-                    ) : (
-                        <div className="space-y-2">
-                            <div className="grid grid-cols-[24px_1fr_96px_80px_32px] gap-2 px-3 text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
-                                <span /><span>Machine</span><span className="text-center">Heures</span><span className="text-right">Coût</span><span />
+                <div className="rounded-xl border border-slate-200 overflow-hidden" aria-busy={preview.isFetching}>
+                    <div className="flex justify-between items-center px-4 py-3 bg-white border-b border-slate-100">
+                        <span className="text-sm text-slate-600">{t('orderCosting.totalCost')}</span>
+                        <span className="font-semibold text-slate-800 tabular-nums">{totals ? formatCurrency(totalCost) : '—'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 px-4 py-3 bg-white border-b border-slate-100">
+                        <label htmlFor="order-line-margin" className="text-sm text-slate-600 shrink-0">{t('quotes.margin')}</label>
+                        <div className="flex items-center gap-2">
+                            {commercialParams && <span className="text-xs text-slate-400">{minMargin} – {maxMargin} %</span>}
+                            <div className="relative">
+                                <input id="order-line-margin" type="number" step="0.5" min="0"
+                                    value={marginPercent} onChange={e => setMarginPercent(e.target.value)}
+                                    placeholder="40"
+                                    className="w-24 px-3 py-1.5 pr-7 border border-slate-200 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-[#c6e911]" />
+                                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">%</span>
                             </div>
-                            {steps.map((step, idx) => {
-                                const h = parseFloat(step.estimatedTimeHours) || 0;
-                                const cost = h * step.hourlyRateSnapshot;
-                                return (
-                                    <div key={step.id} className="grid grid-cols-[24px_1fr_96px_80px_32px] gap-2 items-center px-3 py-2.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span className="text-xs font-bold text-slate-300 text-center">{idx + 1}</span>
-                                        <div>
-                                            <ErpSelect
-                                                value={step.equipmentId}
-                                                onChange={val => updateEquipment(step.id, val)}
-                                                size="md"
-                                                className="w-full"
-                                                ariaLabel="Machine"
-                                                options={[
-                                                    { value: '', label: '— Machine —' },
-                                                    ...configuredEquipments.map(eq => ({
-                                                        value: eq.id,
-                                                        label: `${eq.equipmentName}${eq.hourlyRate == null ? ` · ${t('production.equipmentCosts.unpricedOrder')}` : ''}`,
-                                                    })),
-                                                ]}
-                                            />
-                                            {step.hourlyRateSnapshot > 0 && (
-                                                <p className="text-[10px] text-slate-400 mt-0.5 ml-1">{fmt(step.hourlyRateSnapshot)} F/h</p>
-                                            )}
-                                        </div>
-                                        <input type="number" min="0.01" step="0.25" value={step.estimatedTimeHours}
-                                            onChange={e => updateTime(step.id, e.target.value)} placeholder="0.0"
-                                            className="w-full px-2 py-2 border border-slate-200 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-[#c6e911] bg-white" />
-                                        <div className="text-right">
-                                            {cost > 0
-                                                ? <span className="text-sm font-bold text-slate-800">{fmt(cost)}</span>
-                                                : <span className="text-slate-300 text-sm">—</span>
-                                            }
-                                        </div>
-                                        <button type="button" onClick={() => removeStep(step.id)}
-                                            className="p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
-                                            <IconDelete className="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                );
-                            })}
+                            <span className={`text-base font-bold w-20 text-right ${margeColor}`}>
+                                {totals ? `${Number(totals.realMarginPercent)} %` : '—'}
+                            </span>
                         </div>
-                    )}
+                    </div>
+                    <div className="flex justify-between items-center px-4 py-3 bg-slate-50 border-b border-slate-200">
+                        <div>
+                            <p className="text-sm font-semibold text-slate-700">{t('orderCosting.totalHt')}</p>
+                            <p className="text-xs text-slate-400">{t('orderCosting.forUnits', { count: quantity })}</p>
+                        </div>
+                        <span className="text-lg font-bold text-slate-900 tabular-nums">{totals ? formatCurrency(finalPrice) : '—'}</span>
+                    </div>
+                    <div className="flex justify-between items-center px-4 py-3 bg-slate-800">
+                        <p className="text-sm text-slate-300">{t('orderCosting.unitPrice')}</p>
+                        <span className="text-lg font-bold text-[#c6e911] tabular-nums">{totals ? formatCurrency(unitPrice, 2) : '—'}</span>
+                    </div>
                 </div>
 
-                {/* Récap financier */}
-                {steps.length > 0 && (
-                    <div className="rounded-xl border border-slate-200 overflow-hidden">
-                        <div className="flex justify-between items-center px-4 py-3 bg-white border-b border-slate-100">
-                            <span className="text-sm text-slate-600">Coût de production brut (lot)</span>
-                            <span className="font-semibold text-slate-800">{fmt(totalProductionCost)} F CFA</span>
-                        </div>
-                        <div className="flex items-center justify-between gap-4 px-4 py-3 bg-white border-b border-slate-100">
-                            <label className="text-sm text-slate-600 shrink-0">Marge commerciale</label>
-                            <div className="flex items-center gap-2">
-                                {commercialParams && (
-                                    <span className="text-xs text-slate-400">{minMargin} – {maxMargin} %</span>
-                                )}
-                                <div className="relative">
-                                    <input type="number" step="0.5"
-                                        value={marginPercent} onChange={e => setMarginPercent(e.target.value)}
-                                        placeholder="ex: 40"
-                                        className="w-24 px-3 py-1.5 pr-7 border border-slate-200 rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-[#c6e911]" />
-                                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">%</span>
-                                </div>
-                                <span className={`text-base font-bold w-14 text-right ${margeColor}`}>
-                                    {!isNaN(marginVal) ? `${marginVal.toFixed(1)} %` : '—'}
-                                </span>
-                            </div>
-                        </div>
-                        <div className="flex justify-between items-center px-4 py-3 bg-slate-50 border-b border-slate-200">
-                            <div>
-                                <p className="text-sm font-semibold text-slate-700">Prix de vente total (HT)</p>
-                                <p className="text-xs text-slate-400">pour {quantity} unité{quantity > 1 ? 's' : ''}</p>
-                            </div>
-                            <span className="text-lg font-bold text-slate-900">
-                                {finalPrice > 0 ? `${fmt(finalPrice)} F CFA` : '—'}
-                            </span>
-                        </div>
-                        <div className="flex justify-between items-center px-4 py-3 bg-slate-800">
-                            <p className="text-sm text-slate-300">Prix unitaire</p>
-                            <span className="text-lg font-bold text-[#c6e911]">
-                                {unitPrice > 0 ? `${fmt(unitPrice)} F CFA / u` : '—'}
-                            </span>
-                        </div>
-                    </div>
-                )}
-
-                {error && (
-                    <p className="text-sm text-red-600 bg-red-50 px-4 py-2.5 rounded-lg border border-red-200">{error}</p>
+                {(error || preview.error) && (
+                    <p role="alert" className="text-sm text-red-600 bg-red-50 px-4 py-2.5 rounded-lg border border-red-200">
+                        {error || getApiErrorMessage(preview.error, t('quotes.previewError'))}
+                    </p>
                 )}
             </div>
 
-            {/* Footer */}
             <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
                 <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 transition-colors">
-                    Annuler
+                    {t('common.cancel')}
                 </button>
                 <button type="button" onClick={handleNext}
-                    disabled={steps.length === 0 || totalProductionCost <= 0 || !marginPercent}
-                    className="px-6 py-2.5 bg-[#c6e911] text-slate-800 font-semibold rounded-lg hover:bg-[#adc40f] text-sm transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-2">
-                    {hasSpecs ? (
-                        <>Suivant <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg></>
-                    ) : 'Ajouter au panier'}
+                    disabled={!lines.length || !totals || stale || !marginPercent}
+                    className="px-6 py-2.5 bg-[#c6e911] text-slate-800 font-semibold rounded-lg hover:bg-[#adc40f] text-sm transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed">
+                    {hasSpecs ? t('orderCosting.next') : t('orderCosting.addToCart')}
                 </button>
             </div>
         </div>
@@ -351,7 +252,7 @@ const SpecsPanel: React.FC<SpecPanelProps> = ({ productName, quantity, schema, o
 // ─── Modale principale ─────────────────────────────────────────────────────────
 
 const AddItemMultiStepModal: React.FC<Props> = ({
-    productName, quantity, configuredEquipments, commercialParams,
+    productId, productName, quantity, commercialParams,
     resolvedWorkflow, schema, onConfirm, onClose,
 }) => {
     const [step, setStep] = useState<1 | 2>(1);
@@ -471,9 +372,9 @@ const AddItemMultiStepModal: React.FC<Props> = ({
                         {/* Panel 1 — toujours monté, état préservé */}
                         <div ref={panel1Ref} style={{ width: panelWidth }}>
                             <ProductionCostPanel
+                                productId={productId}
                                 productName={productName}
                                 quantity={quantity}
-                                configuredEquipments={configuredEquipments}
                                 commercialParams={commercialParams}
                                 resolvedWorkflow={resolvedWorkflow}
                                 hasSpecs={hasSpecs}

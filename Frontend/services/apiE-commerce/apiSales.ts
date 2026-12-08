@@ -1,3 +1,4 @@
+import type { QuoteCostLineInput } from '../apiCrm/apiQuotes';
 import { api } from '../api';
 import { CustomerPaymentMethod, DiscountType, Sale } from '../../types';
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
@@ -27,6 +28,8 @@ export interface CreateDirectSaleDto {
             marginPercent: number;
             finalPrice: number;
         };
+        costLines?: QuoteCostLineInput[];
+        marginPercent?: number;
     }[];
     paymentMethod: CustomerPaymentMethod;
     customerId: string;
