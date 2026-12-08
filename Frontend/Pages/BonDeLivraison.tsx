@@ -72,7 +72,7 @@ const BonDeLivraison: React.FC<BonDeLivraisonProps> = ({ order, subsidiary, init
             <DocumentWatermark />
 
             {/* Header */}
-            <DocumentHeader subsidiary={subsidiary} usePublicContact />
+            <DocumentHeader subsidiary={subsidiary} />
             <div className="flex justify-between items-center gap-6 mb-8 pb-4 border-b border-slate-200">
                 <div>
                     <h2 className="font-bold text-2xl text-slate-900 uppercase tracking-tight">{t('bonDeLivraison.documentTitle')}</h2>

@@ -10,6 +10,12 @@ export type SubsidiaryCreationData = Pick<Subsidiary,
   swiftCode: string;
   taxCenter?: string;
   code?: string;
+  legalName?: string;
+  brandName?: string;
+  activityLine1?: string;
+  activityLine2?: string;
+  documentPhone?: string;
+  documentEmail?: string;
   taxRegime?: string;
   taxRate?: number;
   isHeadquarter?: boolean;

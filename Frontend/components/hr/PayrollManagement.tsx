@@ -1275,15 +1275,6 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({
     isOpen={!!viewingDetails}
     onClose={() => setViewingDetails(null)}
     record={viewingDetails}
-    company={{
-      name: subsidiary?.name,
-      address: subsidiary?.address,
-      city: '',
-      niu: subsidiary?.niu,
-      cnpsNumber: '',
-      phone: subsidiary?.phone,
-      email: subsidiary?.email,
-    }}
   />
 )}
 

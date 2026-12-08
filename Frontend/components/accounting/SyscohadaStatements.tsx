@@ -7,6 +7,7 @@ import SubsidiaryFilter from '../filters/SubsidiaryFilter';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import DocumentHeader from '../common/DocumentHeader';
+import DocumentFooter from '../common/DocumentFooter';
 import { printElementAsPdf } from '../../utils/pdfExporter';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -410,6 +411,7 @@ const SyscohadaStatements: React.FC<SyscohadaStatementsProps> = ({ fiscalPeriods
                 </table>
               </div>
             )}
+            <DocumentFooter showSignature={false} subsidiary={subsidiary} />
           </div>
         </div>
       )}

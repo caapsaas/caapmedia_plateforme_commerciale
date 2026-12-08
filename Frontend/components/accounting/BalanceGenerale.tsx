@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import SubsidiaryFilter from '../filters/SubsidiaryFilter';
 import DocumentHeader from '../common/DocumentHeader';
+import DocumentFooter from '../common/DocumentFooter';
 import { printElementAsPdf } from '../../utils/pdfExporter';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -244,6 +245,7 @@ const BalanceGenerale: React.FC<BalanceGeneraleProps> = ({ fiscalPeriods }) => {
                 </tfoot>
               )}
             </table>
+            <DocumentFooter showSignature={false} subsidiary={subsidiary} />
           </div>
         </div>
       )}

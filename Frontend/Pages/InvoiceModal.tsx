@@ -50,7 +50,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
         <div className="relative w-[210mm] p-8 bg-white text-sm mx-auto">
             <DocumentWatermark />
 
-            <DocumentHeader subsidiary={subsidiary} usePublicContact showFiscalInfo />
+            <DocumentHeader subsidiary={subsidiary} showFiscalInfo />
 
             <div className="flex justify-between items-stretch gap-8 mb-9 mt-4">
                 <div className="max-w-sm flex-1">

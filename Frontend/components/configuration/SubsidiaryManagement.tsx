@@ -28,6 +28,12 @@ type SubsidiaryForm = {
   taxRegime: string;
   code: string;
   rccm: string;
+  legalName: string;
+  brandName: string;
+  activityLine1: string;
+  activityLine2: string;
+  documentPhone: string;
+  documentEmail: string;
   bankName: string;
   accountNumber: string;
   swiftCode: string;
@@ -46,8 +52,15 @@ type SubsidiaryForm = {
   lateToleranceMinutes: number;
 };
 
+const LETTERHEAD_FIELDS = ['legalName', 'brandName', 'activityLine1', 'activityLine2', 'documentPhone', 'documentEmail'] as const;
+// Mêmes bornes que les DTO du backend (subsidiaries.controller.ts).
+const LETTERHEAD_MAX_LENGTH: Record<(typeof LETTERHEAD_FIELDS)[number], number> = {
+  legalName: 255, brandName: 120, activityLine1: 160, activityLine2: 160, documentPhone: 100, documentEmail: 255,
+};
+
 const EMPTY_FORM: SubsidiaryForm = {
   subsidiaryName: '', address: '', phone: '', email: '', niu: '', taxCenter: '', taxRegime: '', code: '', rccm: '',
+  legalName: '', brandName: '', activityLine1: '', activityLine2: '', documentPhone: '', documentEmail: '',
   bankName: '', accountNumber: '', swiftCode: '', shareCapital: 0, taxRate: 0.3,
   isHeadquarter: false,
   expenseBoxUnitLimit: 50000,
@@ -107,6 +120,7 @@ const SubsidiaryManagement: React.FC = () => {
       subsidiaryName: item.subsidiaryName || item.name || '', address: item.address || '',
       phone: item.phone || '', email: item.email || '', niu: item.niu || '',
       taxCenter: item.taxCenter || '', taxRegime: item.taxRegime || '', code: item.code || '', rccm: item.rccm || '',
+      legalName: item.legalName || '', brandName: item.brandName || '', activityLine1: item.activityLine1 || '', activityLine2: item.activityLine2 || '', documentPhone: item.documentPhone || '', documentEmail: item.documentEmail || '',
       bankName: item.bankName || item.bankDetails?.bankName || '', accountNumber: item.accountNumber || item.bankDetails?.accountNumber || '',
       swiftCode: item.swiftCode || item.bankDetails?.swift || '', shareCapital: Number(item.shareCapital || 0),
       taxRate: Number(item.taxRate ?? 0.3), isHeadquarter: !!item.isHeadquarter,
@@ -217,6 +231,23 @@ const SubsidiaryManagement: React.FC = () => {
                 ['subsidiaryName', 'Nom de la filiale', ''], ['email', 'Email', ''], ['phone', 'Téléphone', ''], ['address', 'Adresse', ''],
                 ['niu', t('subsidiaryCameroon.niu'), t('subsidiaryCameroon.niuPlaceholder')], ['rccm', 'RCCM', ''], ['bankName', 'Banque', ''], ['accountNumber', 'Compte bancaire', ''], ['swiftCode', 'Code SWIFT', ''],
               ] as const).map(([key, label, placeholder]) => <label key={key} className="text-sm font-medium text-slate-700">{label}<input required type={key === 'email' ? 'email' : 'text'} placeholder={placeholder || undefined} value={form[key]} onChange={(event) => setField(key, event.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" /> <span className="text-red-600 ml-1" aria-hidden="true">*</span></label>)}
+              <fieldset className="md:col-span-2 grid grid-cols-1 gap-4 rounded-lg border border-slate-200 p-4 md:grid-cols-2">
+                <legend className="px-1 text-sm font-semibold text-slate-800">{t('subsidiaryLetterhead.title')}</legend>
+                <p className="md:col-span-2 text-xs text-slate-500">{t('subsidiaryLetterhead.help')}</p>
+                {LETTERHEAD_FIELDS.map((key) => (
+                  <label key={key} className="text-sm font-medium text-slate-700">
+                    {t(`subsidiaryLetterhead.${key}`)}
+                    <input
+                      type={key === 'documentEmail' ? 'email' : 'text'}
+                      maxLength={LETTERHEAD_MAX_LENGTH[key]}
+                      placeholder={t(`subsidiaryLetterhead.${key}Placeholder`)}
+                      value={form[key]}
+                      onChange={(event) => setField(key, event.target.value)}
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                    />
+                  </label>
+                ))}
+              </fieldset>
               <label className="text-sm font-medium text-slate-700">
                 {t('taxConfig.subsidiaryCode')}
                 <input

@@ -47,7 +47,7 @@ const BonEntree: React.FC<BonEntreeProps> = ({ purchaseOrder, subsidiary, onClos
         <div className="relative w-[210mm] p-8 bg-white mx-auto">
             <DocumentWatermark />
 
-            <DocumentHeader subsidiary={subsidiary} usePublicContact />
+            <DocumentHeader subsidiary={subsidiary} />
 
             <div className="flex justify-between items-center gap-6 mb-8 mt-4 pb-4 border-b border-slate-200">
                 <div>

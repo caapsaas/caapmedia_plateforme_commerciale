@@ -1,33 +1,24 @@
 import React from 'react';
 import { PayrollRecord } from '../../types';
 import { useI18n } from '../../i18n';
-import { PrintHeader } from '../common/PrintHeader';
-import { PrintFooter } from '../common/PrintFooter';
+import { useAuth } from '../../context/AuthContext';
+import DocumentHeader from '../common/DocumentHeader';
+import DocumentFooter from '../common/DocumentFooter';
 import { exportElementToPdf, printElementAsPdf } from '../../utils/pdfUtils';
 
 interface PayrollDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   record: PayrollRecord | null;
-  company?: {
-    name?: string;
-    address?: string;
-    city?: string;
-    niu?: string;
-    cnpsNumber?: string;
-    phone?: string;
-    email?: string;
-    logo?: string;
-  };
 }
 
 const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
   isOpen,
   onClose,
   record,
-  company,
 }) => {
-  const { formatCurrency } = useI18n();
+  const { subsidiary } = useAuth();
+  const { t, formatCurrency } = useI18n();
 
   if (!isOpen || !record) return null;
 
@@ -60,14 +51,6 @@ const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
       grossSalary + cnpsEmployer + cfcEmployer + fne,
   );
 
-  const companyName = 'CaapMedia';
-  const companyAddress = company?.address || '';
-  const companyCity = company?.city || '';
-  const companyNiu = company?.niu || '—';
-  const companyCnps = company?.cnpsNumber || '—';
-  const companyPhone = company?.phone || '';
-  const companyEmail = company?.email || '';
-  const companyLogo = '/CaapMedia.png';
 
   const handlePrint = () => {
     printElementAsPdf(`payroll-${record.id}`, {
@@ -144,24 +127,17 @@ const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* ============================================================
-              ZONE IMPRIMABLE – Utilise PrintHeader réutilisable
+              ZONE IMPRIMABLE – en-tête et pied communs (DocumentHeader/Footer)
              ============================================================ */}
           <div className="print-area bg-white text-[11px] leading-tight text-black font-sans overflow-y-auto flex-1" id={`payroll-${record.id}`}>
 
             {/* EN-TÊTE STANDARDISÉ */}
             <div className="px-5 pt-5">
-              <PrintHeader
-                documentType="BULLETIN DE SALAIRE"
-                documentNumber={record.id ? record.id.slice(-6) : "N/A"}
-                period={period}
-                subsidiary={{
-                  name: "CaapMedia",
-                  address: companyAddress,
-                  phone: companyPhone,
-                  email: companyEmail
-                }}
-                companyLogo={companyLogo}
-              />
+              {subsidiary && <DocumentHeader subsidiary={subsidiary} />}
+              <div className="mb-3 flex items-baseline justify-between">
+                <h1 className="text-xl font-bold uppercase tracking-wide">{t('payrollPrint.title')}</h1>
+                <p className="text-sm text-gray-700">{t('payrollPrint.period', { period })}</p>
+              </div>
             </div>
 
             {/* INFORMATIONS SALARIÉ */}
@@ -533,12 +509,8 @@ const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
 
             {/* PIED DE PAGE STANDARDISÉ */}
             <div className="px-5 pb-4">
-              <PrintFooter
-                documentType="Bulletin de paie"
-                generatedDate={paymentDate !== '—' ? paymentDate : new Date()}
-                showLegalText={true}
-                customText="Conservez ce bulletin sans limitation de durée."
-              />
+              <p className="text-[9px] italic text-gray-500">{t('payrollPrint.keepNotice')}</p>
+              {subsidiary && <DocumentFooter showSignature={false} subsidiary={subsidiary} />}
             </div>
           </div>
 

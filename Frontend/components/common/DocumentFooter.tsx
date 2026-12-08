@@ -1,16 +1,15 @@
 import React from 'react';
 import { Subsidiary } from '../../types';
+import { LetterheadSubsidiary, letterheadOf } from './letterhead';
 
 interface DocumentFooterProps {
     message?: string;
     showSignature?: boolean;
     customText?: string;
-    // Quand fournie, affiche la barre d'informations légales de la filiale
-    // (RCCM/NIU, coordonnées bancaires) en bas de page — calqué sur
-    // Frontend_GMO/components/bons/FooterGMO.tsx (bande colorée en pied de
-    // document), en version atténuée/claire plutôt que le bloc vert saturé
-    // de gmo, pour rester dans l'identité "light" de caapmedia.
-    subsidiary?: Pick<Subsidiary, 'bankDetails' | 'rccm' | 'niu'>;
+    // Quand fournie, affiche le pied de page commun à tous les documents
+    // (RCCM, banque, puis raison sociale · marque · NIU), pendant de
+    // DocumentHeader et des PDF serveur (backend/src/common/pdf/letterhead.ts).
+    subsidiary?: LetterheadSubsidiary & Partial<Pick<Subsidiary, 'bankDetails'>>;
 }
 
 const DocumentFooter: React.FC<DocumentFooterProps> = ({
@@ -19,8 +18,7 @@ const DocumentFooter: React.FC<DocumentFooterProps> = ({
     customText = 'CaapMedia Plateforme Commerciale',
     subsidiary,
 }) => {
-    const hasBankDetails = !!subsidiary?.bankDetails?.bankName;
-    const hasFiscalInfo = !!(subsidiary?.rccm || subsidiary?.niu);
+    const bank = subsidiary?.bankDetails;
 
     return (
         <div className="mt-8">
@@ -39,26 +37,32 @@ const DocumentFooter: React.FC<DocumentFooterProps> = ({
                 </>
             )}
 
-            {subsidiary && (hasFiscalInfo || hasBankDetails) && (
-                // -mx-8 -mb-8 : bord à bord avec la page (compense le p-8 du
-                // conteneur document, standard sur les 6 documents) — pas de
-                // marge/espace flottant, comme la bande de FooterGMO chez gmo.
-                <div className="mt-6 -mx-8 -mb-8 border-t border-slate-200 bg-white px-8 py-3 text-center text-[10px] text-slate-500 leading-relaxed">
-                    {hasFiscalInfo && (
-                        <p>
-                            {subsidiary.rccm && <>RCCM : {subsidiary.rccm}</>}
-                            {subsidiary.rccm && subsidiary.niu && ' — '}
-                            {subsidiary.niu && <>NIU : {subsidiary.niu}</>}
-                        </p>
-                    )}
-                    {hasBankDetails && (
-                        <p>
-                            Compte bancaire : {subsidiary.bankDetails!.bankName}
-                            {subsidiary.bankDetails!.accountNumber && ` — ${subsidiary.bankDetails!.accountNumber}`}
-                        </p>
-                    )}
-                </div>
-            )}
+            {subsidiary && <LegalBand subsidiary={subsidiary} bank={bank} />}
+        </div>
+    );
+};
+
+const LegalBand: React.FC<{
+    subsidiary: LetterheadSubsidiary;
+    bank?: Subsidiary['bankDetails'];
+}> = ({ subsidiary, bank }) => {
+    const letterhead = letterheadOf(subsidiary);
+    const identity = [letterhead.legalName, letterhead.brandName, letterhead.niu && `NIU ${letterhead.niu}`]
+        .filter(Boolean)
+        .join('  ·  ');
+    const legal = [
+        letterhead.rccm && `RCCM : ${letterhead.rccm}`,
+        bank?.bankName && [bank.bankName, bank.accountNumber].filter(Boolean).join(' — '),
+    ]
+        .filter(Boolean)
+        .join('  |  ');
+    return (
+        // -mx-8 -mb-8 : bord à bord avec la page (compense le p-8 du conteneur document).
+        <div className="mt-6 -mx-8 -mb-8 px-8 pb-3">
+            <div className="border-t-2 border-[#aeca30] pt-2 text-center text-[10px] leading-relaxed text-slate-500">
+                {legal && <p>{legal}</p>}
+                <p>{identity}</p>
+            </div>
         </div>
     );
 };

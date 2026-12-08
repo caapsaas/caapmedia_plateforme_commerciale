@@ -14,6 +14,7 @@ import AsyncButton from '../ui/AsyncButton';
 import { ErpSelect } from '../ui/ErpSelect';
 import ConfirmationModal from '../common/ConfirmationModal';
 import DocumentHeader from '../common/DocumentHeader';
+import DocumentFooter from '../common/DocumentFooter';
 import { printElementAsPdf } from '../../utils/pdfExporter';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -436,6 +437,7 @@ const ChartOfAccounts: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            <DocumentFooter showSignature={false} subsidiary={subsidiary} />
           </div>
         </div>
       )}

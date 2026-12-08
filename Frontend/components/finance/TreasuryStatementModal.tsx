@@ -199,7 +199,7 @@ const TreasuryStatementModal: React.FC<TreasuryStatementModalProps> = ({ isOpen,
                   </tfoot>
                 </table>
 
-                <DocumentFooter message={t('treasury.statement.footerMessage')} />
+                <DocumentFooter message={t('treasury.statement.footerMessage')} subsidiary={subsidiary} />
               </div>
             </div>
           </>

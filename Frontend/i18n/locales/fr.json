@@ -3443,10 +3443,28 @@
       "CANCELLED": "Annulé"
     }
   },
+  "subsidiaryLetterhead": {
+    "title": "En-tête des documents",
+    "help": "Repris sur tous les documents imprimés (proforma, facture, reçu, bulletin de paie…). Laissez vide pour utiliser le nom, le téléphone et l'email de la filiale.",
+    "legalName": "Raison sociale",
+    "legalNamePlaceholder": "CAAP-GROUPE SARL",
+    "brandName": "Marque",
+    "brandNamePlaceholder": "CaapMedia",
+    "activityLine1": "Activité (ligne 1)",
+    "activityLine1Placeholder": "Imprimerie, conception et sérigraphie",
+    "activityLine2": "Activité (ligne 2)",
+    "activityLine2Placeholder": "Communication et impression sur tous supports",
+    "documentPhone": "Téléphone affiché",
+    "documentPhonePlaceholder": "+237 6xx xx xx xx",
+    "documentEmail": "Email affiché",
+    "documentEmailPlaceholder": "contact@exemple.com"
+  },
+  "payrollPrint": {
+    "title": "Bulletin de salaire",
+    "period": "Période : {{period}}",
+    "keepNotice": "Conservez ce bulletin sans limitation de durée."
+  },
   "documentHeader": {
-    "printServices": "Imprimerie - Conception - Sérigraphie",
-    "otherServices": "Prestation de services divers",
-    "tagline": "Communication et impression sur tous supports",
     "phone": "Tél.",
     "email": "E-mail"
   },
