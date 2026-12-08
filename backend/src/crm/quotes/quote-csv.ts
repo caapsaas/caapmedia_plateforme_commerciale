@@ -3,7 +3,7 @@ import { QuoteForDocument, lineQuantityLabel } from './quote-pdf.service';
 
 // Point-virgule et BOM UTF-8 : Excel en français ouvre le fichier directement.
 const SEPARATOR = ';';
-const BOM = 'FEFF';
+const BOM = '﻿';
 const FORMULA_START = /^[=+\-@\t\r]/;
 const KIND_LABELS: Record<CostPostKind, string> = {
   MATERIAL: 'Matière',
