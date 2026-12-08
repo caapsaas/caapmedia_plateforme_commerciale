@@ -53,8 +53,23 @@ function setup() {
     contact: { count: jest.fn().mockResolvedValue(1) },
     lead: { count: jest.fn().mockResolvedValue(1) },
     opportunity: { count: jest.fn().mockResolvedValue(1) },
-    quoteRequest: { count: jest.fn().mockResolvedValue(1) },
-    quote: { findFirst: jest.fn() },
+    quoteRequest: {
+      count: jest.fn().mockResolvedValue(1),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    quote: {
+      findFirst: jest.fn(),
+      create: jest.fn(({ data }: { data: object }) => Promise.resolve(data)),
+    },
+    subsidiary: {
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ code: 'DOU', subsidiaryName: 'Douala' }),
+    },
+    recordSequence: {
+      upsert: jest.fn().mockResolvedValue({ lastSequence: 1 }),
+    },
+    $transaction: jest.fn((run: (tx: unknown) => unknown) => run(prisma)),
   };
   const client = prisma as unknown as PrismaService;
   const calculator = new QuoteCalculatorService(client);
@@ -139,6 +154,15 @@ describe('QuotesService', () => {
     ).rejects.toThrow('Client ou demande introuvable.');
     expect(prisma.contact.count).toHaveBeenCalledWith({
       where: { id: 'CTC-KRIBI', subsidiaryId: SUBSIDIARY },
+    });
+  });
+
+  it('marks the shop request as quoted when a quote prices it', async () => {
+    const { prisma, service } = setup();
+    await service.create(input({ quoteRequestId: 'QR-1' }), USER);
+    expect(prisma.quoteRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'QR-1', status: { in: ['NEW', 'IN_PROGRESS'] } },
+      data: { status: 'QUOTED' },
     });
   });
 

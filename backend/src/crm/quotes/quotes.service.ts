@@ -47,6 +47,10 @@ export interface ConvertedQuoteInput {
   dto: QuoteInputDto;
 }
 
+// Statuts texte de QuoteRequest (pas d'enum en base), mêmes valeurs que le CRM.
+const OPEN_REQUEST_STATUSES = ['NEW', 'IN_PROGRESS'];
+const QUOTED_REQUEST_STATUS = 'QUOTED';
+
 const EDITABLE: QuoteStatus[] = [QuoteStatus.DRAFT];
 const CANCELLABLE: QuoteStatus[] = [QuoteStatus.DRAFT, QuoteStatus.VALIDATED];
 
@@ -111,6 +115,16 @@ export class QuotesService {
     const calc = await this.checkedCalculation(dto, subsidiaryId);
     const quote = await this.prisma.$transaction(async (tx) => {
       const quoteNumber = await this.nextNumber(tx, subsidiaryId);
+      if (dto.quoteRequestId) {
+        // La demande boutique est traitée dès qu'un devis la chiffre.
+        await tx.quoteRequest.updateMany({
+          where: {
+            id: dto.quoteRequestId,
+            status: { in: OPEN_REQUEST_STATUSES },
+          },
+          data: { status: QUOTED_REQUEST_STATUS },
+        });
+      }
       return tx.quote.create({
         data: {
           id: generateId(ID_PREFIXES.QUOTE),

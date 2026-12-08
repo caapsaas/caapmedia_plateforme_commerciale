@@ -7,6 +7,7 @@ import {
     getQuoteRequests,
     updateQuoteRequestStatus,
     QuoteRequest,
+    QuoteRequestItemPayload,
 } from '../../services/apiCrm/apiCrm';
 import { ProformaItem } from '../../services/apiCrm/apiProformas';
 import { getImageUrl } from '../../utils/imageUtils';
@@ -20,7 +21,8 @@ import EmptyState from '../ui/EmptyState';
 import Pagination from '../common/Pagination';
 import ExcelImportButton from './ExcelImportButton';
 import CreateProformaModal, { ProformaOriginType } from './CreateProformaModal';
-import { ExternalLink, FileText, Inbox } from 'lucide-react';
+import QuoteSheet, { QuotePrefill } from './QuoteSheet';
+import { Calculator, ExternalLink, FileText, Inbox } from 'lucide-react';
 
 const LEADS_PAGE_SIZE = 10;
 
@@ -94,6 +96,27 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
             updateQuoteRequestStatus(id, status),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['quote-requests'] }),
     });
+
+    const [quoteFromRequest, setQuoteFromRequest] = useState<QuotePrefill | null>(null);
+
+    // Un devis chiffre un seul service : un par article demandé.
+    const openQuoteFromRequest = (req: QuoteRequest, item: QuoteRequestItemPayload) =>
+        setQuoteFromRequest({
+            input: {
+                quoteRequestId: req.id,
+                contactId: req.contactId ?? undefined,
+                leadId: req.contact ? undefined : req.leadId ?? undefined,
+                clientName: req.contact?.contactName ?? req.requesterName,
+                clientCompany: req.contact?.company || req.requesterCompany || undefined,
+                clientEmail: req.contact?.email ?? req.requesterEmail,
+                clientPhone: req.contact?.phone ?? req.requesterPhone ?? undefined,
+                serviceItemId: item.productId,
+                specValues: item.specValues ?? undefined,
+                quantity: item.quantity,
+                notes: [req.notes, item.notes].filter(Boolean).join('\n') || undefined,
+            },
+            service: item.product ? { id: item.product.id, name: item.product.name } : undefined,
+        });
 
     const openProformaFromQuote = (req: QuoteRequest) => {
         const items: ProformaItem[] = req.items.map((item) => {
@@ -378,6 +401,17 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                                                             </span>
                                                         )}
                                                     </div>
+                                                    <div className="flex items-center gap-3">
+                                                    {!readOnly && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openQuoteFromRequest(req, item)}
+                                                            className="inline-flex items-center gap-1 font-medium text-slate-700 hover:underline"
+                                                        >
+                                                            <Calculator className="h-3 w-3" />
+                                                            <span>{t('crm.quoteRequests.createQuote')}</span>
+                                                        </button>
+                                                    )}
                                                     {item.designFileUrl && (
                                                         <a
                                                             href={getImageUrl(item.designFileUrl)}
@@ -389,6 +423,7 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                                                             <span>{item.designFileName || t('crm.quoteRequests.viewFile')}</span>
                                                         </a>
                                                     )}
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>
@@ -510,6 +545,16 @@ const LeadsManagement: React.FC<LeadsManagementProps> = ({
                     onClose={() => setProformaLead(null)}
                     initialOriginType="lead"
                     initialLead={proformaLead}
+                />
+            )}
+            {quoteFromRequest && (
+                <QuoteSheet
+                    quoteId={null}
+                    prefill={quoteFromRequest}
+                    onClose={() => {
+                        setQuoteFromRequest(null);
+                        void queryClient.invalidateQueries({ queryKey: ['quote-requests'] });
+                    }}
                 />
             )}
             {quotePrefill && (

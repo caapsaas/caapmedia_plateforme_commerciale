@@ -2053,7 +2053,8 @@
       "empty": "Aucune demande de devis en ligne pour le moment.",
       "createProforma": "Créer Proforma",
       "markInProgress": "Prendre en charge",
-      "viewFile": "Voir la maquette"
+      "viewFile": "Voir la maquette",
+      "createQuote": "Créer un devis"
     },
     "accounts": {
       "title": "Gestion des Comptes",

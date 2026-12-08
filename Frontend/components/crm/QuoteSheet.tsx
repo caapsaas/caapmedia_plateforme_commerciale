@@ -27,8 +27,15 @@ import {
     validateQuote,
 } from '../../services/apiCrm/apiQuotes';
 
+/** Saisies initiales d'un nouveau devis (ex. demande de devis boutique). */
+export interface QuotePrefill {
+    input: Partial<QuoteInput>;
+    service?: { id: string; name: string };
+}
+
 interface QuoteSheetProps {
     quoteId: string | null;
+    prefill?: QuotePrefill;
     onClose: () => void;
 }
 
@@ -85,12 +92,12 @@ const cleanInput = (input: QuoteInput): QuoteInput => ({
 });
 
 /** Fiche de devis : client, service, quantité, postes de coût, marge et prix. */
-const QuoteSheet: React.FC<QuoteSheetProps> = ({ quoteId, onClose }) => {
+const QuoteSheet: React.FC<QuoteSheetProps> = ({ quoteId, prefill, onClose }) => {
     const { t } = useI18n();
     const toast = useToast();
     const queryClient = useQueryClient();
     const [currentId, setCurrentId] = useState(quoteId);
-    const [form, setForm] = useState<QuoteInput>(EMPTY);
+    const [form, setForm] = useState<QuoteInput>({ ...EMPTY, ...prefill?.input });
     const [contact, setContact] = useState<Contact | null>(null);
     const [service, setService] = useState<Product | null>(null);
     const set = (patch: Partial<QuoteInput>) => setForm((prev) => ({ ...prev, ...patch }));
@@ -176,7 +183,7 @@ const QuoteSheet: React.FC<QuoteSheetProps> = ({ quoteId, onClose }) => {
                             placeholder={t('quotes.servicePlaceholder')}
                             disabled={readOnly}
                             value={form.serviceItemId || undefined}
-                            defaultOptions={service ? [service] : saved.data ? [{ ...saved.data.serviceItem } as Product] : []}
+                            defaultOptions={service ? [service] : saved.data ? [{ ...saved.data.serviceItem } as Product] : prefill?.service ? [prefill.service as Product] : []}
                             getOptionLabel={(p) => p.name}
                             getOptionValue={(p) => p.id}
                             fetcher={(p) => getProductsPaginated(p)}

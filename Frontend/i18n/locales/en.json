@@ -2053,7 +2053,8 @@
       "empty": "No online quote requests yet.",
       "createProforma": "Create Proforma",
       "markInProgress": "Take over",
-      "viewFile": "View artwork"
+      "viewFile": "View artwork",
+      "createQuote": "Create a quote"
     },
     "accounts": {
       "title": "Account Management",
