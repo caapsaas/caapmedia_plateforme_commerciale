@@ -30,6 +30,7 @@ import BankManagement from '../components/configuration/BankManagement';
 import EquipmentCostManagement from '../components/configuration/EquipmentCostManagement';
 import Equipements from './Equipements';
 import CommercialParamsManagement from '../components/configuration/CommercialParamsManagement';
+import CostPostManagement from '../components/configuration/CostPostManagement';
 import ProductionWorkflowManagement from '../components/configuration/ProductionWorkflowManagement';
 import PayrollScaleManagement from '../components/configuration/PayrollScaleManagement';
 import SubsidiaryManagement from '../components/configuration/SubsidiaryManagement';
@@ -54,6 +55,7 @@ type ConfigView =
   | 'equipment'
   | 'equipmentCosts'
   | 'commercialParams'
+  | 'costPosts'
   | 'productionWorkflows'
   | 'subsidiaries';
 
@@ -72,6 +74,9 @@ const Configuration: React.FC = () => {
     UserRole.FINANCIAL_DIRECTOR,
   ];
   const canManageEquipment = !!user && equipmentRoles.includes(user.activeRole ?? user.userRole);
+
+  // Mêmes rôles que l'écriture côté API (production/cost-posts).
+  const canManageCostPosts = isSuperAdmin || user?.activeRole === UserRole.ADMIN;
 
   const canManageWorkflows =
     isSuperAdmin ||
@@ -191,6 +196,16 @@ const Configuration: React.FC = () => {
             },
           ]
         : []),
+      ...(canManageCostPosts
+        ? [
+            {
+              value: 'costPosts' as ConfigView,
+              label: t('costPosts.title'),
+              icon: <Layers className="h-4 w-4" />,
+              subtitle: t('costPosts.subtitle'),
+            },
+          ]
+        : []),
       ...(canManageWorkflows
         ? [
             {
@@ -258,6 +273,8 @@ const Configuration: React.FC = () => {
         return <EquipmentCostManagement />;
       case 'commercialParams':
         return <CommercialParamsManagement />;
+      case 'costPosts':
+        return <CostPostManagement />;
       case 'productionWorkflows':
         return canManageWorkflows ? <ProductionWorkflowManagement /> : null;
       case 'subsidiaries':

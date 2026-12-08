@@ -3443,6 +3443,57 @@
       "CANCELLED": "Annulé"
     }
   },
+  "costPosts": {
+    "title": "Postes de coût",
+    "subtitle": "Lignes de calcul des devis et tarifs de la filiale.",
+    "intro": "Liste libre des postes utilisés pour chiffrer un devis. Le catalogue est commun au groupe ; le tarif saisi ici vaut pour la filiale active. Matières et machines prennent leur prix dans le stock et les coûts machines.",
+    "add": "Nouveau poste",
+    "showInactive": "Afficher les postes désactivés",
+    "empty": "Aucun poste de coût pour l'instant.",
+    "loadError": "Impossible de charger les postes de coût.",
+    "saveError": "Enregistrement impossible.",
+    "saved": "Poste enregistré",
+    "order": "Ordre",
+    "label": "Libellé",
+    "kind": "Type",
+    "subsidiaryPrice": "Prix (filiale active)",
+    "active": "Actif",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "confirmDelete": "Supprimer le poste « {{label}} » ?",
+    "ratePlaceholder": "Tarif",
+    "rateFor": "Tarif de {{label}}",
+    "noReference": "Non renseigné",
+    "createTitle": "Nouveau poste de coût",
+    "editTitle": "Modifier le poste",
+    "formHelp": "Le type indique d'où vient le prix du poste dans un devis.",
+    "material": "Matière proposée par défaut",
+    "materialNone": "Aucune (choisie sur le devis)",
+    "machine": "Machine",
+    "machinePlaceholder": "Choisir une machine",
+    "unitLabel": "Unité",
+    "unitLabelPlaceholder": "plaque, couleur…",
+    "code": "Code (facultatif)",
+    "codePlaceholder": "ex. PLQ",
+    "kinds": {
+      "MATERIAL": "Matière",
+      "PER_PIECE": "Par pièce",
+      "PER_UNIT": "Par unité",
+      "FLAT": "Forfait",
+      "MACHINE": "Machine"
+    },
+    "kindHelp": {
+      "MATERIAL": "Prix = coût moyen de l'article en stock",
+      "PER_PIECE": "Tarif × nombre de pièces",
+      "PER_UNIT": "Tarif × quantité d'une unité (plaques, couleurs…)",
+      "FLAT": "Montant fixe",
+      "MACHINE": "Taux horaire de la machine × temps"
+    },
+    "referenceHelp": {
+      "MATERIAL": "Coût moyen en stock de la filiale active",
+      "MACHINE": "Taux horaire défini dans Coûts machines"
+    }
+  },
   "subsidiaryLetterhead": {
     "title": "En-tête des documents",
     "help": "Repris sur tous les documents imprimés (proforma, facture, reçu, bulletin de paie…). Laissez vide pour utiliser le nom, le téléphone et l'email de la filiale.",

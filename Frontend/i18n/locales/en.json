@@ -3443,6 +3443,57 @@
       "CANCELLED": "Cancelled"
     }
   },
+  "costPosts": {
+    "title": "Cost posts",
+    "subtitle": "Quote cost lines and subsidiary rates.",
+    "intro": "Free list of the posts used to price a quote. The catalogue is shared by the group; the rate entered here applies to the active subsidiary. Materials and machines take their price from stock and machine costs.",
+    "add": "New post",
+    "showInactive": "Show disabled posts",
+    "empty": "No cost post yet.",
+    "loadError": "Unable to load cost posts.",
+    "saveError": "Unable to save.",
+    "saved": "Post saved",
+    "order": "Order",
+    "label": "Label",
+    "kind": "Type",
+    "subsidiaryPrice": "Price (active subsidiary)",
+    "active": "Active",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "confirmDelete": "Delete the post \"{{label}}\"?",
+    "ratePlaceholder": "Rate",
+    "rateFor": "Rate of {{label}}",
+    "noReference": "Not set",
+    "createTitle": "New cost post",
+    "editTitle": "Edit post",
+    "formHelp": "The type says where the post's price comes from in a quote.",
+    "material": "Default material",
+    "materialNone": "None (chosen on the quote)",
+    "machine": "Machine",
+    "machinePlaceholder": "Choose a machine",
+    "unitLabel": "Unit",
+    "unitLabelPlaceholder": "plate, colour…",
+    "code": "Code (optional)",
+    "codePlaceholder": "e.g. PLT",
+    "kinds": {
+      "MATERIAL": "Material",
+      "PER_PIECE": "Per piece",
+      "PER_UNIT": "Per unit",
+      "FLAT": "Flat fee",
+      "MACHINE": "Machine"
+    },
+    "kindHelp": {
+      "MATERIAL": "Price = average stock cost of the article",
+      "PER_PIECE": "Rate × number of pieces",
+      "PER_UNIT": "Rate × quantity of a unit (plates, colours…)",
+      "FLAT": "Fixed amount",
+      "MACHINE": "Machine hourly rate × time"
+    },
+    "referenceHelp": {
+      "MATERIAL": "Average stock cost in the active subsidiary",
+      "MACHINE": "Hourly rate set in Machine costs"
+    }
+  },
   "subsidiaryLetterhead": {
     "title": "Document letterhead",
     "help": "Printed on every document (proforma, invoice, receipt, payslip…). Leave blank to use the subsidiary name, phone and email.",
