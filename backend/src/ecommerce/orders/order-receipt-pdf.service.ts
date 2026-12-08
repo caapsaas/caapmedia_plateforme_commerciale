@@ -1,15 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
+import {
+  drawDocumentTitleBlock,
+  drawLetterhead,
+  drawLetterheadFooters,
+  LETTERHEAD_FOOTER_SPACE,
+  letterheadFrom,
+  type LetterheadSource,
+} from '../../common/pdf/letterhead';
 import { amountInWords } from '../../crm/proformas/proforma-amount-in-words';
 import { money } from '../../crm/proformas/proforma-pdf.service';
 
 const MARGIN = 48;
-const LOGO = join(__dirname, '../../crm/proformas/assets/CaapMedia.png');
 const INK = '#0F172A';
 const MUTED = '#475569';
-const BORDER = '#CBD5E1';
 
 export type OrderReceiptKind = 'ACOMPTE' | 'PARTIEL' | 'SOLDE';
 
@@ -39,12 +43,7 @@ export interface OrderReceiptPdfInput {
   customerName: string;
   customerPhone?: string | null;
   customerEmail?: string | null;
-  subsidiary: {
-    subsidiaryName: string;
-    address: string;
-    phone: string;
-    email: string;
-    niu: string;
+  subsidiary: LetterheadSource & {
     rccm: string;
     taxCenter?: string | null;
   };
@@ -65,7 +64,13 @@ export class OrderReceiptPdfService {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
-        margins: { top: MARGIN, left: MARGIN, right: MARGIN, bottom: 56 },
+        margins: {
+          top: MARGIN,
+          left: MARGIN,
+          right: MARGIN,
+          bottom: LETTERHEAD_FOOTER_SPACE,
+        },
+        bufferPages: true,
         info: { Title: `Reçu ${data.receipt.receiptNumber}` },
       });
       const chunks: Buffer[] = [];
@@ -83,96 +88,27 @@ export class OrderReceiptPdfService {
           { timeZone: 'Africa/Douala' },
         );
 
-        // Header
-        if (existsSync(LOGO)) {
-          doc.image(LOGO, MARGIN, MARGIN, { fit: [56, 56] });
-        }
-        doc
-          .fillColor(INK)
-          .font('Helvetica-Bold')
-          .fontSize(16)
-          .text(KIND_LABELS[receipt.receiptKind], rightX, MARGIN, {
-            width: half,
-            align: 'right',
-          });
-        doc
-          .fontSize(11)
-          .fillColor('#365314')
-          .text(receipt.receiptNumber, rightX, doc.y + 2, {
-            width: half,
-            align: 'right',
-          });
-        doc
-          .font('Helvetica')
-          .fontSize(9)
-          .fillColor(MUTED)
-          .text(`Date : ${txDate}`, rightX, doc.y + 3, {
-            width: half,
-            align: 'right',
-          })
-          .text(`Commande : ${clean(receipt.orderId)}`, rightX, doc.y + 1, {
-            width: half,
-            align: 'right',
-          })
-          .text(
-            `Versement n° ${receipt.installmentIndex} / ${receipt.totalInstallments}`,
-            rightX,
-            doc.y + 1,
-            { width: half, align: 'right' },
-          );
-
-        // Subsidiary block
-        let leftY = MARGIN + 64;
-        doc
-          .fillColor(INK)
-          .font('Helvetica-Bold')
-          .fontSize(11)
-          .text(clean(subsidiary.subsidiaryName), MARGIN, leftY, {
-            width: half,
-          });
-        leftY = doc.y + 2;
-        doc.font('Helvetica').fontSize(8.5).fillColor(MUTED);
-        const subLines = [
-          subsidiary.address,
-          `Tél : ${subsidiary.phone} · ${subsidiary.email}`,
-          `NIU : ${subsidiary.niu} · RCCM : ${subsidiary.rccm}`,
-          subsidiary.taxCenter
-            ? `Centre des Impôts : ${subsidiary.taxCenter}`
-            : null,
-        ].filter(Boolean);
-        for (const line of subLines) {
-          doc.text(clean(line), MARGIN, leftY, { width: half });
-          leftY = doc.y + 1;
-        }
-
-        // Client block
-        const boxTop = Math.max(leftY + 16, 175);
-        doc
-          .roundedRect(MARGIN, boxTop, width, 64, 6)
-          .fillAndStroke('#F8FAFC', BORDER);
-        doc
-          .fillColor(MUTED)
-          .font('Helvetica-Bold')
-          .fontSize(8)
-          .text('REÇU DE (CLIENT)', MARGIN + 14, boxTop + 10);
-        doc
-          .fillColor(INK)
-          .font('Helvetica-Bold')
-          .fontSize(11)
-          .text(clean(data.customerName), MARGIN + 14, boxTop + 23);
-        const clientMeta = [data.customerPhone, data.customerEmail]
-          .filter(Boolean)
-          .join(' · ');
-        if (clientMeta) {
-          doc
-            .fillColor(MUTED)
-            .font('Helvetica')
-            .fontSize(9)
-            .text(clean(clientMeta), MARGIN + 14, boxTop + 40);
-        }
+        const letterhead = letterheadFrom(subsidiary);
+        drawLetterhead(doc, letterhead, MARGIN);
+        drawDocumentTitleBlock(
+          doc,
+          {
+            recipientLabel: 'REÇU DE',
+            recipientName: data.customerName,
+            recipientLines: [data.customerPhone, data.customerEmail],
+            title: KIND_LABELS[receipt.receiptKind],
+            number: receipt.receiptNumber,
+            metaLines: [
+              `Date : ${txDate}`,
+              `Commande : ${receipt.orderId}`,
+              `Versement n° ${receipt.installmentIndex} / ${receipt.totalInstallments}`,
+            ],
+          },
+          MARGIN,
+        );
 
         // Payment details box
-        const payTop = boxTop + 80;
+        const payTop = doc.y;
         doc
           .roundedRect(MARGIN, payTop, width, 92, 6)
           .fillAndStroke('#F7FEE7', '#BEF264');
@@ -185,13 +121,13 @@ export class OrderReceiptPdfService {
           .fillColor(INK)
           .font('Helvetica-Bold')
           .fontSize(20)
-          .text(`${money(receipt.amount)} FCFA`, MARGIN + 16, payTop + 28);
+          .text(`${money(receipt.amount)}`, MARGIN + 16, payTop + 28);
         doc
           .fillColor(MUTED)
           .font('Helvetica-Oblique')
           .fontSize(9)
           .text(
-            `Arrêté le présent reçu à la somme de : ${amountInWords(Math.round(receipt.amount))} francs CFA.`,
+            `Arrêté le présent reçu à la somme de : ${amountInWords(Math.round(receipt.amount))}.`,
             MARGIN + 16,
             payTop + 56,
             { width: width - 32 },
@@ -220,26 +156,17 @@ export class OrderReceiptPdfService {
           ],
           ['Référence opération', clean(receipt.reference) || '—'],
           ['Caissier / Opérateur', clean(receipt.cashierName) || '—'],
-          [
-            'Net à payer de la commande',
-            `${money(receipt.orderNetToPay)} FCFA`,
-          ],
-          [
-            'Déjà réglé avant ce versement',
-            `${money(receipt.previousPaid)} FCFA`,
-          ],
+          ['Net à payer de la commande', money(receipt.orderNetToPay)],
+          ['Déjà réglé avant ce versement', money(receipt.previousPaid)],
           [
             `Présent versement (${receipt.installmentIndex}/${receipt.totalInstallments})`,
-            `${money(receipt.amount)} FCFA`,
+            money(receipt.amount),
             true,
           ],
-          [
-            'Total cumulé réglé à date',
-            `${money(receipt.cumulativePaid)} FCFA`,
-          ],
+          ['Total cumulé réglé à date', money(receipt.cumulativePaid)],
           [
             'Reste à payer sur la commande',
-            `${money(receipt.remainingAfter)} FCFA`,
+            money(receipt.remainingAfter),
             true,
           ],
         ];
@@ -276,17 +203,16 @@ export class OrderReceiptPdfService {
             align: 'right',
           });
 
-        doc
-          .fillColor(MUTED)
-          .font('Helvetica')
-          .fontSize(8)
-          .text(
-            'Document justificatif officiel généré automatiquement par CaapMedia ERP — Devise : FCFA (XAF).',
-            MARGIN,
-            doc.page.height - 42,
-            { width, align: 'center' },
-          );
-
+        drawLetterheadFooters(doc, letterhead, MARGIN, () => [
+          [
+            `RCCM : ${subsidiary.rccm}`,
+            subsidiary.taxCenter &&
+              `Centre des impôts : ${subsidiary.taxCenter}`,
+            'Devise : FCFA (XAF)',
+          ]
+            .filter(Boolean)
+            .join(' | '),
+        ]);
         doc.end();
       } catch (err) {
         reject(err as Error);

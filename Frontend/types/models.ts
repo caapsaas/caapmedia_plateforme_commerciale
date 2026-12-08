@@ -157,6 +157,13 @@ export interface Subsidiary {
   code?: string | null; // Code des numéros de facture
   taxRegime?: string; // Réel / Simplifié
   rccm: string; // Registre du Commerce et du Crédit Mobilier
+  // En-tête des documents imprimés ; vides, on retombe sur nom/téléphone/email.
+  legalName?: string | null;
+  brandName?: string | null;
+  activityLine1?: string | null;
+  activityLine2?: string | null;
+  documentPhone?: string | null;
+  documentEmail?: string | null;
   bankDetails?: { // Rendu optionnel pour correspondre au schéma
     bankName: string;
     accountNumber: string;

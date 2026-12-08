@@ -58,7 +58,7 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
         <div className="min-h-0 overflow-auto bg-slate-100 p-3 sm:p-5">
           <div className="relative mx-auto w-[210mm] bg-white p-8">
             <DocumentWatermark />
-            {subsidiary && <DocumentHeader subsidiary={subsidiary} usePublicContact />}
+            {subsidiary && <DocumentHeader subsidiary={subsidiary} />}
 
             <div className="flex justify-between items-start mb-8">
               <div>

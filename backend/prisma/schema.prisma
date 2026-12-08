@@ -16,6 +16,14 @@ model Subsidiary {
   email          String  @unique @map("email") @db.VarChar(255)
   niu            String  @map("niu") @db.VarChar(255)
   rccm           String  @map("rccm") @db.VarChar(255)
+  // En-tête et pied de page de tous les documents imprimés. Vides : repli sur
+  // subsidiaryName, phone et email.
+  legalName      String? @map("legal_name") @db.VarChar(255)
+  brandName      String? @map("brand_name") @db.VarChar(120)
+  activityLine1  String? @map("activity_line_1") @db.VarChar(160)
+  activityLine2  String? @map("activity_line_2") @db.VarChar(160)
+  documentPhone  String? @map("document_phone") @db.VarChar(100)
+  documentEmail  String? @map("document_email") @db.VarChar(255)
   taxCenter      String? @map("tax_center") @db.VarChar(150)
   taxRegime      String? @map("tax_regime") @db.VarChar(100)
   bankName       String  @map("bank_name") @db.VarChar(255)

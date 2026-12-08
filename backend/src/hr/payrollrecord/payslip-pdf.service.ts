@@ -1,19 +1,22 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
+import {
+  cleanPdfText,
+  drawLetterhead,
+  drawLetterheadFooters,
+  LETTERHEAD_FOOTER_SPACE,
+  letterheadFrom,
+} from '../../common/pdf/letterhead';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { amountInWords } from '../../crm/proformas/proforma-amount-in-words';
 import { money } from '../../crm/proformas/proforma-pdf.service';
 
 const MARGIN = 44;
-const LOGO = join(__dirname, '../../crm/proformas/assets/CaapMedia.png');
 const INK = '#0F172A';
 const MUTED = '#475569';
 const BORDER = '#CBD5E1';
 
-const clean = (v?: string | null) =>
-  (v ?? '').replace(/\p{Cc}/gu, ' ').replace(/[\u2010-\u2015]/g, '-');
+const clean = cleanPdfText;
 
 @Injectable()
 export class PayslipPdfService {
@@ -43,7 +46,13 @@ export class PayslipPdfService {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
-        margins: { top: MARGIN, left: MARGIN, right: MARGIN, bottom: 48 },
+        margins: {
+          top: MARGIN,
+          left: MARGIN,
+          right: MARGIN,
+          bottom: LETTERHEAD_FOOTER_SPACE,
+        },
+        bufferPages: true,
         info: {
           Title: `Bulletin de paie ${record.payrollPeriod} - ${record.employeeName}`,
         },
@@ -57,36 +66,8 @@ export class PayslipPdfService {
         const width = doc.page.width - 2 * MARGIN;
         let y = MARGIN;
 
-        // En-tête société (Chapitre 5 Cameroun / OHADA)
-        if (existsSync(LOGO)) {
-          doc.image(LOGO, MARGIN, y, { fit: [52, 52] });
-        }
-        doc
-          .fillColor(INK)
-          .font('Helvetica-Bold')
-          .fontSize(14)
-          .text(clean(subsidiary.subsidiaryName), MARGIN + 64, y);
-        doc
-          .fillColor(MUTED)
-          .font('Helvetica')
-          .fontSize(8.5)
-          .text(
-            `${clean(subsidiary.address)} · Tél: ${clean(subsidiary.phone)} · ${clean(subsidiary.email)}`,
-            MARGIN + 64,
-            y + 18,
-          )
-          .text(
-            `NIU: ${clean(subsidiary.niu)} · RCCM: ${clean(subsidiary.rccm)} · Capital: ${money(Number(subsidiary.shareCapital))}`,
-            MARGIN + 64,
-            y + 30,
-          )
-          .text(
-            `Centre des Impôts: ${clean(subsidiary.taxCenter) || 'Non renseigné'} · Régime: ${clean(subsidiary.taxRegime) || 'Réel'}`,
-            MARGIN + 64,
-            y + 42,
-          );
-
-        y += 66;
+        const letterhead = letterheadFrom(subsidiary);
+        y = drawLetterhead(doc, letterhead, MARGIN);
         doc.rect(MARGIN, y, width, 28).fill('#141A06');
         doc
           .fillColor('#C6E911')
@@ -296,6 +277,9 @@ export class PayslipPdfService {
             y + 14,
           );
 
+        drawLetterheadFooters(doc, letterhead, MARGIN, () => [
+          `RCCM : ${clean(subsidiary.rccm)} · Capital : ${money(Number(subsidiary.shareCapital))} · Centre des impôts : ${clean(subsidiary.taxCenter) || 'Non renseigné'} · Régime : ${clean(subsidiary.taxRegime) || 'Réel'}`,
+        ]);
         doc.end();
       } catch (err) {
         reject(err instanceof Error ? err : new Error(String(err)));

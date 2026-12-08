@@ -120,7 +120,7 @@ function TaxDeclarationModal<T>({
               </tfoot>
             </table>
 
-            <DocumentFooter message={t('taxTransparency.declaration.footerMessage')} />
+            <DocumentFooter message={t('taxTransparency.declaration.footerMessage')} subsidiary={subsidiary} />
           </div>
         </div>
       </div>

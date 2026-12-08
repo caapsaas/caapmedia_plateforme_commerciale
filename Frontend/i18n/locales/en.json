@@ -3443,10 +3443,28 @@
       "CANCELLED": "Cancelled"
     }
   },
+  "subsidiaryLetterhead": {
+    "title": "Document letterhead",
+    "help": "Printed on every document (proforma, invoice, receipt, payslip…). Leave blank to use the subsidiary name, phone and email.",
+    "legalName": "Legal name",
+    "legalNamePlaceholder": "CAAP-GROUPE SARL",
+    "brandName": "Brand",
+    "brandNamePlaceholder": "CaapMedia",
+    "activityLine1": "Activity (line 1)",
+    "activityLine1Placeholder": "Printing, design and screen printing",
+    "activityLine2": "Activity (line 2)",
+    "activityLine2Placeholder": "Communication and printing on all media",
+    "documentPhone": "Displayed phone",
+    "documentPhonePlaceholder": "+237 6xx xx xx xx",
+    "documentEmail": "Displayed email",
+    "documentEmailPlaceholder": "contact@example.com"
+  },
+  "payrollPrint": {
+    "title": "Payslip",
+    "period": "Period: {{period}}",
+    "keepNotice": "Keep this payslip with no time limit."
+  },
   "documentHeader": {
-    "printServices": "Printing - Design - Screen printing",
-    "otherServices": "Other services",
-    "tagline": "Communication and printing across all media",
     "phone": "Tel.",
     "email": "Email"
   },

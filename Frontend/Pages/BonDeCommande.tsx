@@ -62,7 +62,7 @@ const BonDeCommande: React.FC<BonDeCommandeProps> = ({ order, subsidiary, onClos
         <div className="relative w-[210mm] p-8 bg-white mx-auto">
             <DocumentWatermark />
             {/* Header */}
-            <DocumentHeader subsidiary={subsidiary} usePublicContact />
+            <DocumentHeader subsidiary={subsidiary} />
             <div className="flex justify-between items-center gap-6 mb-8 pb-4 border-b border-slate-200">
                 <div>
                     <h2 className="font-bold text-2xl text-slate-900 uppercase tracking-tight">{t('bonDeCommande.title')}</h2>

@@ -1,3 +1,4 @@
+import { letterheadFrom } from '../common/pdf/letterhead';
 import {
   BadRequestException,
   ConflictException,
@@ -1365,7 +1366,13 @@ export class RaciService {
 
   async exportMatrixPdf(matrixId: string, user: JwtUser): Promise<Buffer> {
     const matrix = await this.findMatrix(matrixId, user);
-    return this.pdfService.renderMatrixPdf(matrix);
+    const letterhead = await this.prisma.subsidiary.findUnique({
+      where: { id: matrix.subsidiaryId },
+    });
+    return this.pdfService.renderMatrixPdf(
+      matrix,
+      letterheadFrom(letterhead ?? matrix.subsidiary ?? {}),
+    );
   }
 
   async exportMatricesCsv(

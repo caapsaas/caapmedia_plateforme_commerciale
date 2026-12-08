@@ -231,6 +231,12 @@ export class InvoicesService {
         dueDate: order.paymentDueDate,
         subsidiarySnapshot: {
           name: subsidiary.subsidiaryName,
+          legalName: subsidiary.legalName,
+          brandName: subsidiary.brandName,
+          activityLine1: subsidiary.activityLine1,
+          activityLine2: subsidiary.activityLine2,
+          documentPhone: subsidiary.documentPhone,
+          documentEmail: subsidiary.documentEmail,
           address: subsidiary.address,
           phone: subsidiary.phone,
           email: subsidiary.email,

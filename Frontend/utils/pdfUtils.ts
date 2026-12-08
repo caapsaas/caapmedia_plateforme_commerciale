@@ -7,10 +7,6 @@ import html2canvas from 'html2canvas-pro';
 export const PRINT_CONFIG = {
   PAGE_SIZE: 'a4',
   PAGE_MARGIN: 10, // mm
-  COMPANY_NAME: 'CaapMedia',
-  COMPANY_COLOR: '#166534', // Vert CaapMedia
-  COMPANY_SECONDARY_COLOR: '#dcfce7',
-  FOOTER_TEXT: 'Plateforme Commerciale CaapMedia',
   QUALITY: 2 // Multiplicateur de qualité html2canvas
 };
 
@@ -208,16 +204,4 @@ export function formatCurrencyForPrint(amount: number, currency: string = 'FCFA'
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(amount) + ' ' + currency;
-}
-
-/**
- * Formate une date pour l'affichage dans les PDFs
- */
-export function formatDateForPrint(date: string | Date): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return new Intl.DateTimeFormat('fr-FR', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  }).format(d);
 }

@@ -4,6 +4,12 @@ import PDFDocument from 'pdfkit';
 import { join } from 'node:path';
 import { amountInWords } from './proforma-amount-in-words';
 import { getNetToPay } from '../../ecommerce/taxes/withholdings';
+import {
+  drawDocumentTitleBlock,
+  drawLetterhead,
+  drawLetterheadFooters,
+  letterheadFrom,
+} from '../../common/pdf/letterhead';
 
 export type DeliveryProforma = Prisma.ProformaGetPayload<{
   include: { items: { include: { product: true } }; subsidiary: true };
@@ -62,112 +68,27 @@ export class ProformaPdfService {
         const date = (value: Date) =>
           value.toLocaleDateString('fr-FR', { timeZone: 'Africa/Douala' });
         const right = 48 + width;
-        doc
-          .polygon(
-            [right - 225, 39],
-            [right, 39],
-            [right, 51],
-            [right - 244, 51],
-          )
-          .fill('#aeca30');
-        doc.rect(48, 69, 13, 25).fill('#459d36');
-        doc.image(logo, 56, 56, {
-          fit: [48, 48],
-        });
-        doc
-          .font('Times-Bold')
-          .fontSize(23)
-          .fillColor('#377f2c')
-          .text('CAAP - GROUPE Sarl', 116, 57, { width: 245, align: 'center' });
-        doc
-          .font('Helvetica')
-          .fontSize(8)
-          .fillColor('#172033')
-          .text('IMPRIMERIE - CONCEPTION - SÉRIGRAPHIE', 116, 84, {
-            width: 245,
-            align: 'center',
-          })
-          .text('PRESTATION DE SERVICES DIVERS', 116, 96, {
-            width: 245,
-            align: 'center',
-          });
-        doc
-          .font('Times-Bold')
-          .fontSize(10)
-          .fillColor('#377f2c')
-          .text('Communication et impression sur tous supports', 116, 109, {
-            width: 245,
-            align: 'center',
-          });
-
-        doc
-          .font('Helvetica-Bold')
-          .fontSize(10)
-          .fillColor('#172033')
-          .text(clean(quote.subsidiary.subsidiaryName), 48, 128, {
-            width,
-            align: 'right',
-          });
-        doc.font('Helvetica').fontSize(9).fillColor('#475569');
-        if (quote.subsidiary.address)
-          doc.text(clean(quote.subsidiary.address), { width, align: 'right' });
-        doc.text('+237 671 89 01 84  |  contact@caapmedia.com', {
-          width,
-          align: 'right',
-        });
-        const divider = doc.y + 10;
-        doc
-          .moveTo(48, divider)
-          .lineTo(right, divider)
-          .lineWidth(1)
-          .strokeColor('#aeca30')
-          .stroke();
-
-        const partiesTop = divider + 17;
-        const columnWidth = (width - 20) / 2;
-        doc
-          .font('Helvetica-Bold')
-          .fontSize(8)
-          .fillColor('#64748b')
-          .text('FACTURÉ À', 48, partiesTop, { width: columnWidth });
-        doc
-          .fontSize(11)
-          .fillColor('#172033')
-          .text(clean(quote.clientName), { width: columnWidth });
-        doc.font('Helvetica').fontSize(9).fillColor('#475569');
-        for (const detail of [
-          quote.clientCompany,
-          quote.clientEmail,
-          quote.clientPhone,
-        ]) {
-          if (detail) doc.text(clean(detail), { width: columnWidth });
-        }
-        const clientBottom = doc.y;
-        doc
-          .font('Helvetica-Bold')
-          .fontSize(18)
-          .fillColor('#172033')
-          .text('FACTURE PROFORMA', right - columnWidth, partiesTop, {
-            width: columnWidth,
-            align: 'right',
-          });
-        doc
-          .font('Helvetica')
-          .fontSize(10)
-          .fillColor('#475569')
-          .text(`N° ${clean(quote.proformaNumber)}`, {
-            width: columnWidth,
-            align: 'right',
-          })
-          .text(`Date : ${date(quote.createdAt)}`, {
-            width: columnWidth,
-            align: 'right',
-          })
-          .text(`Validité : ${date(quote.validityDate)}`, {
-            width: columnWidth,
-            align: 'right',
-          });
-        doc.y = Math.max(clientBottom, doc.y) + 20;
+        const letterhead = letterheadFrom(quote.subsidiary);
+        drawLetterhead(doc, letterhead, 48);
+        drawDocumentTitleBlock(
+          doc,
+          {
+            recipientLabel: 'DESTINATAIRE',
+            recipientName: quote.clientName,
+            recipientLines: [
+              quote.clientCompany,
+              quote.clientEmail,
+              quote.clientPhone,
+            ],
+            title: 'FACTURE PROFORMA',
+            number: quote.proformaNumber,
+            metaLines: [
+              `Émise le ${date(quote.createdAt)}`,
+              `Valable jusqu’au ${date(quote.validityDate)}`,
+            ],
+          },
+          48,
+        );
 
         const xs = [48, 303, 347, 447];
         const widths = [255, 44, 100, width - 399];
@@ -369,37 +290,9 @@ export class ProformaPdfService {
             doc.y + 8,
             { width, align: 'center' },
           );
-        const pages = doc.bufferedPageRange();
-        for (let page = 0; page < pages.count; page++) {
-          doc.switchToPage(page);
-          doc.page.margins.bottom = 0;
-          const bottom = doc.page.height;
-          doc
-            .moveTo(48, bottom - 63)
-            .lineTo(48 + width, bottom - 63)
-            .strokeColor('#c6e911')
-            .lineWidth(2)
-            .stroke();
-          doc.font('Helvetica').fontSize(7).fillColor('#64748b');
-          doc.text(
-            `RCCM : ${clean(quote.subsidiary.rccm)} | NIU : ${clean(quote.subsidiary.niu)}`,
-            48,
-            bottom - 54,
-            { width, height: 12, align: 'center', ellipsis: true },
-          );
-          doc.text(
-            `Banque : ${clean(quote.subsidiary.bankName)} | Compte : ${clean(quote.subsidiary.accountNumber)}`,
-            48,
-            bottom - 42,
-            { width, height: 12, align: 'center', ellipsis: true },
-          );
-          doc.text(
-            `CaapMedia | ${clean(quote.proformaNumber)} | ${page + 1}/${pages.count}`,
-            48,
-            bottom - 26,
-            { width, align: 'center' },
-          );
-        }
+        drawLetterheadFooters(doc, letterhead, 48, () => [
+          `RCCM : ${clean(quote.subsidiary.rccm)} | Banque : ${clean(quote.subsidiary.bankName)} | Compte : ${clean(quote.subsidiary.accountNumber)} | ${clean(quote.proformaNumber)}`,
+        ]);
         doc.end();
       } catch (error) {
         doc.destroy(error as Error);

@@ -1,13 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
+import {
+  drawDocumentTitleBlock,
+  drawLetterhead,
+  drawLetterheadFooters,
+  letterheadFrom,
+  type LetterheadInfo,
+} from '../../common/pdf/letterhead';
+import {
+  fiscalFooterLines,
+  type Snapshot,
+} from '../invoices/invoice-pdf.service';
 import { amountInWords } from '../../crm/proformas/proforma-amount-in-words';
 import { money } from '../../crm/proformas/proforma-pdf.service';
 import type { CreditNoteWithDetails } from './credit-notes.service';
 
 const MARGIN = 48;
-const FOOTER_HEIGHT = 80;
-const LOGO = join(__dirname, '../../crm/proformas/assets/CaapMedia.png');
+const FOOTER_HEIGHT = 84;
 const INK = '#172033';
 const MUTED = '#475569';
 const COLUMNS = [
@@ -16,8 +25,6 @@ const COLUMNS = [
   { label: 'P.U. net HT', x: 329, width: 108, align: 'right' },
   { label: 'Total HT', x: 437, width: 110, align: 'right' },
 ] as const;
-
-type Snapshot = Record<string, string | null | undefined>;
 
 const clean = (value?: string | null) =>
   (value ?? '').replace(/\p{Cc}/gu, ' ').replace(/[\u2010-\u2015]/g, '-');
@@ -49,10 +56,11 @@ export class CreditNotePdfService {
       doc.on('error', reject);
       try {
         const subsidiary = note.invoice.subsidiarySnapshot as Snapshot;
-        this.drawHeader(doc, note, subsidiary);
+        const letterhead = letterheadFrom(subsidiary);
+        this.drawHeader(doc, note, letterhead);
         this.drawItems(doc, note);
         this.drawTotals(doc, note);
-        this.drawFooters(doc, note, subsidiary);
+        this.drawFooters(doc, note, subsidiary, letterhead);
         doc.end();
       } catch (error) {
         reject(error as Error);
@@ -63,77 +71,35 @@ export class CreditNotePdfService {
   private drawHeader(
     doc: PDFKit.PDFDocument,
     note: CreditNoteWithDetails,
-    subsidiary: Snapshot,
+    letterhead: LetterheadInfo,
   ) {
-    const width = doc.page.width - 2 * MARGIN;
-    const half = width / 2 - 10;
-    const rightX = MARGIN + half + 20;
     const date = (value: Date) =>
       value.toLocaleDateString('fr-FR', { timeZone: 'Africa/Douala' });
-    const writeLines = (
-      lines: (string | null | undefined | false)[],
-      x: number,
-      align: 'left' | 'right',
-    ) => {
-      for (const line of lines) {
-        if (line) doc.text(clean(line), x, doc.y, { width: half, align });
-      }
-    };
-
-    doc.image(LOGO, MARGIN, MARGIN, { fit: [60, 60] });
-    doc.fillColor('#b91c1c').font('Helvetica-Bold').fontSize(20);
-    doc.text("FACTURE D'AVOIR", rightX, MARGIN, {
-      width: half,
-      align: 'right',
-    });
-    doc.fillColor(INK).fontSize(11);
-    writeLines([note.creditNoteNumber], rightX, 'right');
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
-    writeLines(
-      [
-        `Date : ${date(note.approvedAt ?? note.createdAt)}`,
-        `Facture d'origine : ${note.invoice.invoiceNumber}`,
-        `Commande : ${note.orderId}`,
-        `Statut : ${note.status === 'ISSUED' ? 'Validé' : note.status}`,
-      ],
-      rightX,
-      'right',
-    );
-
-    const top = 140;
-    doc.y = top;
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(INK);
-    writeLines([subsidiary.name], MARGIN, 'left');
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
-    writeLines(
-      [
-        subsidiary.address,
-        subsidiary.phone,
-        subsidiary.email,
-        subsidiary.taxCenter && `Centre des impôts : ${subsidiary.taxCenter}`,
-        subsidiary.taxRegime && `Régime fiscal : ${subsidiary.taxRegime}`,
-      ],
+    drawLetterhead(doc, letterhead, MARGIN);
+    drawDocumentTitleBlock(
+      doc,
+      {
+        recipientLabel: 'CLIENT',
+        recipientName: note.invoice.customerName,
+        recipientLines: [
+          note.invoice.customerCompany,
+          note.invoice.customerAddress,
+          note.invoice.customerNiu && `NIU : ${note.invoice.customerNiu}`,
+          note.invoice.customerRccm && `RCCM : ${note.invoice.customerRccm}`,
+        ],
+        title: "FACTURE D'AVOIR",
+        number: note.creditNoteNumber,
+        metaLines: [
+          `Date : ${date(note.approvedAt ?? note.createdAt)}`,
+          `Facture d'origine : ${note.invoice.invoiceNumber}`,
+          `Commande : ${note.orderId}`,
+          `Statut : ${note.status === 'ISSUED' ? 'Validé' : note.status}`,
+        ],
+      },
       MARGIN,
-      'left',
     );
-    const leftBottom = doc.y;
 
-    doc.y = top;
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(INK);
-    writeLines([`Client : ${note.invoice.customerName}`], rightX, 'left');
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
-    writeLines(
-      [
-        note.invoice.customerCompany,
-        note.invoice.customerAddress,
-        note.invoice.customerNiu && `NIU : ${note.invoice.customerNiu}`,
-        note.invoice.customerRccm && `RCCM : ${note.invoice.customerRccm}`,
-      ],
-      rightX,
-      'left',
-    );
-    doc.y = Math.max(leftBottom, doc.y) + 18;
-
+    const width = doc.page.width - 2 * MARGIN;
     doc
       .font('Helvetica-Bold')
       .fontSize(9)
@@ -247,31 +213,10 @@ export class CreditNotePdfService {
     doc: PDFKit.PDFDocument,
     note: CreditNoteWithDetails,
     subsidiary: Snapshot,
+    letterhead: LetterheadInfo,
   ) {
-    const { count } = doc.bufferedPageRange();
-    for (let page = 0; page < count; page++) {
-      doc.switchToPage(page);
-      doc.page.margins.bottom = 0;
-      const options = {
-        width: doc.page.width - 2 * MARGIN,
-        height: 11,
-        align: 'center' as const,
-        ellipsis: true,
-      };
-      const lines = [
-        `NIU : ${subsidiary.niu} | RCCM : ${subsidiary.rccm} | Capital : ${money(subsidiary.shareCapital ?? 0)}`,
-        `Banque : ${subsidiary.bankName} | Compte : ${subsidiary.accountNumber}`,
-        `${note.creditNoteNumber} | ${page + 1}/${count}`,
-      ];
-      doc.font('Helvetica').fontSize(7).fillColor(MUTED);
-      lines.forEach((line, index) =>
-        doc.text(
-          clean(line),
-          MARGIN,
-          doc.page.height - 56 + index * 12,
-          options,
-        ),
-      );
-    }
+    drawLetterheadFooters(doc, letterhead, MARGIN, () =>
+      fiscalFooterLines(subsidiary, note.creditNoteNumber),
+    );
   }
 }
