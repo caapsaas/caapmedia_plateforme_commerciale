@@ -281,7 +281,8 @@
     "proforma": "Proforma",
     "salesAnalytics": "Sales Analysis",
     "purchaseAnalytics": "Purchase Analysis",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "quotes": "Quotes"
   },
   "roles": {
     "SUPER_ADMIN": "Super Admin",
@@ -4960,5 +4961,94 @@
     "raciMetricsTab": "RACI Metrics",
     "all": "All",
     "overdue": "Overdue"
+  },
+  "quotes": {
+    "title": "Quotes",
+    "subtitle": "Cost sheets: cost posts, margin and selling price.",
+    "create": "New quote",
+    "search": "Search a number or a client",
+    "loadError": "Unable to load quotes.",
+    "retry": "Retry",
+    "noResult": "No result for this search",
+    "empty": "No quotes yet",
+    "actionError": "The action failed.",
+    "saveError": "The quote could not be saved.",
+    "saved": "Quote {{number}} saved",
+    "sheetTitle": "Quote",
+    "newTitle": "New quote",
+    "sheetSubtitle": "Amounts are recomputed by the server on every change.",
+    "contact": "Existing client",
+    "contactPlaceholder": "Search a contact (optional)",
+    "clientName": "Client name",
+    "clientCompany": "Company",
+    "clientEmail": "Email",
+    "clientPhone": "Phone",
+    "service": "Service",
+    "servicePlaceholder": "Choose a service",
+    "quantity": "Quantity",
+    "options": "Service options",
+    "notes": "Internal notes",
+    "margin": "Margin",
+    "marginBounds": "Recommended range: {{min}} % to {{max}} %",
+    "previewError": "Cannot compute with these inputs.",
+    "recapEmpty": "Choose a service and a quantity to see the price.",
+    "recap": {
+      "totalCost": "Total cost",
+      "unitCost": "Unit cost",
+      "unitHt": "Unit price excl. tax",
+      "unitTtc": "Unit price incl. tax",
+      "totalHt": "Total excl. tax",
+      "tax": "VAT ({{rate}} %)",
+      "totalTtc": "Total incl. tax",
+      "realMargin": "Actual margin"
+    },
+    "marginBlocked": "Margin outside the allowed range: the quote cannot be saved.",
+    "marginWarning": "Margin outside the recommended range.",
+    "validate": "Validate quote",
+    "spreadsheet": "Spreadsheet",
+    "tabs": {
+      "all": "All"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "VALIDATED": "Validated",
+      "CONVERTED": "Converted",
+      "CANCELLED": "Cancelled"
+    },
+    "actions": {
+      "open": "Open",
+      "copy": "Duplicate",
+      "cancel": "Cancel quote"
+    },
+    "table": {
+      "number": "No.",
+      "client": "Client",
+      "service": "Service",
+      "totalTtc": "Total incl. tax",
+      "margin": "Actual margin",
+      "status": "Status",
+      "createdAt": "Created"
+    },
+    "lines": {
+      "title": "Cost posts",
+      "freeLine": "Free line",
+      "empty": "No cost post yet. Add one from the list below.",
+      "label": "Post label",
+      "remove": "Remove post",
+      "add": "Add a cost post",
+      "rate": "Rate",
+      "hours": "Hours",
+      "pieces": "Pieces",
+      "multiplier": "Multiplier",
+      "quantity": "Quantity",
+      "quantityAuto": "Quantity (computed)",
+      "materialPlaceholder": "Choose a material",
+      "stockHint": "In stock: {{stock}} {{unit}}",
+      "packaging": "Purchase unit",
+      "baseUnit": "Base unit",
+      "poses": "Pieces per sheet",
+      "waste": "Waste %",
+      "sheetsHint": "{{sheets}} sheets needed (waste included)"
+    }
   }
 }
