@@ -4,6 +4,8 @@
 **Branche active** : feat/multi-filiale-auth-rbac  
 **Statut** : Analyse préalable — aucune modification du code
 
+> **Suite (2026-12-08)** : le calcul machine × heure décrit ici devient un type de poste parmi d'autres (matière, pièce, unité, forfait, machine) dans la fiche de devis. Voir `Doc/plan-devis-postes-de-cout.md`.
+
 ---
 
 ## Cadrage important — Ce module n'est PAS les spécifications
