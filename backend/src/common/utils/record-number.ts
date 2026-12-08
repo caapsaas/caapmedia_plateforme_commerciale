@@ -5,6 +5,7 @@ const TIME_ZONE = 'Africa/Douala';
 const PREFIXES: Record<RecordSequenceKind, string> = {
   SAV: 'SAV',
   PROJECT: 'PRJ',
+  QUOTE: 'DEV',
 };
 
 /**

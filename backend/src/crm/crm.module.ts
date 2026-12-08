@@ -7,6 +7,7 @@ import { CrmtasksModule } from './crmtasks/crmtasks.module';
 import { InteractionsModule } from './interactions/interactions.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { ProformasModule } from './proformas/proformas.module';
+import { QuotesModule } from './quotes/quotes.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ProformasModule } from './proformas/proformas.module';
     ContractsModule,
     InteractionsModule,
     ProformasModule,
+    QuotesModule,
   ],
 
   exports: [

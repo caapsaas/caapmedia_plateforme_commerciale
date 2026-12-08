@@ -125,6 +125,7 @@ model Subsidiary {
   salaryAdvanceLoans        SalaryAdvanceLoan[]
   payrollPaymentBatches     PayrollPaymentBatch[]
   costPostRates             CostPostRate[]
+  quotes                    Quote[]
 
   @@index([subsidiaryName]) // Ajout de cet index
   @@index([latitude, longitude])
@@ -220,6 +221,7 @@ model User {
   receivedStockTransfers         StockTransfer[]                @relation("StockTransferReceivedBy")
   cancelledStockTransfers        StockTransfer[]                @relation("StockTransferCancelledBy")
   createdPurchaseNonConformities PurchaseNonConformity[]        @relation("PurchaseNonConformityCreatedBy")
+  createdQuotes                  Quote[]                        @relation("QuoteCreatedBy")
 
   @@map("users")
 }
@@ -442,6 +444,8 @@ model Item {
   quoteRequestItems       QuoteRequestItem[]
   stockTransfers          StockTransfer[]
   costPosts               CostPost[]
+  quotes                  Quote[]                  @relation("QuoteService")
+  quoteCostLines          QuoteCostLine[]          @relation("QuoteCostLineMaterial")
 
   @@unique([name, type])
   @@index([type])
@@ -472,8 +476,9 @@ model ItemPackagingUnit {
   unitId           String  @map("unit_id")
   conversionFactor Decimal @map("conversion_factor") @db.Decimal(15, 4)
 
-  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  unit Unit @relation(fields: [unitId], references: [id])
+  item           Item            @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  unit           Unit            @relation(fields: [unitId], references: [id])
+  quoteCostLines QuoteCostLine[]
 
   @@unique([itemId, unitId])
   @@map("item_packaging_units")
@@ -913,6 +918,7 @@ model Contact {
   customerInvoices       CustomerInvoice[]
   customerCreditNotes    CustomerCreditNote[]
   quoteRequests          QuoteRequest[]
+  quotes                 Quote[]
 
   @@index([subsidiaryId, since])
   @@index([subsidiaryId, salesRepId, contactName])
@@ -1014,6 +1020,7 @@ model Opportunity {
   products          OpportunityProduct[]
   orders            Order[]
   proformas         Proforma[]
+  quotes            Quote[]
 
   @@map("opportunities")
 }
@@ -1743,6 +1750,7 @@ model Lead {
   subsidiary             Subsidiary     @relation(fields: [subsidiaryId], references: [id])
   proformas              Proforma[]
   quoteRequests          QuoteRequest[]
+  quotes                 Quote[]
 
   @@index([subsidiaryId, leadName])
   @@index([status])
@@ -1824,6 +1832,7 @@ model Equipment {
   workflowSteps       ProductionWorkflowStep[]
   productionSteps     OrderItemProductionStep[]
   costPosts           CostPost[]
+  quoteCostLines      QuoteCostLine[]
 
   @@index([subsidiaryId])
   @@index([subsidiaryId, status])
@@ -1884,20 +1893,21 @@ enum CostPostKind {
 }
 
 model CostPost {
-  id             String         @id @map("id")
-  code           String?        @unique @map("code") @db.VarChar(30)
-  label          String         @map("label") @db.VarChar(160)
-  kind           CostPostKind   @map("kind")
-  unitLabel      String?        @map("unit_label") @db.VarChar(60)
-  materialItemId String?        @map("material_item_id")
-  equipmentId    String?        @map("equipment_id")
-  displayOrder   Int            @default(0) @map("display_order")
-  isActive       Boolean        @default(true) @map("is_active")
-  createdAt      DateTime       @default(now()) @map("created_at")
-  updatedAt      DateTime       @updatedAt @map("updated_at")
-  materialItem   Item?          @relation(fields: [materialItemId], references: [id], onDelete: SetNull)
-  equipment      Equipment?     @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  id             String          @id @map("id")
+  code           String?         @unique @map("code") @db.VarChar(30)
+  label          String          @map("label") @db.VarChar(160)
+  kind           CostPostKind    @map("kind")
+  unitLabel      String?         @map("unit_label") @db.VarChar(60)
+  materialItemId String?         @map("material_item_id")
+  equipmentId    String?         @map("equipment_id")
+  displayOrder   Int             @default(0) @map("display_order")
+  isActive       Boolean         @default(true) @map("is_active")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  materialItem   Item?           @relation(fields: [materialItemId], references: [id], onDelete: SetNull)
+  equipment      Equipment?      @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
   rates          CostPostRate[]
+  quoteLines     QuoteCostLine[]
 
   @@index([isActive, displayOrder])
   @@map("cost_posts")
@@ -1916,6 +1926,99 @@ model CostPostRate {
   @@unique([costPostId, subsidiaryId])
   @@index([subsidiaryId])
   @@map("cost_post_rates")
+}
+
+// Lot 2 devis : fiche de devis par postes de coût, un service par devis.
+// Libellés et tarifs sont copiés dans les lignes : changer le paramétrage
+// ensuite ne modifie pas un devis existant.
+enum QuoteStatus {
+  DRAFT
+  VALIDATED
+  CONVERTED
+  CANCELLED
+}
+
+model Quote {
+  id                String          @id @map("id")
+  quoteNumber       String          @unique @map("quote_number") @db.VarChar(50)
+  subsidiaryId      String          @map("subsidiary_id")
+  leadId            String?         @map("lead_id")
+  opportunityId     String?         @map("opportunity_id")
+  contactId         String?         @map("contact_id")
+  quoteRequestId    String?         @map("quote_request_id")
+  clientName        String          @map("client_name") @db.VarChar(255)
+  clientCompany     String?         @map("client_company") @db.VarChar(255)
+  clientEmail       String?         @map("client_email") @db.VarChar(255)
+  clientPhone       String?         @map("client_phone") @db.VarChar(100)
+  serviceItemId     String          @map("service_item_id")
+  specValues        Json?           @map("spec_values")
+  quantity          Int             @map("quantity")
+  marginPercent     Decimal         @map("margin_percent") @db.Decimal(5, 2)
+  applyTax          Boolean         @default(true) @map("apply_tax")
+  // Taux en % (19.25), figé à l'enregistrement.
+  taxRate           Decimal         @map("tax_rate") @db.Decimal(5, 2)
+  unitCost          Decimal         @map("unit_cost") @db.Decimal(15, 4)
+  unitPriceHt       Decimal         @map("unit_price_ht") @db.Decimal(15, 4)
+  unitPriceTtc      Decimal         @map("unit_price_ttc") @db.Decimal(15, 2)
+  totalCost         Decimal         @map("total_cost") @db.Decimal(15, 2)
+  totalHt           Decimal         @map("total_ht") @db.Decimal(15, 2)
+  taxAmount         Decimal         @map("tax_amount") @db.Decimal(15, 2)
+  totalTtc          Decimal         @map("total_ttc") @db.Decimal(15, 2)
+  realMarginPercent Decimal         @map("real_margin_percent") @db.Decimal(7, 2)
+  status            QuoteStatus     @default(DRAFT) @map("status")
+  copiedFromId      String?         @map("copied_from_id")
+  notes             String?         @map("notes")
+  createdById       String          @map("created_by_id")
+  validatedAt       DateTime?       @map("validated_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  subsidiary        Subsidiary      @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+  lead              Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  opportunity       Opportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  contact           Contact?        @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  quoteRequest      QuoteRequest?   @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
+  serviceItem       Item            @relation("QuoteService", fields: [serviceItemId], references: [id])
+  createdBy         User            @relation("QuoteCreatedBy", fields: [createdById], references: [id])
+  copiedFrom        Quote?          @relation("QuoteCopies", fields: [copiedFromId], references: [id], onDelete: SetNull)
+  copies            Quote[]         @relation("QuoteCopies")
+  costLines         QuoteCostLine[]
+
+  @@index([subsidiaryId, createdAt(sort: Desc)])
+  @@index([subsidiaryId, status])
+  @@index([contactId])
+  @@index([leadId])
+  @@map("quotes")
+}
+
+model QuoteCostLine {
+  id              String             @id @map("id")
+  quoteId         String             @map("quote_id")
+  costPostId      String?            @map("cost_post_id")
+  label           String             @map("label") @db.VarChar(160)
+  kind            CostPostKind       @map("kind")
+  order           Int                @map("order")
+  unitLabel       String?            @map("unit_label") @db.VarChar(60)
+  // MATERIAL : article, unité d'achat et aide au calcul (poses, gâche).
+  materialItemId  String?            @map("material_item_id")
+  packagingUnitId String?            @map("packaging_unit_id")
+  piecesPerSheet  Decimal?           @map("pieces_per_sheet") @db.Decimal(15, 4)
+  wastePercent    Decimal?           @map("waste_percent") @db.Decimal(5, 2)
+  // MACHINE
+  equipmentId     String?            @map("equipment_id")
+  hours           Decimal?           @map("hours") @db.Decimal(10, 2)
+  quantity        Decimal            @map("quantity") @db.Decimal(15, 4)
+  multiplier      Decimal            @default(1) @map("multiplier") @db.Decimal(15, 4)
+  rate            Decimal            @map("rate") @db.Decimal(15, 4)
+  amount          Decimal            @map("amount") @db.Decimal(15, 2)
+  quote           Quote              @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  costPost        CostPost?          @relation(fields: [costPostId], references: [id], onDelete: SetNull)
+  materialItem    Item?              @relation("QuoteCostLineMaterial", fields: [materialItemId], references: [id], onDelete: SetNull)
+  packagingUnit   ItemPackagingUnit? @relation(fields: [packagingUnitId], references: [id], onDelete: SetNull)
+  equipment       Equipment?         @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+
+  @@index([quoteId, order])
+  @@index([costPostId])
+  @@map("quote_cost_lines")
 }
 
 // Workflow de fabrication global (subsidiaryId = null) ou surchargé par filiale.
@@ -3696,6 +3799,7 @@ model FiscalDocumentSequence {
 enum RecordSequenceKind {
   SAV
   PROJECT
+  QUOTE
 }
 
 /// Compteur annuel par filiale des numéros SAV- et PRJ-.
@@ -3848,6 +3952,7 @@ model QuoteRequest {
   lead             Lead?              @relation(fields: [leadId], references: [id], onDelete: SetNull)
   contact          Contact?           @relation(fields: [contactId], references: [id], onDelete: SetNull)
   items            QuoteRequestItem[]
+  quotes           Quote[]
 
   @@index([subsidiaryId, createdAt(sort: Desc)])
   @@index([leadId])
