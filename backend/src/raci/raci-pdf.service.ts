@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { RaciRole } from '@prisma/client';
+import {
+  drawLetterhead,
+  drawLetterheadFooters,
+  LETTERHEAD_FOOTER_SPACE,
+  type LetterheadInfo,
+} from '../common/pdf/letterhead';
+
+const MARGIN = 36;
 
 type PrintableMatrix = {
   id: string;
@@ -26,23 +34,33 @@ type PrintableMatrix = {
 
 @Injectable()
 export class RaciPdfService {
-  renderMatrixPdf(matrix: PrintableMatrix): Promise<Buffer> {
+  renderMatrixPdf(
+    matrix: PrintableMatrix,
+    letterhead: LetterheadInfo,
+  ): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
         layout: 'landscape',
-        margin: 36,
+        margins: {
+          top: MARGIN,
+          left: MARGIN,
+          right: MARGIN,
+          bottom: LETTERHEAD_FOOTER_SPACE,
+        },
+        bufferPages: true,
       });
       const chunks: Buffer[] = [];
       doc.on('data', (c: Buffer) => chunks.push(c));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 
+      drawLetterhead(doc, letterhead, MARGIN);
       doc
         .fontSize(16)
         .font('Helvetica-Bold')
         .fillColor('#0F172A')
-        .text(`Matrice RACI — ${matrix.title}`);
+        .text(`Matrice RACI — ${matrix.title}`, MARGIN, doc.y);
 
       doc
         .moveDown(0.3)
@@ -95,7 +113,7 @@ export class RaciPdfService {
       drawHeader();
 
       for (const step of matrix.steps) {
-        if (y + rowHeight > doc.page.height - 40) {
+        if (y + rowHeight > doc.page.height - LETTERHEAD_FOOTER_SPACE) {
           doc.addPage();
           y = 36;
           drawHeader();
@@ -107,7 +125,7 @@ export class RaciPdfService {
           return items
             .map((a) =>
               a.delegatedToUser
-                ? `${a.user.userName} (→ ${a.delegatedToUser.userName})`
+                ? `${a.user.userName} (> ${a.delegatedToUser.userName})`
                 : a.user.userName,
             )
             .join(', ');
@@ -126,7 +144,7 @@ export class RaciPdfService {
         doc.fillColor('#0F172A').fontSize(8).font('Helvetica');
         const values = [
           String(step.stepOrder),
-          `${step.title}${step.isFinancialControl ? ' [R≠A]' : ''}`,
+          `${step.title}${step.isFinancialControl ? ' [R<>A]' : ''}`,
           formatNames(RaciRole.R),
           formatNames(RaciRole.A),
           formatNames(RaciRole.C),
@@ -146,6 +164,7 @@ export class RaciPdfService {
         y += rowHeight;
       }
 
+      drawLetterheadFooters(doc, letterhead, MARGIN);
       doc.end();
     });
   }

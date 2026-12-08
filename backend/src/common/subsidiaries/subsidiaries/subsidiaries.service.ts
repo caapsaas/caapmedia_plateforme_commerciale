@@ -17,6 +17,28 @@ import { paginate } from '../../pagination/pagination';
 import { getActiveRole, isSuperAdmin } from '../../auth/role/role-identity';
 import type { ScopableUser } from '../../utils/subsidiary-scope';
 
+const LETTERHEAD_FIELDS = [
+  'legalName',
+  'brandName',
+  'activityLine1',
+  'activityLine2',
+  'documentPhone',
+  'documentEmail',
+] as const;
+type LetterheadInput = Partial<
+  Record<(typeof LETTERHEAD_FIELDS)[number], string | null>
+>;
+
+// A blank field is stored as null so documents fall back to the subsidiary's
+// name, phone and email.
+function letterheadData(data: LetterheadInput): LetterheadInput {
+  const result: LetterheadInput = {};
+  for (const field of LETTERHEAD_FIELDS) {
+    if (data[field] !== undefined) result[field] = data[field]?.trim() || null;
+  }
+  return result;
+}
+
 @Injectable()
 export class SubsidiaryService {
   constructor(
@@ -87,7 +109,7 @@ export class SubsidiaryService {
   }
 
   async createSubsidiary(
-    data: {
+    data: LetterheadInput & {
       subsidiaryName: string;
       logoSvg?: string;
       address: string;
@@ -156,6 +178,7 @@ export class SubsidiaryService {
         email: data.email,
         niu: data.niu,
         rccm: data.rccm,
+        ...letterheadData(data),
         taxCenter: data.taxCenter ?? null,
         taxRegime: data.taxRegime || null,
         code: await this.resolveNewCode(data.subsidiaryName, data.code),
@@ -198,6 +221,12 @@ export class SubsidiaryService {
       bankName: subsidiary.bankName,
       accountNumber: subsidiary.accountNumber,
       swiftCode: subsidiary.swiftCode,
+      legalName: subsidiary.legalName,
+      brandName: subsidiary.brandName,
+      activityLine1: subsidiary.activityLine1,
+      activityLine2: subsidiary.activityLine2,
+      documentPhone: subsidiary.documentPhone,
+      documentEmail: subsidiary.documentEmail,
       shareCapital: Number(subsidiary.shareCapital),
       taxRate: subsidiary.taxRate.toNumber(),
       isHeadquarter: subsidiary.isHeadquarter,
@@ -225,7 +254,7 @@ export class SubsidiaryService {
 
   async updateSubsidiary(
     id: string,
-    data: {
+    data: LetterheadInput & {
       subsidiaryName?: string;
       logoSvg?: string;
       address?: string;
@@ -307,6 +336,7 @@ export class SubsidiaryService {
       where: { id },
       data: {
         ...data,
+        ...letterheadData(data),
         // Chaîne vide = régime non défini (clé étrangère).
         ...(data.taxRegime !== undefined && {
           taxRegime: data.taxRegime || null,
@@ -338,6 +368,12 @@ export class SubsidiaryService {
       bankName: updatedSubsidiary.bankName,
       accountNumber: updatedSubsidiary.accountNumber,
       swiftCode: updatedSubsidiary.swiftCode,
+      legalName: updatedSubsidiary.legalName,
+      brandName: updatedSubsidiary.brandName,
+      activityLine1: updatedSubsidiary.activityLine1,
+      activityLine2: updatedSubsidiary.activityLine2,
+      documentPhone: updatedSubsidiary.documentPhone,
+      documentEmail: updatedSubsidiary.documentEmail,
       shareCapital: Number(updatedSubsidiary.shareCapital),
       taxRate: updatedSubsidiary.taxRate.toNumber(),
       isHeadquarter: updatedSubsidiary.isHeadquarter,
@@ -551,6 +587,12 @@ export class SubsidiaryService {
           bankName: subsidiary.bankName,
           accountNumber: subsidiary.accountNumber,
           swiftCode: subsidiary.swiftCode,
+          legalName: subsidiary.legalName,
+          brandName: subsidiary.brandName,
+          activityLine1: subsidiary.activityLine1,
+          activityLine2: subsidiary.activityLine2,
+          documentPhone: subsidiary.documentPhone,
+          documentEmail: subsidiary.documentEmail,
           shareCapital: Number(subsidiary.shareCapital),
           taxRate: subsidiary.taxRate.toNumber(),
           expenseBoxUnitLimit:
@@ -626,6 +668,12 @@ export class SubsidiaryService {
         bankName: subsidiary.bankName,
         accountNumber: subsidiary.accountNumber,
         swiftCode: subsidiary.swiftCode,
+        legalName: subsidiary.legalName,
+        brandName: subsidiary.brandName,
+        activityLine1: subsidiary.activityLine1,
+        activityLine2: subsidiary.activityLine2,
+        documentPhone: subsidiary.documentPhone,
+        documentEmail: subsidiary.documentEmail,
         shareCapital: Number(subsidiary.shareCapital),
         taxRate: subsidiary.taxRate.toNumber(),
         isHeadquarter: subsidiary.isHeadquarter,

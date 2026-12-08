@@ -17,17 +17,17 @@ import { SubsidiaryService } from '../subsidiaries/subsidiaries.service';
 import { JwtAuthGuard } from '../../auth/jwt/jwt.guard';
 import { RoleGuard } from '../../auth/role/role.guard';
 import { Roles } from '../../auth/role/role.decorator';
-import { SetMetadata } from '@nestjs/common';
 import {
   Matches,
   IsString,
   IsEmail,
   IsOptional,
-  IsUUID,
   IsNumber,
   IsBoolean,
   Min,
   Max,
+  MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { SUBSIDIARY_CODE_PATTERN } from './subsidiary-code';
 import { UserRole } from '@prisma/client';
@@ -52,6 +52,38 @@ class CreateSubsidiaryDto {
 
   @IsString()
   niu: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  legalName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  brandName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  activityLine1?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  activityLine2?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  documentPhone?: string;
+
+  // Chaîne vide acceptée : elle efface l'e-mail des documents.
+  @IsOptional()
+  @ValidateIf((dto: { documentEmail?: string }) => !!dto.documentEmail)
+  @IsEmail()
+  @MaxLength(255)
+  documentEmail?: string;
 
   @IsOptional()
   @IsString()
@@ -173,6 +205,38 @@ class UpdateSubsidiaryDto {
   @IsOptional()
   @IsString()
   niu?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  legalName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  brandName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  activityLine1?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  activityLine2?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  documentPhone?: string;
+
+  // Chaîne vide acceptée : elle efface l'e-mail des documents.
+  @IsOptional()
+  @ValidateIf((dto: { documentEmail?: string }) => !!dto.documentEmail)
+  @IsEmail()
+  @MaxLength(255)
+  documentEmail?: string;
 
   @IsOptional()
   @IsString()

@@ -967,15 +967,7 @@ export class OrdersService {
         order.customer?.contactName || order.customerName || 'Client',
       customerPhone: order.customer?.phone ?? null,
       customerEmail: order.customer?.email ?? null,
-      subsidiary: {
-        subsidiaryName: order.subsidiary.subsidiaryName,
-        address: order.subsidiary.address,
-        phone: order.subsidiary.phone,
-        email: order.subsidiary.email,
-        niu: order.subsidiary.niu,
-        rccm: order.subsidiary.rccm,
-        taxCenter: order.subsidiary.taxCenter,
-      },
+      subsidiary: order.subsidiary,
     });
 
     return { receiptNumber: receipt.receiptNumber, buffer };

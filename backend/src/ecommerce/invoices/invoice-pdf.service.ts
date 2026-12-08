@@ -1,13 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
+import {
+  drawDocumentTitleBlock,
+  drawLetterhead,
+  drawLetterheadFooters,
+  letterheadFrom,
+  type LetterheadInfo,
+} from '../../common/pdf/letterhead';
 import { amountInWords } from '../../crm/proformas/proforma-amount-in-words';
 import { money } from '../../crm/proformas/proforma-pdf.service';
 import type { InvoiceWithDetails } from './invoices.service';
 
 const MARGIN = 48;
-const FOOTER_HEIGHT = 80;
-const LOGO = join(__dirname, '../../crm/proformas/assets/CaapMedia.png');
+const FOOTER_HEIGHT = 84;
 const INK = '#172033';
 const MUTED = '#475569';
 const COLUMNS = [
@@ -17,12 +22,30 @@ const COLUMNS = [
   { label: 'Total HT', x: 437, width: 110, align: 'right' },
 ] as const;
 
-type Snapshot = Record<string, string | null | undefined>;
+export type Snapshot = Record<string, string | null | undefined>;
 
 const clean = (value?: string | null) =>
   (value ?? '').replace(/\p{Cc}/gu, ' ').replace(/[\u2010-\u2015]/g, '-');
 const percent = (rate: { mul(value: number): { toString(): string } }) =>
   `${rate.mul(100).toString()} %`;
+
+/** Mentions légales du pied de page des factures et avoirs. */
+export function fiscalFooterLines(
+  subsidiary: Snapshot,
+  documentNumber: string,
+): string[] {
+  return [
+    [
+      subsidiary.rccm && `RCCM : ${subsidiary.rccm}`,
+      `Capital : ${money(subsidiary.shareCapital ?? 0)}`,
+      subsidiary.taxCenter && `Centre des impôts : ${subsidiary.taxCenter}`,
+      subsidiary.taxRegime && `Régime : ${subsidiary.taxRegime}`,
+    ]
+      .filter(Boolean)
+      .join(' | '),
+    `Banque : ${clean(subsidiary.bankName)} | Compte : ${clean(subsidiary.accountNumber)} | ${documentNumber}`,
+  ];
+}
 
 @Injectable()
 export class InvoicePdfService {
@@ -45,10 +68,11 @@ export class InvoicePdfService {
       doc.on('error', reject);
       try {
         const subsidiary = invoice.subsidiarySnapshot as Snapshot;
-        this.drawHeader(doc, invoice, subsidiary);
+        const letterhead = letterheadFrom(subsidiary);
+        this.drawHeader(doc, invoice, letterhead);
         this.drawItems(doc, invoice);
         this.drawTotals(doc, invoice);
-        this.drawFooters(doc, invoice, subsidiary);
+        this.drawFooters(doc, invoice, subsidiary, letterhead);
         doc.end();
       } catch (error) {
         reject(error as Error);
@@ -59,72 +83,32 @@ export class InvoicePdfService {
   private drawHeader(
     doc: PDFKit.PDFDocument,
     invoice: InvoiceWithDetails,
-    subsidiary: Snapshot,
+    letterhead: LetterheadInfo,
   ) {
-    const width = doc.page.width - 2 * MARGIN;
-    const half = width / 2 - 10;
-    const rightX = MARGIN + half + 20;
     const date = (value: Date) =>
       value.toLocaleDateString('fr-FR', { timeZone: 'Africa/Douala' });
-    const writeLines = (
-      lines: (string | null | undefined | false)[],
-      x: number,
-      align: 'left' | 'right',
-    ) => {
-      for (const line of lines) {
-        if (line) doc.text(clean(line), x, doc.y, { width: half, align });
-      }
-    };
-
-    doc.image(LOGO, MARGIN, MARGIN, { fit: [60, 60] });
-    doc.fillColor(INK).font('Helvetica-Bold').fontSize(20);
-    doc.text('FACTURE', rightX, MARGIN, { width: half, align: 'right' });
-    doc.fontSize(11);
-    writeLines([invoice.invoiceNumber], rightX, 'right');
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
-    writeLines(
-      [
-        `Date : ${date(invoice.issuedAt)}`,
-        invoice.dueDate && `Échéance : ${date(invoice.dueDate)}`,
-        `Commande : ${invoice.orderId}`,
-      ],
-      rightX,
-      'right',
-    );
-
-    const top = 135;
-    doc.y = top;
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(INK);
-    writeLines([subsidiary.name], MARGIN, 'left');
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
-    writeLines(
-      [
-        subsidiary.address,
-        subsidiary.phone,
-        subsidiary.email,
-        subsidiary.taxCenter && `Centre des impôts : ${subsidiary.taxCenter}`,
-        subsidiary.taxRegime && `Régime fiscal : ${subsidiary.taxRegime}`,
-      ],
+    drawLetterhead(doc, letterhead, MARGIN);
+    drawDocumentTitleBlock(
+      doc,
+      {
+        recipientLabel: 'FACTURÉ À',
+        recipientName: invoice.customerName,
+        recipientLines: [
+          invoice.customerCompany,
+          invoice.customerAddress,
+          invoice.customerNiu && `NIU : ${invoice.customerNiu}`,
+          invoice.customerRccm && `RCCM : ${invoice.customerRccm}`,
+        ],
+        title: 'FACTURE',
+        number: invoice.invoiceNumber,
+        metaLines: [
+          `Émise le ${date(invoice.issuedAt)}`,
+          invoice.dueDate && `Échéance : ${date(invoice.dueDate)}`,
+          `Commande : ${invoice.orderId}`,
+        ],
+      },
       MARGIN,
-      'left',
     );
-    const leftBottom = doc.y;
-
-    doc.y = top;
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(INK);
-    writeLines([`Client : ${invoice.customerName}`], rightX, 'left');
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
-    writeLines(
-      [
-        invoice.customerCompany,
-        invoice.customerAddress,
-        invoice.customerNiu && `NIU : ${invoice.customerNiu}`,
-        invoice.customerRccm && `RCCM : ${invoice.customerRccm}`,
-      ],
-      rightX,
-      'left',
-    );
-    doc.y = Math.max(leftBottom, doc.y) + 24;
   }
 
   private ensureSpace(doc: PDFKit.PDFDocument, height: number): boolean {
@@ -240,32 +224,10 @@ export class InvoicePdfService {
     doc: PDFKit.PDFDocument,
     invoice: InvoiceWithDetails,
     subsidiary: Snapshot,
+    letterhead: LetterheadInfo,
   ) {
-    const { count } = doc.bufferedPageRange();
-    for (let page = 0; page < count; page++) {
-      doc.switchToPage(page);
-      // Sans cela, écrire dans la marge basse ajouterait une page.
-      doc.page.margins.bottom = 0;
-      const options = {
-        width: doc.page.width - 2 * MARGIN,
-        height: 11,
-        align: 'center' as const,
-        ellipsis: true,
-      };
-      const lines = [
-        `NIU : ${subsidiary.niu} | RCCM : ${subsidiary.rccm} | Capital : ${money(subsidiary.shareCapital ?? 0)}`,
-        `Banque : ${subsidiary.bankName} | Compte : ${subsidiary.accountNumber}`,
-        `${invoice.invoiceNumber} | ${page + 1}/${count}`,
-      ];
-      doc.font('Helvetica').fontSize(7).fillColor(MUTED);
-      lines.forEach((line, index) =>
-        doc.text(
-          clean(line),
-          MARGIN,
-          doc.page.height - 56 + index * 12,
-          options,
-        ),
-      );
-    }
+    drawLetterheadFooters(doc, letterhead, MARGIN, () =>
+      fiscalFooterLines(subsidiary, invoice.invoiceNumber),
+    );
   }
 }

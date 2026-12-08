@@ -1,5 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import {
+  cleanPdfText,
+  drawLetterhead,
+  drawLetterheadFooters,
+  LETTERHEAD_FOOTER_SPACE,
+  letterheadFrom,
+} from '../../common/pdf/letterhead';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { amountInWords } from '../../crm/proformas/proforma-amount-in-words';
 import { money } from '../../crm/proformas/proforma-pdf.service';
@@ -8,8 +15,7 @@ const MARGIN = 44;
 const INK = '#0F172A';
 const MUTED = '#475569';
 
-const clean = (v?: string | null) =>
-  (v ?? '').replace(/\p{Cc}/gu, ' ').replace(/[\u2010-\u2015]/g, '-');
+const clean = cleanPdfText;
 
 @Injectable()
 export class PayrollTransferOrderPdfService {
@@ -47,7 +53,13 @@ export class PayrollTransferOrderPdfService {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
-        margins: { top: MARGIN, left: MARGIN, right: MARGIN, bottom: 48 },
+        margins: {
+          top: MARGIN,
+          left: MARGIN,
+          right: MARGIN,
+          bottom: LETTERHEAD_FOOTER_SPACE,
+        },
+        bufferPages: true,
         info: { Title: `Ordre de paiement paie ${batch.reference}` },
       });
       const chunks: Buffer[] = [];
@@ -59,27 +71,18 @@ export class PayrollTransferOrderPdfService {
         const width = doc.page.width - 2 * MARGIN;
         let y = MARGIN;
 
-        doc
-          .fillColor(INK)
-          .font('Helvetica-Bold')
-          .fontSize(14)
-          .text(clean(batch.subsidiary.subsidiaryName), MARGIN, y);
+        const letterhead = letterheadFrom(batch.subsidiary);
+        y = drawLetterhead(doc, letterhead, MARGIN);
         doc
           .fillColor(MUTED)
           .font('Helvetica')
-          .fontSize(8.5)
+          .fontSize(9)
           .text(
-            `NIU: ${clean(batch.subsidiary.niu)} · RCCM: ${clean(batch.subsidiary.rccm)} · ${clean(batch.subsidiary.address)}`,
+            `Compte débité : ${clean(batch.treasuryAccount.accountName)} (${clean(batch.treasuryAccount.accountNumber) || '—'})`,
             MARGIN,
-            y + 18,
-          )
-          .text(
-            `Compte débité: ${clean(batch.treasuryAccount.accountName)} (${clean(batch.treasuryAccount.accountNumber) || '—'})`,
-            MARGIN,
-            y + 30,
+            y,
           );
-
-        y += 50;
+        y += 20;
         doc.rect(MARGIN, y, width, 28).fill('#141A06');
         doc
           .fillColor('#C6E911')
@@ -120,7 +123,7 @@ export class PayrollTransferOrderPdfService {
         y += 22;
 
         for (const rec of batch.payrollRecords) {
-          if (y > doc.page.height - 90) {
+          if (y > doc.page.height - LETTERHEAD_FOOTER_SPACE - 30) {
             doc.addPage();
             y = MARGIN;
           }
@@ -185,6 +188,9 @@ export class PayrollTransferOrderPdfService {
             y,
           );
 
+        drawLetterheadFooters(doc, letterhead, MARGIN, () => [
+          `RCCM : ${clean(batch.subsidiary.rccm)} · ${clean(batch.reference)}`,
+        ]);
         doc.end();
       } catch (err) {
         reject(err instanceof Error ? err : new Error(String(err)));
