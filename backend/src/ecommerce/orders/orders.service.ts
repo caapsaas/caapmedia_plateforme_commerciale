@@ -84,6 +84,10 @@ import {
   resolveProductionCost,
 } from './order-controls';
 import {
+  OrderLineCostingService,
+  costedSummary,
+} from '../../crm/quotes/order-line-costing.service';
+import {
   assertOrderTransition,
   assertWorkflowRole,
   BEFORE_PRODUCTION,
@@ -129,6 +133,7 @@ export class OrdersService {
     private readonly productSpecsService: ProductSpecsService,
     private readonly orderNotifications: OrderNotificationsService,
     private readonly entries: EntriesService,
+    private readonly costing: OrderLineCostingService,
     @Optional() private readonly accountingOutbox?: AccountingOutboxService,
     @Optional() private readonly receiptPdf?: OrderReceiptPdfService,
   ) {}
@@ -449,16 +454,31 @@ export class OrdersService {
       subtotal,
       taxAmount,
     );
+    // Lignes à postes de coût : le moteur des devis remplace étapes et résumé.
+    const costed = await this.costing.cost(
+      parsedItems,
+      salesRepSubsidiaryId,
+      vat.applyTax,
+    );
+    orderItemsData.forEach((item, index) => {
+      const line = costed[index];
+      if (!line) return;
+      item.productionSteps = line.steps;
+      item.productionSummary = costedSummary(
+        line,
+        item.total,
+        item.assemblyPrice,
+      );
+    });
     const controls = buildOrderControls(commercialRules, {
       subtotal,
       totalAmount: getNetToPay({ totalAmount, ...withholdings }),
-      lines: orderItemsData.map((item) => ({
+      lines: orderItemsData.map((item, index) => ({
         total: item.total,
         assemblyPrice: item.assemblyPrice,
-        productionCost: resolveProductionCost(
-          item.productionSteps,
-          item.productionSummary,
-        ),
+        productionCost:
+          costed[index]?.totalCost ??
+          resolveProductionCost(item.productionSteps, item.productionSummary),
       })),
     });
 
@@ -491,6 +511,20 @@ export class OrdersService {
           },
         });
         effectiveCustomerId = contact.id;
+      }
+      const quoteIds: (string | undefined)[] = [];
+      for (const line of costed) {
+        quoteIds.push(
+          line
+            ? await this.costing.persist(tx, line, {
+                subsidiaryId: salesRepSubsidiaryId,
+                userId: salesRepId,
+                clientName: occasionalCustomer?.name ?? customerName,
+                contactId: effectiveCustomerId,
+                opportunityId,
+              })
+            : undefined,
+        );
       }
       const newOrder = await tx.order.create({
         data: {
@@ -538,6 +572,7 @@ export class OrdersService {
                     ? `/public/order_item_img/${file.filename}`
                     : undefined,
                   productId: item.productId,
+                  quoteId: quoteIds[index],
                   productOptions: item.options
                     ? {
                         create: item.options.map((option) => ({
@@ -565,8 +600,8 @@ export class OrdersService {
 
       // Création des enregistrements de coût de production figés.
       // L'ordre de newOrder.orderItems correspond à l'ordre d'insertion (parsedItems).
-      for (let i = 0; i < parsedItems.length; i++) {
-        const item = parsedItems[i];
+      for (let i = 0; i < orderItemsData.length; i++) {
+        const item = orderItemsData[i];
         const orderItemId = newOrder.orderItems[i].id;
 
         if (item.productionSteps?.length) {

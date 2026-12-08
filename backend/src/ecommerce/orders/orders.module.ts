@@ -8,6 +8,7 @@ import { OrderControlsService } from './order-controls.service';
 import { OrderReceiptPdfService } from './order-receipt-pdf.service';
 import { ProductSpecsModule } from '../products/product-specs/product-specs.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
+import { QuotesModule } from '../../crm/quotes/quotes.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { NotificationsModule } from '../../notifications/notifications.module';
     NotificationsModule,
     EntriesModule,
     AccountingOutboxModule,
+    QuotesModule,
   ],
   controllers: [OrdersController, OrderControlsController],
   providers: [OrdersService, OrderControlsService, OrderReceiptPdfService],

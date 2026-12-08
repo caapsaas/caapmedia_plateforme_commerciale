@@ -2,6 +2,8 @@ import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsArray,
+  ArrayMaxSize,
+  ArrayMinSize,
   IsInt,
   IsNotEmpty,
   IsEnum,
@@ -9,9 +11,16 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import {
+  MAX_LINES,
+  MAX_MARGIN,
+  QuoteCostLineDto,
+} from '../../../crm/quotes/dto/quote.dto';
 import { CustomerPaymentMethod, DiscountType } from '@prisma/client';
 
 class DirectSaleProductionStepDto {
@@ -97,6 +106,22 @@ class DirectSaleItemDto {
   @ValidateNested()
   @Type(() => DirectSaleProductionSummaryDto)
   productionSummary?: DirectSaleProductionSummaryDto;
+
+  // Postes de coût (lot 2) : recalculés serveur, devis converti par ligne.
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => QuoteCostLineDto)
+  costLines?: QuoteCostLineDto[];
+
+  @ValidateIf((item: DirectSaleItemDto) => item.costLines !== undefined)
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(MAX_MARGIN)
+  marginPercent?: number;
 }
 
 export class CreateDirectSaleDto {

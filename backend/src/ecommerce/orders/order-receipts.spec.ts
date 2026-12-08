@@ -11,6 +11,12 @@ import { OrderNotificationsService } from '../../notifications/order-notificatio
 import { ProductSpecsService } from '../products/product-specs/product-specs.service';
 import { OrderReceiptPdfService } from './order-receipt-pdf.service';
 import { OrdersService } from './orders.service';
+import { OrderLineCostingService } from '../../crm/quotes/order-line-costing.service';
+
+// Aucune ligne à postes de coût dans ces scénarios.
+const noCosting = {
+  cost: (lines: unknown[]) => Promise.resolve(lines.map(() => null)),
+} as unknown as OrderLineCostingService;
 
 describe('Order partial payment receipts & PDF generation', () => {
   const cashier: JwtUser = {
@@ -126,6 +132,7 @@ describe('Order partial payment receipts & PDF generation', () => {
       {} as ProductSpecsService,
       {} as OrderNotificationsService,
       {} as EntriesService,
+      noCosting,
       undefined,
       pdfService,
     );

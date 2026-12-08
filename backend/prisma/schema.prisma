@@ -1181,6 +1181,9 @@ model OrderItem {
   productionSteps   OrderItemProductionStep[]
   productionSummary OrderItemProductionSummary?
   savTickets        AfterSalesTicket[]
+  // Lot 2 devis : fiche de coût convertie, source des étapes et du résumé.
+  quoteId           String?                     @unique @map("quote_id")
+  quote             Quote?                      @relation(fields: [quoteId], references: [id])
 
   @@index([productId])
   @@index([orderId])
@@ -1982,6 +1985,7 @@ model Quote {
   copiedFrom        Quote?          @relation("QuoteCopies", fields: [copiedFromId], references: [id], onDelete: SetNull)
   copies            Quote[]         @relation("QuoteCopies")
   costLines         QuoteCostLine[]
+  orderItem         OrderItem?
 
   @@index([subsidiaryId, createdAt(sort: Desc)])
   @@index([subsidiaryId, status])

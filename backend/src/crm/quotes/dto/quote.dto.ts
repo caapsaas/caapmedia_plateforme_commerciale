@@ -20,10 +20,10 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/pagination/dto/pagination-query.dto';
 
-const MAX_LINES = 60;
+export const MAX_LINES = 60;
 const MAX_AMOUNT = 1_000_000_000;
 const MAX_QUANTITY = 100_000_000;
-const MAX_MARGIN = 999;
+export const MAX_MARGIN = 999;
 const MAX_HOURS = 10_000;
 
 export class QuoteCostLineDto {

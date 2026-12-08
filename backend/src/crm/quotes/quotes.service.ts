@@ -41,6 +41,12 @@ export const QUOTE_DETAIL_INCLUDE = {
   createdBy: { select: { id: true, userName: true } },
 } satisfies Prisma.QuoteInclude;
 
+export interface ConvertedQuoteInput {
+  subsidiaryId: string;
+  userId: string;
+  dto: QuoteInputDto;
+}
+
 const EDITABLE: QuoteStatus[] = [QuoteStatus.DRAFT];
 const CANCELLABLE: QuoteStatus[] = [QuoteStatus.DRAFT, QuoteStatus.VALIDATED];
 
@@ -119,6 +125,33 @@ export class QuotesService {
       });
     });
     return { ...quote, marginCheck: calc.marginCheck };
+  }
+
+  /**
+   * Devis figé d'une ligne de commande directe : créé déjà converti, dans la
+   * transaction de la commande. Le calcul vient de l'appelant (déjà fait hors
+   * transaction) ; le client est celui de la commande, contrôlé par elle.
+   */
+  async createConverted(
+    tx: Prisma.TransactionClient,
+    input: ConvertedQuoteInput,
+    calc: QuoteCalculation,
+  ) {
+    const quoteNumber = await this.nextNumber(tx, input.subsidiaryId);
+    const now = new Date();
+    return tx.quote.create({
+      data: {
+        id: generateId(ID_PREFIXES.QUOTE),
+        quoteNumber,
+        subsidiaryId: input.subsidiaryId,
+        createdById: input.userId,
+        ...quoteData(input.dto, calc),
+        status: QuoteStatus.CONVERTED,
+        validatedAt: now,
+        costLines: { create: calc.lines.map(lineData) },
+      },
+      select: { id: true },
+    });
   }
 
   async update(id: string, dto: QuoteInputDto, user: JwtUser) {

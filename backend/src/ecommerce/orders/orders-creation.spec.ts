@@ -10,6 +10,12 @@ import { OrdersService } from './orders.service';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { ProductSpecsService } from '../products/product-specs/product-specs.service';
 import { OrderNotificationsService } from '../../notifications/order-notifications.service';
+import { OrderLineCostingService } from '../../crm/quotes/order-line-costing.service';
+
+// Aucune ligne à postes de coût dans ces scénarios.
+const noCosting = {
+  cost: (lines: unknown[]) => Promise.resolve(lines.map(() => null)),
+} as unknown as OrderLineCostingService;
 
 describe('Order creation with repeated services', () => {
   const create = jest.fn();
@@ -49,6 +55,7 @@ describe('Order creation with repeated services', () => {
     } as unknown as ProductSpecsService,
     { created: notifyCreated } as unknown as OrderNotificationsService,
     {} as EntriesService,
+    noCosting,
   );
   const draft = {
     customerId: 'customer',

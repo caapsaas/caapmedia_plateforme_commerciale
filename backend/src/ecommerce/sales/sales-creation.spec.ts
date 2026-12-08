@@ -10,6 +10,12 @@ import { SalesService } from './sales.service';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { ProductSpecsService } from '../products/product-specs/product-specs.service';
 import { OrderNotificationsService } from '../../notifications/order-notifications.service';
+import { OrderLineCostingService } from '../../crm/quotes/order-line-costing.service';
+
+// Aucune ligne à postes de coût dans ces scénarios.
+const noCosting = {
+  cost: (lines: unknown[]) => Promise.resolve(lines.map(() => null)),
+} as unknown as OrderLineCostingService;
 
 describe('Direct sales amounts', () => {
   it.each([
@@ -69,6 +75,7 @@ describe('Direct sales amounts', () => {
           created: jest.fn(),
           paymentReceived: jest.fn(),
         } as unknown as OrderNotificationsService,
+        noCosting,
       );
       await service.createDirectSale(
         {

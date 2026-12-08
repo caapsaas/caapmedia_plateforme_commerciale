@@ -55,6 +55,10 @@ import {
   endOfYear,
   subMonths,
 } from 'date-fns';
+import {
+  OrderLineCostingService,
+  costedSummary,
+} from '../../crm/quotes/order-line-costing.service';
 
 @Injectable()
 export class SalesService {
@@ -62,6 +66,7 @@ export class SalesService {
     private readonly prisma: PrismaService,
     private readonly productSpecsService: ProductSpecsService,
     private readonly orderNotifications: OrderNotificationsService,
+    private readonly costing: OrderLineCostingService,
     @Optional() private readonly accountingOutbox?: AccountingOutboxService,
   ) {}
 
@@ -200,6 +205,23 @@ export class SalesService {
           };
         });
 
+        // Lignes à postes de coût : le moteur des devis remplace étapes et résumé.
+        const costed = await this.costing.cost(
+          items,
+          subsidiaryId,
+          vat.applyTax,
+        );
+        orderItemsData.forEach((item, index) => {
+          const line = costed[index];
+          if (!line) return;
+          item.productionSteps = line.steps;
+          item.productionSummary = costedSummary(
+            line,
+            item.total,
+            item.assemblyPrice,
+          );
+        });
+
         const equipmentIds = [
           ...new Set(
             orderItemsData.flatMap((item) =>
@@ -253,15 +275,31 @@ export class SalesService {
           subtotal,
           totalAmount,
           isFullyPaid: true,
-          lines: orderItemsData.map((item) => ({
+          lines: orderItemsData.map((item, index) => ({
             total: item.total,
             assemblyPrice: item.assemblyPrice,
-            productionCost: resolveProductionCost(
-              item.productionSteps,
-              item.productionSummary,
-            ),
+            productionCost:
+              costed[index]?.totalCost ??
+              resolveProductionCost(
+                item.productionSteps,
+                item.productionSummary,
+              ),
           })),
         });
+
+        const quoteIds: (string | undefined)[] = [];
+        for (const line of costed) {
+          quoteIds.push(
+            line
+              ? await this.costing.persist(tx, line, {
+                  subsidiaryId,
+                  userId: salesRepId,
+                  clientName: customer.contactName,
+                  contactId: customerId,
+                })
+              : undefined,
+          );
+        }
 
         // 3. Créer la commande réelle (Order) pour respecter le principe de vente de l'application
         const newOrder = await tx.order.create({
@@ -296,7 +334,10 @@ export class SalesService {
             },
             orderItems: {
               create: orderItemsData.map(
-                (item): Prisma.OrderItemUncheckedCreateWithoutOrderInput => ({
+                (
+                  item,
+                  index,
+                ): Prisma.OrderItemUncheckedCreateWithoutOrderInput => ({
                   id: generateId(ID_PREFIXES.ORDERITEM),
                   quantity: item.quantity,
                   unitPrice: item.unitPrice,
@@ -306,6 +347,7 @@ export class SalesService {
                   specValues: item.specValues,
                   specSnapshot: item.specSnapshot,
                   productId: item.productId,
+                  quoteId: quoteIds[index],
                 }),
               ),
             },
