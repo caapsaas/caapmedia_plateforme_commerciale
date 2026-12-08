@@ -14,6 +14,12 @@ import { ProductSpecsService } from '../products/product-specs/product-specs.ser
 import { OrderNotificationsService } from '../../notifications/order-notifications.service';
 import { EntriesService } from '../../accounting/entries/entries.service';
 import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
+import { OrderLineCostingService } from '../../crm/quotes/order-line-costing.service';
+
+// Aucune ligne à postes de coût dans ces scénarios.
+const noCosting = {
+  cost: (lines: unknown[]) => Promise.resolve(lines.map(() => null)),
+} as unknown as OrderLineCostingService;
 
 describe('OrdersService.settleReceivables', () => {
   const user = {
@@ -83,6 +89,7 @@ describe('OrdersService.settleReceivables', () => {
       {} as ProductSpecsService,
       {} as OrderNotificationsService,
       {} as EntriesService,
+      noCosting,
     );
 
     await expect(
@@ -173,6 +180,7 @@ describe('OrdersService.settleReceivables', () => {
       {} as ProductSpecsService,
       { paymentReceived } as unknown as OrderNotificationsService,
       {} as EntriesService,
+      noCosting,
       { enqueue: outboxEnqueue } as unknown as AccountingOutboxService,
     );
 

@@ -19,6 +19,12 @@ import { OrdersService } from './orders.service';
 import { PrismaService } from '../../common/utils/prisma/prisma.service';
 import { ProductSpecsService } from '../products/product-specs/product-specs.service';
 import { OrderNotificationsService } from '../../notifications/order-notifications.service';
+import { OrderLineCostingService } from '../../crm/quotes/order-line-costing.service';
+
+// Aucune ligne à postes de coût dans ces scénarios.
+const noCosting = {
+  cost: (lines: unknown[]) => Promise.resolve(lines.map(() => null)),
+} as unknown as OrderLineCostingService;
 
 describe('Order cancellation after production', () => {
   const findUnique = jest.fn();
@@ -51,6 +57,7 @@ describe('Order cancellation after production', () => {
     {} as ProductSpecsService,
     { statusChanged } as unknown as OrderNotificationsService,
     { reversePostedEntry } as unknown as EntriesService,
+    noCosting,
   );
   const user = {
     id: 'staff',

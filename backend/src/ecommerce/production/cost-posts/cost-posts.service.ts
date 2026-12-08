@@ -110,9 +110,17 @@ export class CostPostsService {
     });
   }
 
-  // Lot 2 : refuser ici la suppression d'un poste repris dans un devis.
+  // Un poste repris dans un devis se désactive : on ne le supprime pas.
   async remove(id: string) {
     await this.findOrFail(id);
+    const used = await this.prisma.quoteCostLine.count({
+      where: { costPostId: id },
+    });
+    if (used) {
+      throw new ConflictException(
+        'Ce poste figure sur des devis : désactivez-le plutôt.',
+      );
+    }
     await this.prisma.costPost.delete({ where: { id } });
   }
 

@@ -56,6 +56,7 @@ const QUICK_ROUTES: QuickRoute[] = [
   { label: 'Analyse des ventes', to: '/dashboard/sales-analytics', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCIAL_DIRECTOR, UserRole.COMMERCIAL] },
   { label: 'CRM & Devis', to: '/dashboard/crm', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.FINANCIAL_DIRECTOR, UserRole.SECRETARY] },
   { label: 'Proformas', to: '/dashboard/proforma', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.FINANCIAL_DIRECTOR] },
+  { label: 'Devis', to: '/dashboard/quotes', roles: [UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.FINANCIAL_DIRECTOR, UserRole.SUPER_ADMIN] },
   { label: 'Commandes & Facturation', to: '/dashboard/sales', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.CAISSIER, UserRole.FINANCIAL_DIRECTOR, UserRole.PRODUCTION_DIRECTOR] },
   { label: 'Caisse & Encaissements', to: '/dashboard/caisse', roles: [UserRole.CAISSIER] },
   { label: 'Production & Atelier', to: '/dashboard/production', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.PRODUCTION_DIRECTOR] },

@@ -57,6 +57,8 @@ type CartItem = {
     specValues?: SpecValues;
     productionSteps?: ProductionStep[];
     productionSummary?: ProductionSummary;
+    costLines?: ProductionCostResult['costLines'];
+    marginPercent?: number;
 };
 
 const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, selectedCustomer, onOrderPlaced }) => {
@@ -119,12 +121,6 @@ const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, 
         enabled: customerMode === 'existing' && globalSearchTerm.trim().length >= 2,
     });
 
-    // Données nécessaires pour ProductionCostModal — chargées une fois au montage
-    const { data: configuredEquipments = [] } = useQuery<EquipmentWithCost[]>({
-        queryKey: ['equipment-configured'],
-        queryFn: () => getProductionEquipments(),
-    });
-
     const { data: commercialParams = null } = useQuery<CommercialParams | null>({
         queryKey: ['commercial-params'],
         queryFn: getCommercialParams,
@@ -158,10 +154,14 @@ const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, 
                     product, quantity, unitPrice, discount: 0,
                     specValues, productionSteps: productionResult.steps,
                     productionSummary: productionResult.summary,
+                    costLines: productionResult.costLines,
+                    marginPercent: productionResult.marginPercent,
                 }];
             }
-            // Même service, même coût de prod, pas de specs → fusionne si possible
-            const existing = currentCart.find(item =>
+            // Même service, même coût de prod, pas de specs → fusionne si possible.
+            // Une ligne à postes est calculée pour sa quantité : jamais fusionnée.
+            const existing = !productionResult.costLines && currentCart.find(item =>
+                !item.costLines &&
                 item.product.id === product.id &&
                 !item.specValues &&
                 Math.abs(item.unitPrice - unitPrice) < 0.01
@@ -178,6 +178,8 @@ const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, 
                 product, quantity, unitPrice, discount: 0,
                 productionSteps: productionResult.steps,
                 productionSummary: productionResult.summary,
+                costLines: productionResult.costLines,
+                marginPercent: productionResult.marginPercent,
             }];
         });
         setQuantities(prev => ({ ...prev, [product.id]: 0 }));
@@ -294,6 +296,8 @@ const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, 
                 productionSummary: item.productionSummary
                     ? { ...item.productionSummary, marginPercent: realMargin ?? item.productionSummary.marginPercent }
                     : undefined,
+                costLines: item.costLines,
+                marginPercent: item.marginPercent,
             };
         });
 
@@ -686,7 +690,7 @@ const NewOrder: React.FC<NewOrderProps> = ({ subsidiary, products: allProducts, 
                 <AddItemMultiStepModal
                     productName={addItemModalState.product.name}
                     quantity={addItemModalState.quantity}
-                    configuredEquipments={configuredEquipments}
+                    productId={addItemModalState.product.id}
                     commercialParams={commercialParams}
                     resolvedWorkflow={addItemModalState.resolvedWorkflow}
                     schema={addItemModalState.schema}

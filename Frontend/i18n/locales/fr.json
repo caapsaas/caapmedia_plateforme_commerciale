@@ -281,7 +281,8 @@
     "proforma": "Proforma",
     "salesAnalytics": "Analyse des Ventes",
     "purchaseAnalytics": "Analyse des Achats",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "quotes": "Devis"
   },
   "roles": {
     "SUPER_ADMIN": "Super Administrateur",
@@ -2052,7 +2053,8 @@
       "empty": "Aucune demande de devis en ligne pour le moment.",
       "createProforma": "Créer Proforma",
       "markInProgress": "Prendre en charge",
-      "viewFile": "Voir la maquette"
+      "viewFile": "Voir la maquette",
+      "createQuote": "Créer un devis"
     },
     "accounts": {
       "title": "Gestion des Comptes",
@@ -4960,5 +4962,107 @@
     "raciMetricsTab": "Indicateurs RACI",
     "all": "Tous",
     "overdue": "En retard"
+  },
+  "quotes": {
+    "title": "Devis",
+    "subtitle": "Fiches de coût : postes, marge et prix de vente.",
+    "create": "Nouveau devis",
+    "search": "Rechercher un numéro ou un client",
+    "loadError": "Impossible de charger les devis.",
+    "retry": "Réessayer",
+    "noResult": "Aucun résultat pour cette recherche",
+    "empty": "Aucun devis pour le moment",
+    "actionError": "L'action a échoué.",
+    "saveError": "Le devis n'a pas pu être enregistré.",
+    "saved": "Devis {{number}} enregistré",
+    "sheetTitle": "Devis",
+    "newTitle": "Nouveau devis",
+    "sheetSubtitle": "Les montants sont recalculés par le serveur à chaque modification.",
+    "contact": "Client existant",
+    "contactPlaceholder": "Rechercher un contact (facultatif)",
+    "clientName": "Nom du client",
+    "clientCompany": "Entreprise",
+    "clientEmail": "E-mail",
+    "clientPhone": "Téléphone",
+    "service": "Service",
+    "servicePlaceholder": "Choisir un service",
+    "quantity": "Quantité",
+    "options": "Options du service",
+    "notes": "Notes internes",
+    "margin": "Marge",
+    "marginBounds": "Bornes conseillées : {{min}} % à {{max}} %",
+    "previewError": "Calcul impossible avec ces saisies.",
+    "recapEmpty": "Choisissez un service et une quantité pour voir le prix.",
+    "recap": {
+      "totalCost": "Coût total",
+      "unitCost": "Coût unitaire",
+      "unitHt": "Prix unitaire HT",
+      "unitTtc": "Prix unitaire TTC",
+      "totalHt": "Total HT",
+      "tax": "TVA ({{rate}} %)",
+      "totalTtc": "Total TTC",
+      "realMargin": "Marge réelle"
+    },
+    "marginBlocked": "Marge hors des bornes autorisées : le devis ne peut pas être enregistré.",
+    "marginWarning": "Marge hors des bornes conseillées.",
+    "validate": "Valider le devis",
+    "spreadsheet": "Tableur",
+    "tabs": {
+      "all": "Tous"
+    },
+    "status": {
+      "DRAFT": "Brouillon",
+      "VALIDATED": "Validé",
+      "CONVERTED": "Converti",
+      "CANCELLED": "Annulé"
+    },
+    "actions": {
+      "open": "Ouvrir",
+      "copy": "Dupliquer",
+      "cancel": "Annuler le devis"
+    },
+    "table": {
+      "number": "N°",
+      "client": "Client",
+      "service": "Service",
+      "totalTtc": "Total TTC",
+      "margin": "Marge réelle",
+      "status": "Statut",
+      "createdAt": "Créé le"
+    },
+    "lines": {
+      "title": "Postes de coût",
+      "freeLine": "Ligne libre",
+      "empty": "Aucun poste. Ajoutez-en depuis la liste ci-dessous.",
+      "label": "Libellé du poste",
+      "remove": "Retirer le poste",
+      "add": "Ajouter un poste",
+      "rate": "Tarif",
+      "hours": "Heures",
+      "pieces": "Pièces",
+      "multiplier": "Multiplicateur",
+      "quantity": "Quantité",
+      "quantityAuto": "Quantité (calculée)",
+      "materialPlaceholder": "Choisir une matière",
+      "stockHint": "En stock : {{stock}} {{unit}}",
+      "packaging": "Unité d’achat",
+      "baseUnit": "Unité de base",
+      "poses": "Poses par feuille",
+      "waste": "Gâche %",
+      "sheetsHint": "{{sheets}} feuilles nécessaires (gâche incluse)"
+    }
+  },
+  "orderCosting": {
+    "batch": "Lot de production",
+    "workflowPrefilled": "Workflow pré-rempli",
+    "totalCost": "Coût de production (lot)",
+    "totalHt": "Prix de vente total (HT)",
+    "forUnits": "pour {{count}} unité(s)",
+    "unitPrice": "Prix unitaire HT",
+    "noLines": "Ajoutez au moins un poste de coût.",
+    "noMargin": "Saisissez une marge.",
+    "pending": "Calcul en cours, patientez un instant.",
+    "next": "Suivant",
+    "addToCart": "Ajouter au panier"
   }
 }

@@ -20,6 +20,7 @@ import SalesAnalysisPage from './Pages/SalesAnalysisPage';
 import PurchaseAnalysisPage from './Pages/PurchaseAnalysisPage';
 import Disbursement from './Pages/Disbursement';
 import ProformaPage from './Pages/ProformaPage';
+import QuotesPage from './Pages/QuotesPage';
 import CreditHistoryPage from './Pages/CreditHistoryPage';
 import FinancialHistoryPage from './Pages/FinancialHistoryPage';
 import NotificationsPage from './Pages/NotificationsPage';
@@ -343,6 +344,7 @@ const salesAnalyticsRoute = createRoute({ getParentRoute: () => dashboardRoute, 
 const purchaseAnalyticsRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/purchase-analytics', component: PurchaseAnalysisPage });
 const disbursementRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/disbursement', component: Disbursement });
 const proformaRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/proforma', component: ProformaPage });
+const quotesRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/quotes', component: QuotesPage });
 const creditHistoryRoute = createRoute({
   getParentRoute: () => dashboardRoute,
   path: '/credit-history',
@@ -381,6 +383,7 @@ const routeTree = rootRoute.addChildren([
     purchaseAnalyticsRoute,
     disbursementRoute,
     proformaRoute,
+    quotesRoute,
     creditHistoryRoute,
     financialHistoryRoute,
     notificationsRoute,

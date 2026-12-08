@@ -1,6 +1,7 @@
 import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsDateString,
@@ -17,9 +18,15 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  MAX_LINES,
+  MAX_MARGIN,
+  QuoteCostLineDto,
+} from '../../../crm/quotes/dto/quote.dto';
 import { OrderSource, DiscountType } from '@prisma/client';
 import { OrderStatus, CustomerPaymentMethod } from '@prisma/client';
 import { ProductionStatus } from '@prisma/client';
@@ -138,6 +145,23 @@ class CreateOrderItemDto {
   @ValidateNested()
   @Type(() => CreateProductionSummaryDto)
   productionSummary?: CreateProductionSummaryDto;
+
+  // Postes de coût (lot 2) : le serveur recalcule tout, crée un devis converti
+  // et en dérive productionSteps/productionSummary (ceux envoyés sont ignorés).
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => QuoteCostLineDto)
+  costLines?: QuoteCostLineDto[];
+
+  @ValidateIf((item: CreateOrderItemDto) => item.costLines !== undefined)
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(MAX_MARGIN)
+  marginPercent?: number;
 }
 
 export class OccasionalOrderCustomerDto {
