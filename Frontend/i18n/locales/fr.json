@@ -5064,5 +5064,42 @@
     "pending": "Calcul en cours, patientez un instant.",
     "next": "Suivant",
     "addToCart": "Ajouter au panier"
+  },
+  "proformaTerms": {
+    "deliveryTerms": "Délai de livraison",
+    "deliveryPlaceholder": "Ex. 10 jours ouvrés après validation du BAT",
+    "paymentTerms": "Mode de règlement",
+    "paymentPlaceholder": "Ex. virement, espèces, mobile money",
+    "schedule": "Échéancier de paiement",
+    "noSchedule": "Pas d’échéancier : paiement selon les conditions habituelles.",
+    "totalPercent": "Total : {{total}} %",
+    "label": "Libellé",
+    "when": "Exigible",
+    "days": "Jours après livraison",
+    "dueDate": "Date",
+    "remove": "Retirer l’échéance",
+    "add": "Ajouter une échéance",
+    "incomplete": "L’échéancier doit totaliser 100 % pour envoyer la proforma.",
+    "deposit": "Acompte",
+    "balance": "Solde",
+    "linesFromQuotes": "Lignes reprises de devis : elles ne se modifient pas ici. Révisez les devis pour changer les prix.",
+    "triggers": {
+      "ON_ORDER": "À la commande",
+      "ON_DELIVERY": "À la livraison",
+      "DAYS_AFTER_DELIVERY": "N jours après livraison",
+      "ON_DATE": "À une date"
+    }
+  },
+  "quotesToProforma": {
+    "title": "Créer la proforma",
+    "subtitle": "Une ligne par devis, au prix unitaire TTC du devis.",
+    "select": "Sélectionner {{number}}",
+    "selected": "{{count}} devis sélectionné(s)",
+    "open": "Créer la proforma",
+    "clear": "Vider la sélection",
+    "validityDays": "Validité (jours)",
+    "submit": "Créer la proforma",
+    "created": "Proforma {{number}} créée",
+    "error": "La proforma n’a pas pu être créée."
   }
 }

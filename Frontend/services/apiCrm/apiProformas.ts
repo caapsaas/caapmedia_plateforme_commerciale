@@ -17,7 +17,35 @@ export interface ProformaItem {
   description?: string;
 }
 
-export interface CreateProformaData {
+export const INSTALLMENT_TRIGGERS = ['ON_ORDER', 'ON_DELIVERY', 'DAYS_AFTER_DELIVERY', 'ON_DATE'] as const;
+export type InstallmentTrigger = (typeof INSTALLMENT_TRIGGERS)[number];
+
+/** Échéance saisie : le serveur calcule le montant TTC à partir du pourcentage. */
+export interface ProformaInstallmentInput {
+  label: string;
+  trigger: InstallmentTrigger;
+  days?: number;
+  dueDate?: string;
+  percent: number;
+}
+
+export interface ProformaInstallment extends Omit<ProformaInstallmentInput, 'percent' | 'days' | 'dueDate'> {
+  id: string;
+  order: number;
+  days: number | null;
+  dueDate: string | null;
+  percent: string;
+  amountTtc: string;
+}
+
+/** Conditions commerciales imprimées et échéancier, communs à toutes les proformas. */
+export interface ProformaTerms {
+  deliveryTerms?: string;
+  paymentTerms?: string;
+  installments?: ProformaInstallmentInput[];
+}
+
+export interface CreateProformaData extends ProformaTerms {
   leadId?: string;
   opportunityId?: string;
   contactId?: string;
@@ -74,6 +102,9 @@ export interface Proforma extends DocumentWithholdings {
   status: ProformaStatus;
   validityDate: string;
   notes?: string;
+  deliveryTerms?: string | null;
+  paymentTerms?: string | null;
+  installments?: ProformaInstallment[];
   rejectedAt?: string;
   rejectionReason?: string;
   createdBy: string;
@@ -86,6 +117,18 @@ export interface Proforma extends DocumentWithholdings {
 // Créer une proforma
 export const createProforma = async (data: CreateProformaData): Promise<Proforma> => {
   const { data: response } = await api.post('/crm/proformas', data);
+  return response;
+};
+
+export interface ProformaFromQuotesData extends ProformaTerms {
+  quoteIds: string[];
+  validityDays?: number;
+  notes?: string;
+}
+
+// Regrouper des devis validés d'un même client dans une proforma
+export const createProformaFromQuotes = async (data: ProformaFromQuotesData): Promise<Proforma> => {
+  const { data: response } = await api.post<Proforma>('/crm/proformas/from-quotes', data);
   return response;
 };
 
