@@ -35,6 +35,7 @@ const record = {
   clientName: 'Client',
   clientEmail: 'client@example.test',
   validityDate: new Date(Date.now() + 86_400_000),
+  installments: [],
   items: [
     {
       id: 'line',

@@ -1986,6 +1986,7 @@ model Quote {
   copies            Quote[]         @relation("QuoteCopies")
   costLines         QuoteCostLine[]
   orderItem         OrderItem?
+  proformaItems     ProformaItem[]
 
   @@index([subsidiaryId, createdAt(sort: Desc)])
   @@index([subsidiaryId, status])
@@ -3402,11 +3403,15 @@ model Proforma {
   totalAmount         Decimal      @default(0) @map("total_amount") @db.Decimal(15, 2)
 
   // Statut & Validité
-  status          ProformaStatus @default(DRAFT) @map("status")
-  validityDate    DateTime       @map("validity_date")
-  notes           String?        @map("notes")
-  rejectedAt      DateTime?      @map("rejected_at")
-  rejectionReason String?        @map("rejection_reason") @db.VarChar(500)
+  status          ProformaStatus        @default(DRAFT) @map("status")
+  validityDate    DateTime              @map("validity_date")
+  notes           String?               @map("notes")
+  // Lot 3 : conditions commerciales imprimées et échéancier de paiement.
+  deliveryTerms   String?               @map("delivery_terms") @db.VarChar(255)
+  paymentTerms    String?               @map("payment_terms") @db.VarChar(255)
+  installments    ProformaInstallment[]
+  rejectedAt      DateTime?             @map("rejected_at")
+  rejectionReason String?               @map("rejection_reason") @db.VarChar(500)
 
   // Tracking
   createdBy     String    @map("created_by")
@@ -3432,6 +3437,30 @@ model Proforma {
   @@map("proformas")
 }
 
+enum InstallmentTrigger {
+  ON_ORDER
+  ON_DELIVERY
+  DAYS_AFTER_DELIVERY
+  ON_DATE
+}
+
+// Échéance d'une proforma : pourcentage du TTC, montant figé à l'enregistrement.
+model ProformaInstallment {
+  id         String             @id @map("id")
+  proformaId String             @map("proforma_id")
+  proforma   Proforma           @relation(fields: [proformaId], references: [id], onDelete: Cascade)
+  order      Int                @map("order")
+  label      String             @map("label") @db.VarChar(120)
+  trigger    InstallmentTrigger @map("trigger")
+  days       Int?               @map("days")
+  dueDate    DateTime?          @map("due_date")
+  percent    Decimal            @map("percent") @db.Decimal(5, 2)
+  amountTtc  Decimal            @map("amount_ttc") @db.Decimal(15, 2)
+
+  @@index([proformaId])
+  @@map("proforma_installments")
+}
+
 model ProformaItem {
   id String @id @default(uuid()) @map("id")
 
@@ -3451,8 +3480,13 @@ model ProformaItem {
   productionStepsJson Json?        @map("production_steps_json")
   marginPercent       Decimal?     @map("margin_percent") @db.Decimal(5, 2)
   description         String?      @map("description") @db.VarChar(500)
+  // Devis chiffré repris sur cette ligne. Pas unique : une révision V2 copie
+  // ses lignes ; c'est le statut CONVERTED du devis qui empêche le réemploi.
+  quoteId             String?      @map("quote_id")
+  quote               Quote?       @relation(fields: [quoteId], references: [id], onDelete: SetNull)
 
   @@index([proformaId])
+  @@index([quoteId])
   @@index([productId])
   @@map("proforma_items")
 }

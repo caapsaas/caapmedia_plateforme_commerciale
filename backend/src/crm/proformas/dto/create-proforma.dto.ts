@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DiscountType } from '@prisma/client';
+import { ProformaTermsDto } from './proforma-terms.dto';
 
 export class ProformaItemDto {
   @IsString()
@@ -62,7 +63,7 @@ export class ProformaItemDto {
   description?: string;
 }
 
-export class CreateProformaDto {
+export class CreateProformaDto extends ProformaTermsDto {
   @IsString()
   @IsOptional()
   leadId?: string;
