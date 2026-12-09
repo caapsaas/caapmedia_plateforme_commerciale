@@ -695,19 +695,22 @@ const OrderWorkflowAndDocumentsSection: React.FC<OrderWorkflowAndDocumentsSectio
           onClose={() => setBlModalState({ open: false })}
         />
       )}
-      <OrderDeliveryDialog
-        isOpen={showDeliveryDialog}
-        order={order}
-        isSaving={statusMutation.isPending}
-        onClose={() => setShowDeliveryDialog(false)}
-        onConfirmDelivery={(delivery) =>
-          statusMutation.mutate({
-            orderId: order.id,
-            status: OrderStatus.DELIVERED,
-            delivery,
-          })
-        }
-      />
+      {/* Monté seulement à l'ouverture : chaque livraison repart avec une clé d'idempotence et des quantités neuves. */}
+      {showDeliveryDialog && (
+        <OrderDeliveryDialog
+          isOpen
+          order={order}
+          isSaving={statusMutation.isPending}
+          onClose={() => setShowDeliveryDialog(false)}
+          onConfirmDelivery={(delivery) =>
+            statusMutation.mutate({
+              orderId: order.id,
+              status: OrderStatus.DELIVERED,
+              delivery,
+            })
+          }
+        />
+      )}
       <OrderCancellationDialog
         isOpen={showCancelDialog}
         order={order}
