@@ -188,6 +188,18 @@ const CASH_FAMILY_ACCOUNT_TYPES: AccountType[] = [
   AccountType.EXPENSE_BOX,
 ];
 
+// Chaque espèce a son sous-compte 57x : sinon une remise caisse → coffre se solde sur un seul compte.
+function cashLedgerAccount(
+  accountType: AccountType | undefined,
+  mappings: Record<string, string>,
+): string {
+  if (accountType === AccountType.SAFE)
+    return mappings['SAFE_ACCOUNT'] || '571200';
+  if (accountType === AccountType.EXPENSE_BOX)
+    return mappings['EXPENSE_BOX_ACCOUNT'] || '571100';
+  return mappings['CASH_ACCOUNT'] || '571000';
+}
+
 // Opérations dont la source est une transaction financière sur un compte de trésorerie.
 const TREASURY_BACKED_SOURCES: OperationSource[] = [
   'TREASURY_INCOME',
@@ -397,12 +409,9 @@ export class JournalizationService {
 
     const isCashFamily =
       !!accountType && CASH_FAMILY_ACCOUNT_TYPES.includes(accountType);
-    const treasuryAccount =
-      accountType === AccountType.EXPENSE_BOX
-        ? mappings['EXPENSE_BOX_ACCOUNT'] || '571100'
-        : isCashFamily
-          ? mappings['CASH_ACCOUNT'] || '571000'
-          : ctx.bankAccountCode || mappings['BANK_ACCOUNT'] || '521000';
+    const treasuryAccount = isCashFamily
+      ? cashLedgerAccount(accountType, mappings)
+      : ctx.bankAccountCode || mappings['BANK_ACCOUNT'] || '521000';
 
     switch (sourceType) {
       // ── VIREMENT INTER-COMPTES TRÉSORERIE (décaissement typé) ────────
@@ -413,7 +422,7 @@ export class JournalizationService {
           !!destinationAccountType &&
           CASH_FAMILY_ACCOUNT_TYPES.includes(destinationAccountType);
         const destinationAccount = isDestCashFamily
-          ? mappings['CASH_ACCOUNT'] || '571000'
+          ? cashLedgerAccount(destinationAccountType, mappings)
           : ctx.destinationBankAccountCode ||
             mappings['BANK_ACCOUNT'] ||
             '521000';
