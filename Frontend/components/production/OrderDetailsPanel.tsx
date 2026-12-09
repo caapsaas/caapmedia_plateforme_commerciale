@@ -11,6 +11,7 @@ import OrderInstallmentsSection from '../sales/OrderInstallmentsSection';
 import OrderWorkflowAndDocumentsSection, { OrderCancellationDialog } from '../sales/OrderWorkflowAndDocumentsSection';
 import RaciMatrixSection from '../raci/RaciMatrixSection';
 import { useI18n } from '../../i18n';
+import OrderMaterialNeedsSection from '../sales/OrderMaterialNeedsSection';
 import { BACKEND_ORIGIN as BACKEND_BASE } from '../../services/apiConfig';
 
 // ─── Formatters ────────────────────────────────────────────────────────────
@@ -353,6 +354,10 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
                     <div>
                         <SectionTitle>{t('orderControls.title')}</SectionTitle>
                         <OrderControlsSection key={order.id} order={order} />
+                    </div>
+                    <div>
+                        <SectionTitle>{t('materialNeeds.title')}</SectionTitle>
+                        <OrderMaterialNeedsSection orderId={order.id} />
                     </div>
                     {order.installments?.length ? (
                         <div>

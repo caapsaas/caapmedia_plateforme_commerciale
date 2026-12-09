@@ -8,6 +8,7 @@ import {
 import { getPresetPeriodDates } from '../../utils/datePeriods';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
+import MaterialShortagesPanel from './MaterialShortagesPanel';
 import { useToast } from '../../context/ToastContext';
 import {
     getPurchaseOrders, getPurchaseOrderById, createPurchaseOrder, receivePurchaseOrderItems,
@@ -90,7 +91,7 @@ const Purchasing: React.FC = () => {
     const canManageOrders = !isSuperAdmin && !!activeRole && [UserRole.ADMIN, UserRole.PURCHASING_MANAGER, UserRole.FINANCIAL_DIRECTOR].includes(activeRole);
     const canPay = activeRole === UserRole.SUPER_ADMIN;
 
-    const [activeTab, setActiveTab] = useState<'orders' | 'receipts'>('orders');
+    const [activeTab, setActiveTab] = useState<'orders' | 'receipts' | 'shortages'>('orders');
     const [showHistory, setShowHistory] = useState(true);
     const [filters, setFilters] = useState<FindAllPurchaseOrdersDto>(initialFilterState);
     const [appliedFilters, setAppliedFilters] = useState<FindAllPurchaseOrdersDto>(initialFilterState);
@@ -128,9 +129,9 @@ const Purchasing: React.FC = () => {
 
     const invalidate = () => queryClient.invalidateQueries({ queryKey: ['purchaseOrders'] });
 
-    const { mutate: createPO } = useMutation({
+    const { mutate: createPO, isPending: isCreatingPO } = useMutation({
         mutationFn: createPurchaseOrder,
-        onSuccess: () => { toast.success('Commande créée', 'Le bon de commande a été envoyé.'); invalidate(); closeModal(); },
+        onSuccess: () => { toast.success('Commande créée', 'Le bon de commande a été envoyé.'); invalidate(); queryClient.invalidateQueries({ queryKey: ['materialShortages'] }); closeModal(); },
         onError: () => toast.error('Erreur', 'Impossible de créer la commande.'),
     });
 
@@ -228,17 +229,20 @@ const Purchasing: React.FC = () => {
                     ) : undefined
                 }
             >
-                <TabBar<'orders' | 'receipts'>
+                <TabBar<'orders' | 'receipts' | 'shortages'>
                     active={activeTab}
                     onChange={setActiveTab}
                     tabs={[
                         { value: 'orders', label: t('purchasing.tabs.orders') },
                         { value: 'receipts', label: t('purchasing.tabs.receipts') },
+                        { value: 'shortages', label: t('materialNeeds.tab') },
                     ]}
                 />
             </PageHeader>
 
-            {activeTab === 'orders' ? (
+            {activeTab === 'shortages' ? (
+                <MaterialShortagesPanel onCreate={createPO} isCreating={isCreatingPO} />
+            ) : activeTab === 'orders' ? (
             <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xs p-5 pt-0 space-y-4">
                 <button
                     type="button"
