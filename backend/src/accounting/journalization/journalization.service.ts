@@ -7,6 +7,7 @@ import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import { DEFAULT_VAT_WHERE } from '../../ecommerce/taxes/tax-settings';
 import type { ThirdPartyRef } from '../outbox/accounting-outbox.service';
 import { ensureBankLedgerAccount } from '../accounts/bank-ledger-account';
+import { automaticEntryReference } from './entry-reference';
 
 export type OperationSource =
   | 'TREASURY_INCOME'
@@ -286,7 +287,7 @@ export class JournalizationService {
 
     await this.entriesService.createAutomaticEntry({
       date: operationDate,
-      reference: `${sourceType}-${sourceId}`,
+      reference: automaticEntryReference(sourceType, sourceId),
       description,
       journalCode,
       subsidiaryId,
