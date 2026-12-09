@@ -10,7 +10,11 @@ import {
 
 const thirds = [
   { label: 'Acompte', trigger: InstallmentTrigger.ON_ORDER, percent: 33.33 },
-  { label: 'Livraison', trigger: InstallmentTrigger.ON_DELIVERY, percent: 33.33 },
+  {
+    label: 'Livraison',
+    trigger: InstallmentTrigger.ON_DELIVERY,
+    percent: 33.33,
+  },
   {
     label: 'Solde',
     trigger: InstallmentTrigger.DAYS_AFTER_DELIVERY,
@@ -35,7 +39,12 @@ describe('buildInstallments', () => {
 
   it('only keeps the field that matches the trigger', () => {
     const [row] = buildInstallments(100, [
-      { label: 'x', trigger: InstallmentTrigger.ON_ORDER, days: 5, percent: 100 },
+      {
+        label: 'x',
+        trigger: InstallmentTrigger.ON_ORDER,
+        days: 5,
+        percent: 100,
+      },
     ]);
     expect(row.days).toBeNull();
     expect(row.dueDate).toBeNull();

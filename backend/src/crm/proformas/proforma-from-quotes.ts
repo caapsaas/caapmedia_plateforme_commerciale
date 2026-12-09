@@ -64,7 +64,8 @@ export function quoteToProformaItem(
     productId: quote.serviceItemId,
     quantity: quote.quantity,
     unitPrice: new Prisma.Decimal(quote.unitPriceTtc).toNumber(),
-    specValues: (quote.specValues as Record<string, unknown> | null) ?? undefined,
+    specValues:
+      (quote.specValues as Record<string, unknown> | null) ?? undefined,
     marginPercent: Math.min(
       new Prisma.Decimal(quote.marginPercent).toNumber(),
       MAX_STORED_MARGIN,
