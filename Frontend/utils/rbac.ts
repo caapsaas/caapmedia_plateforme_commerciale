@@ -162,6 +162,12 @@ export const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
     UserRole.COMMERCIAL,
     UserRole.FINANCIAL_DIRECTOR,
   ],
+  '/dashboard/quotes': [
+    UserRole.SUPER_ADMIN,
+    UserRole.ADMIN,
+    UserRole.COMMERCIAL,
+    UserRole.FINANCIAL_DIRECTOR,
+  ],
   '/dashboard/sales': PERMISSION_ROLES['orders.view'],
   '/dashboard/caisse': [UserRole.CAISSIER],
   '/dashboard/cashier-receipts': [UserRole.CAISSIER, UserRole.SUPER_ADMIN],
