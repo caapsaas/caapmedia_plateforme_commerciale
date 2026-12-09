@@ -1080,6 +1080,8 @@ model Order {
   productionHistory       OrderProductionHistory[]
   cancellationReason      String?                  @map("cancellation_reason") @db.VarChar(1000)
   deliveries              Json?                    @map("deliveries")
+  // Lot 4 : échéancier repris de la proforma ; statuts déduits de amountPaid.
+  installments            OrderInstallment[]
   // Remises globales, acompte/dérogation, marge, BAT & délai atelier (Lot 3)
   globalDiscount          Decimal                  @default(0) @map("global_discount") @db.Decimal(15, 2)
   globalDiscountType      DiscountType             @default(AMOUNT) @map("global_discount_type")
@@ -3459,6 +3461,25 @@ model ProformaInstallment {
 
   @@index([proformaId])
   @@map("proforma_installments")
+}
+
+// Échéance d'une commande. dueDate fixée quand l'événement survient
+// (commande, livraison complète) ; aucun lien direct avec les paiements.
+model OrderInstallment {
+  id        String             @id @map("id")
+  orderId   String             @map("order_id")
+  order     Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sequence  Int                @map("sequence")
+  label     String             @map("label") @db.VarChar(120)
+  trigger   InstallmentTrigger @map("trigger")
+  days      Int?               @map("days")
+  dueDate   DateTime?          @map("due_date")
+  percent   Decimal            @map("percent") @db.Decimal(5, 2)
+  amountTtc Decimal            @map("amount_ttc") @db.Decimal(15, 2)
+
+  @@index([orderId])
+  @@index([dueDate])
+  @@map("order_installments")
 }
 
 model ProformaItem {

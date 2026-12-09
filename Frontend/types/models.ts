@@ -621,6 +621,7 @@ export interface Order extends OrderControls, DocumentWithholdings {
   items: OrderItem[];
   orderItems?: OrderItem[];
   deliveries?: OrderDelivery[];
+  installments?: OrderInstallment[];
   totalAmount: number;
   subtotal: number;
   taxAmount: number;
@@ -2137,4 +2138,17 @@ export interface RaciProject {
   ownerId: string;
   owner?: RaciUserSummary;
   raciMatrix?: RaciMatrix | null;
+}
+
+export interface OrderInstallment {
+  id: string;
+  sequence: number;
+  label: string;
+  trigger: 'ON_ORDER' | 'ON_DELIVERY' | 'DAYS_AFTER_DELIVERY' | 'ON_DATE';
+  days: number | null;
+  dueDate: string | null;
+  percent: number;
+  amountTtc: number;
+  paidAmount: number;
+  status: 'PAID' | 'PARTIAL' | 'UPCOMING' | 'OVERDUE';
 }

@@ -5101,5 +5101,19 @@
     "submit": "Créer la proforma",
     "created": "Proforma {{number}} créée",
     "error": "La proforma n’a pas pu être créée."
+  },
+  "orderInstallments": {
+    "title": "Échéancier de paiement",
+    "label": "Échéance",
+    "due": "Exigible",
+    "amount": "Montant TTC",
+    "status": "État",
+    "paid": "{{amount}} réglé",
+    "statuses": {
+      "PAID": "Payée",
+      "PARTIAL": "Partielle",
+      "UPCOMING": "À venir",
+      "OVERDUE": "En retard"
+    }
   }
 }

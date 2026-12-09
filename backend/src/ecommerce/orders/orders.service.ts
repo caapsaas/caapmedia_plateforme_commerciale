@@ -40,6 +40,7 @@ import {
   JournalEntryStatus,
   NotificationType,
   Order,
+  OrderInstallment,
   PaymentStatus,
   Prisma,
   ProductionStatus,
@@ -107,6 +108,10 @@ type RecordedDelivery = {
   }[];
 };
 
+import {
+  dueDateOnDelivery,
+  withInstallmentStatuses,
+} from './order-installments';
 // Allowlist shared by every order response, including raw Prisma responses.
 import { recordOrderTreasuryReceipt } from '../record-order-payment-tx';
 
@@ -137,6 +142,27 @@ export class OrdersService {
     @Optional() private readonly accountingOutbox?: AccountingOutboxService,
     @Optional() private readonly receiptPdf?: OrderReceiptPdfService,
   ) {}
+
+  private mapInstallments(order: {
+    installments?: OrderInstallment[];
+    amountPaid?: Prisma.Decimal | null;
+  }) {
+    return withInstallmentStatuses(
+      order.installments ?? [],
+      order.amountPaid ?? 0,
+    ).map((row) => ({
+      id: row.id,
+      sequence: row.sequence,
+      label: row.label,
+      trigger: row.trigger,
+      days: row.days,
+      dueDate: row.dueDate,
+      percent: row.percent.toNumber(),
+      amountTtc: row.amountTtc.toNumber(),
+      paidAmount: row.paidAmount.toNumber(),
+      status: row.status,
+    }));
+  }
 
   // Fonction utilitaire pour mapper une commande à son format de réponse
   private mapOrderToResponse(
@@ -235,6 +261,7 @@ export class OrdersService {
             })),
       deliveries:
         (order as { deliveries?: RecordedDelivery[] }).deliveries ?? [],
+      installments: this.mapInstallments(order),
       orderItems: (order.orderItems ?? []).map((item: any) => ({
         id: item.id,
         productName: item.product?.name ?? item.productName,
@@ -1133,8 +1160,21 @@ export class OrdersService {
       }
     }
 
+    const installmentDates =
+      recordedDelivery && nextStatus === OrderStatus.DELIVERED
+        ? this.installmentDatesOnDelivery(
+            order.installments ?? [],
+            new Date(recordedDelivery.deliveredOn),
+          )
+        : [];
     return this.prisma
       .$transaction(async (tx) => {
+        for (const { id: installmentId, dueDate } of installmentDates) {
+          await tx.orderInstallment.update({
+            where: { id: installmentId, orderId: id },
+            data: { dueDate },
+          });
+        }
         const updatedOrder = await tx.order.update({
           where: {
             id,
@@ -1950,8 +1990,20 @@ export class OrdersService {
   // Les créances clients se consultent via GET /ecommerce/orders avec les
   // filtres paymentStatus (voir CreditManagement.tsx).
 
+  // La livraison complète rend exigibles les échéances qui en dépendent.
+  private installmentDatesOnDelivery(
+    installments: OrderInstallment[],
+    deliveredOn: Date,
+  ) {
+    return installments.flatMap((row) => {
+      const dueDate = dueDateOnDelivery(row, deliveredOn);
+      return dueDate ? [{ id: row.id, dueDate }] : [];
+    });
+  }
+
   private get orderFullInclude() {
     return {
+      installments: { orderBy: { sequence: 'asc' } as const },
       customer: { select: orderCustomerSelect },
       salesRep: { select: orderSalesRepSelect },
       taxRate: true,

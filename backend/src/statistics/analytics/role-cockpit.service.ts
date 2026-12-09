@@ -27,6 +27,8 @@ import {
   User,
   UserRole,
 } from '@prisma/client';
+import { startOfDay } from 'date-fns';
+import { overdueInstallmentsAmount } from 'src/ecommerce/orders/order-installments';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
 import {
   resolveEffectiveSubsidiaryId,
@@ -769,6 +771,36 @@ export class RoleCockpitService {
     return { kpis, actions, charts };
   }
 
+  // Reste dû des échéances dépassées sur les commandes non soldées du commercial.
+  private async overdueInstallments(
+    subFilter: { subsidiaryId?: string },
+    userId: string,
+  ) {
+    const now = new Date();
+    const orders = await this.prisma.order.findMany({
+      where: {
+        ...subFilter,
+        salesRepId: userId,
+        status: { not: OrderStatus.CANCELLED },
+        paymentStatus: {
+          in: [PaymentStatus.UNPAID, PaymentStatus.PARTIALLY_PAID],
+        },
+        installments: { some: { dueDate: { lt: startOfDay(now) } } },
+      },
+      select: {
+        amountPaid: true,
+        installments: { orderBy: { sequence: 'asc' } },
+      },
+    });
+    const amounts = orders.map((order) =>
+      overdueInstallmentsAmount(order.installments, order.amountPaid, now),
+    );
+    return {
+      amount: amounts.reduce((sum, value) => sum + value.toNumber(), 0),
+      orders: amounts.filter((value) => value.gt(0)).length,
+    };
+  }
+
   // ── 3. COMMERCIAL ───────────────────────────────────────────────────────────
   private async buildCommercialCockpit(
     subFilter: { subsidiaryId?: string },
@@ -880,6 +912,8 @@ export class RoleCockpitService {
         Number(myUnpaidAgg._sum.amountPaid ?? 0),
     );
 
+    const lateInstallments = await this.overdueInstallments(subFilter, userId);
+
     const kpis: CockpitKpi[] = [
       {
         key: 'pipeline',
@@ -911,6 +945,15 @@ export class RoleCockpitService {
         value: unpaid,
         formatted: fcfa(unpaid),
         tone: unpaid > 0 ? 'warning' : 'success',
+        link: '/dashboard/sales',
+      },
+      {
+        key: 'overdue_installments',
+        label: 'Échéances en retard',
+        value: lateInstallments.amount,
+        formatted: fcfa(lateInstallments.amount),
+        hint: `${lateInstallments.orders} commande(s) à relancer`,
+        tone: lateInstallments.amount > 0 ? 'danger' : 'success',
         link: '/dashboard/sales',
       },
     ];
