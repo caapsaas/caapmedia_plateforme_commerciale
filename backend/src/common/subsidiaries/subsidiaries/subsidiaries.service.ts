@@ -607,6 +607,13 @@ export class SubsidiaryService {
             subsidiary.safeMakerCheckerThreshold != null
               ? Number(subsidiary.safeMakerCheckerThreshold)
               : null,
+          latitude: subsidiary.latitude,
+          longitude: subsidiary.longitude,
+          geofenceRadius: subsidiary.geofenceRadius,
+          attendanceRequirePin: subsidiary.attendanceRequirePin,
+          attendanceRequireGeofence: subsidiary.attendanceRequireGeofence,
+          attendanceStartTime: subsidiary.attendanceStartTime,
+          lateToleranceMinutes: subsidiary.lateToleranceMinutes,
         };
       }),
     };
