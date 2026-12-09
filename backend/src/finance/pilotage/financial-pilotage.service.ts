@@ -201,7 +201,7 @@ export class FinancialPilotageService {
             status: { not: PurchaseOrderStatus.CANCELLED },
             ...(dateRange ? { createdAt: dateRange } : {}),
           },
-          select: { totalAmount: true },
+          select: { totalAmount: true, subtotal: true, taxAmount: true },
         }),
         this.balanceService.getAccountBalanceByPrefix(
           ['70'],
@@ -219,8 +219,11 @@ export class FinancialPilotageService {
       (sum, o) => sum + Number(o.amountPaid),
       0,
     );
+    // Le CA vient du compte 70 (HT) : les achats doivent aussi être HT, la TVA est récupérable.
     const purchaseCosts = purchaseOrders.reduce(
-      (sum, po) => sum + Number(po.totalAmount),
+      (sum, po) =>
+        sum +
+        Number(po.subtotal ?? Number(po.totalAmount) - Number(po.taxAmount)),
       0,
     );
     const operatingExpenses = expenses.reduce(
@@ -256,6 +259,7 @@ export class FinancialPilotageService {
       invoicedRevenue,
       collectedRevenue,
       ledgerRevenue: ledgerSales,
+      marginBaseRevenue: effectiveRevenue,
       collectionRate,
       purchaseCosts,
       operatingExpenses,

@@ -160,8 +160,8 @@ const CashflowProfitabilityView: React.FC<CashflowProfitabilityViewProps> = ({ s
               </h4>
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <dt className="text-slate-600">{t('finance.pilotage.invoicedRevenue')}</dt>
-                  <dd className="font-semibold tabular-nums">{formatCurrency(profitability?.invoicedRevenue ?? 0)}</dd>
+                  <dt className="text-slate-600">{t('finance.pilotage.revenueExclTax')}</dt>
+                  <dd className="font-semibold tabular-nums">{formatCurrency(profitability?.marginBaseRevenue ?? 0)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-slate-600">{t('finance.pilotage.purchaseCosts')}</dt>

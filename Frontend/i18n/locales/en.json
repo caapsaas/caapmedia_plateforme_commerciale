@@ -3592,6 +3592,7 @@
       "pendingDebts": "Unpaid supplier debts",
       "profitabilitySummary": "Profitability Summary",
       "invoicedRevenue": "Invoiced Revenue",
+      "revenueExclTax": "Revenue (excl. tax)",
       "purchaseCosts": "Direct Purchases",
       "operatingExpenses": "Operating Expenses",
       "payrollCosts": "Payroll Cost",

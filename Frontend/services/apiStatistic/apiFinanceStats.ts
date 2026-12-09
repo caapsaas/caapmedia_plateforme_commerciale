@@ -54,6 +54,7 @@ export interface ProfitabilityReport {
     invoicedRevenue: number;
     collectedRevenue: number;
     ledgerRevenue: number;
+    marginBaseRevenue: number;
     collectionRate: number;
     purchaseCosts: number;
     operatingExpenses: number;

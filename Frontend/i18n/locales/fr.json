@@ -3592,6 +3592,7 @@
       "pendingDebts": "Dettes fournisseurs impayées",
       "profitabilitySummary": "Synthèse de rentabilité",
       "invoicedRevenue": "Chiffre d'affaires facturé",
+      "revenueExclTax": "Chiffre d'affaires HT",
       "purchaseCosts": "Achats directs",
       "operatingExpenses": "Charges opérationnelles",
       "payrollCosts": "Masse salariale",
