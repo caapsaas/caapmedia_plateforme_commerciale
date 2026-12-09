@@ -22,7 +22,14 @@ import {
   SpecFieldType,
   OpportunityStage,
   DiscountType,
+  QuoteStatus,
 } from '@prisma/client';
+import {
+  assertInstallmentsComplete,
+  buildInstallments,
+} from './proforma-installments';
+import { CreateProformaFromQuotesDto } from './dto/proforma-terms.dto';
+import { assertQuotesConvertible, quoteToProformaItem } from './proforma-from-quotes';
 import { addDays } from 'date-fns';
 import {
   DEFAULT_VAT_WHERE,
@@ -77,7 +84,16 @@ export class ProformasService {
     private readonly productSpecs: ProductSpecsService,
   ) {}
 
-  async create(createProformaDto: CreateProformaDto, user: JwtUser) {
+  /**
+   * `quoteIds` (parallèle à `items`) relie chaque ligne à son devis ; `db`
+   * permet d'écrire dans la transaction de `createFromQuotes`.
+   */
+  async create(
+    createProformaDto: CreateProformaDto,
+    user: JwtUser,
+    quoteIds: (string | undefined)[] = [],
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     if (isSuperAdmin(user)) {
       throw new ForbiddenException(
         'Le super-administrateur ne peut pas créer de proforma.',
@@ -218,7 +234,7 @@ export class ProformasService {
       : addDays(new Date(), createProformaDto.validityDays || defaultDays);
 
     // Créer la proforma avec les items
-    return this.prisma.proforma.create({
+    return db.proforma.create({
       data: {
         id: generateId(ID_PREFIXES.PROFORMA),
         proformaNumber,
@@ -241,11 +257,20 @@ export class ProformasService {
         totalAmount,
         validityDate,
         notes: createProformaDto.notes,
+        deliveryTerms: createProformaDto.deliveryTerms?.trim() || null,
+        paymentTerms: createProformaDto.paymentTerms?.trim() || null,
+        installments: {
+          create: buildInstallments(
+            totalAmount,
+            createProformaDto.installments ?? [],
+          ),
+        },
         status: ProformaStatus.DRAFT,
         createdBy: user.id,
         subsidiaryId: targetSubsidiaryId,
         items: {
-          create: createProformaDto.items.map((item: ProformaItemDto) => ({
+          create: createProformaDto.items.map((item: ProformaItemDto, index) => ({
+            quoteId: quoteIds[index],
             id: generateId(ID_PREFIXES.PROFORMAITEM),
             productId: item.productId,
             quantity: item.quantity,
@@ -275,7 +300,51 @@ export class ProformasService {
         contact: true,
         opportunity: true,
         createdByUser: { select: creatorSelect },
+        installments: { orderBy: { order: 'asc' } },
       },
+    });
+  }
+
+  /**
+   * Proforma regroupant des devis VALIDATED d'un même client : une ligne par
+   * devis au prix unitaire TTC du devis ; les devis passent en CONVERTED.
+   */
+  async createFromQuotes(dto: CreateProformaFromQuotesDto, user: JwtUser) {
+    const quotes = await this.prisma.quote.findMany({
+      where: withSubsidiaryScope(
+        { id: { in: dto.quoteIds } },
+        resolveScopeContext(user),
+      ),
+      orderBy: { createdAt: 'asc' },
+    });
+    assertQuotesConvertible(quotes, dto.quoteIds.length);
+    const [first] = quotes;
+    const { quoteIds, ...terms } = dto;
+    return this.prisma.$transaction(async (tx) => {
+      const converted = await tx.quote.updateMany({
+        where: { id: { in: quoteIds }, status: QuoteStatus.VALIDATED },
+        data: { status: QuoteStatus.CONVERTED },
+      });
+      if (converted.count !== quotes.length) {
+        throw new ConflictException('Un des devis vient d’être utilisé.');
+      }
+      return this.create(
+        {
+          ...terms,
+          contactId: first.contactId ?? undefined,
+          leadId: first.contactId ? undefined : (first.leadId ?? undefined),
+          opportunityId: first.opportunityId ?? undefined,
+          clientName: first.clientName,
+          clientEmail: first.clientEmail ?? undefined,
+          clientPhone: first.clientPhone ?? undefined,
+          clientCompany: first.clientCompany ?? undefined,
+          applyTax: first.applyTax,
+          items: quotes.map(quoteToProformaItem),
+        },
+        user,
+        quotes.map((quote) => quote.id),
+        tx,
+      );
     });
   }
 
@@ -417,6 +486,7 @@ export class ProformasService {
         contact: true,
         createdByUser: { select: creatorSelect },
         opportunity: true,
+        installments: { orderBy: { order: 'asc' } },
       },
     });
 
@@ -445,7 +515,13 @@ export class ProformasService {
       throw new BadRequestException('Only draft proformas can be updated.');
     }
 
-    const { items, validityDays, validityDate, ...changes } = updateProformaDto;
+    const { items, validityDays, validityDate, installments, ...changes } =
+      updateProformaDto;
+    if (items && proforma.items.some((item) => item.quoteId)) {
+      throw new BadRequestException(
+        'Les lignes issues de devis ne se modifient pas ici : révisez les devis puis recréez la proforma.',
+      );
+    }
     const data: Prisma.ProformaUpdateInput = { ...changes };
     if (validityDate) {
       data.validityDate = new Date(validityDate);
@@ -523,6 +599,14 @@ export class ProformasService {
         ),
       );
     }
+    const nextTotal = (data.totalAmount as number | undefined) ?? proforma.totalAmount;
+    const nextInstallments = installments ?? proforma.installments;
+    if (installments || (data.totalAmount !== undefined && nextInstallments.length)) {
+      data.installments = {
+        deleteMany: {},
+        create: buildInstallments(nextTotal, nextInstallments),
+      };
+    }
     if (items) {
       data.items = {
         deleteMany: {},
@@ -556,6 +640,7 @@ export class ProformasService {
         lead: true,
         contact: true,
         createdByUser: { select: creatorSelect },
+        installments: { orderBy: { order: 'asc' } },
       },
     });
   }
@@ -571,6 +656,7 @@ export class ProformasService {
         'Seuls les brouillons en cours de validité peuvent être envoyés.',
       );
     }
+    assertInstallmentsComplete(proforma.installments);
 
     return this.prisma.proforma.update({
       where: withSubsidiaryScope(
@@ -1089,6 +1175,14 @@ export class ProformasService {
           totalAmount: proforma.totalAmount,
           validityDate: addDays(new Date(), validityDays),
           notes: proforma.notes,
+          deliveryTerms: proforma.deliveryTerms,
+          paymentTerms: proforma.paymentTerms,
+          installments: {
+            create: buildInstallments(
+              proforma.totalAmount,
+              proforma.installments,
+            ),
+          },
           status: ProformaStatus.DRAFT,
           createdBy: user.id,
           subsidiaryId: proforma.subsidiaryId,
@@ -1110,6 +1204,7 @@ export class ProformasService {
                 | undefined,
               marginPercent: item.marginPercent,
               description: item.description,
+              quoteId: item.quoteId,
             })),
           },
         },
@@ -1172,11 +1267,24 @@ export class ProformasService {
       throw new BadRequestException('Only draft proformas can be deleted.');
     }
 
-    await this.prisma.proforma.delete({
-      where: withSubsidiaryScope(
-        { id, status: proforma.status },
-        resolveScopeContext(user),
-      ),
+    // Une V1 supprimée rend ses devis ; une révision V2 garde les devis consommés.
+    const quoteIds =
+      proforma.versionNumber === 1
+        ? proforma.items.flatMap((item) => (item.quoteId ? [item.quoteId] : []))
+        : [];
+    await this.prisma.$transaction(async (tx) => {
+      await tx.proforma.delete({
+        where: withSubsidiaryScope(
+          { id, status: proforma.status },
+          resolveScopeContext(user),
+        ),
+      });
+      if (quoteIds.length) {
+        await tx.quote.updateMany({
+          where: { id: { in: quoteIds }, status: QuoteStatus.CONVERTED },
+          data: { status: QuoteStatus.VALIDATED },
+        });
+      }
     });
 
     return {

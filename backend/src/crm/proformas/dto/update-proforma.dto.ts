@@ -12,9 +12,10 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DiscountType } from '@prisma/client';
+import { ProformaTermsDto } from './proforma-terms.dto';
 import { ProformaItemDto } from './create-proforma.dto';
 
-export class UpdateProformaDto {
+export class UpdateProformaDto extends ProformaTermsDto {
   @IsString()
   @IsOptional()
   opportunityId?: string;

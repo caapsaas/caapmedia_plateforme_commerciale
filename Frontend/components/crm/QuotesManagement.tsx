@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Eye, FileDown, FileSpreadsheet, X } from 'lucide-react';
+import { Copy, Eye, FileDown, FileSpreadsheet, FileText, X } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -9,6 +9,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import IconPlus from '../icons/IconPlus';
 import Pagination from '../common/Pagination';
 import QuoteSheet from './QuoteSheet';
+import QuotesToProformaModal from './QuotesToProformaModal';
 import { Badge, BadgeVariant, Button, DataTable, DataTableColumn, PageHeader, RowActionItem, RowActionMenu, TabBar } from '../ui';
 import { Quote, QuoteStatus, cancelQuote, copyQuote, downloadQuoteFile, getQuotes } from '../../services/apiCrm/apiQuotes';
 
@@ -36,6 +37,15 @@ const QuotesManagement: React.FC = () => {
     const [searchInput, setSearchInput] = useState('');
     const [search, setSearch] = useState('');
     const [openId, setOpenId] = useState<string | null>(null);
+    // Devis validés cochés pour la proforma, conservés d'une page à l'autre.
+    const [selected, setSelected] = useState<Record<string, Quote>>({});
+    const [toProforma, setToProforma] = useState(false);
+    const selectedQuotes = Object.values(selected);
+    const toggle = (quote: Quote) =>
+        setSelected((prev) => {
+            const { [quote.id]: removed, ...rest } = prev;
+            return removed ? rest : { ...prev, [quote.id]: quote };
+        });
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -77,6 +87,24 @@ const QuotesManagement: React.FC = () => {
     ];
 
     const columns: DataTableColumn<Quote>[] = [
+        ...(readOnly
+            ? []
+            : [
+                  {
+                      key: 'select',
+                      header: '',
+                      render: (quote: Quote) =>
+                          quote.status === 'VALIDATED' ? (
+                              <input
+                                  type="checkbox"
+                                  className="h-4 w-4 accent-[#84CC16]"
+                                  aria-label={t('quotesToProforma.select', { number: quote.quoteNumber })}
+                                  checked={!!selected[quote.id]}
+                                  onChange={() => toggle(quote)}
+                              />
+                          ) : null,
+                  },
+              ]),
         {
             key: 'number',
             header: t('quotes.table.number'),
@@ -154,6 +182,17 @@ const QuotesManagement: React.FC = () => {
                 aria-label={t('quotes.search')}
                 className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-white px-3 text-sm sm:w-80"
             />
+            {selectedQuotes.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-slate-50 px-3 py-2 text-sm" role="status">
+                    <span>{t('quotesToProforma.selected', { count: selectedQuotes.length })}</span>
+                    <Button size="sm" leftIcon={<FileText className="h-4 w-4" />} onClick={() => setToProforma(true)}>
+                        {t('quotesToProforma.open')}
+                    </Button>
+                    <button type="button" className="text-slate-600 hover:underline" onClick={() => setSelected({})}>
+                        {t('quotesToProforma.clear')}
+                    </button>
+                </div>
+            )}
 
             {isError ? (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -173,6 +212,16 @@ const QuotesManagement: React.FC = () => {
             )}
             {data?.meta && data.meta.totalPages > 1 && <Pagination meta={data.meta} onPageChange={setPage} />}
 
+            {toProforma && (
+                <QuotesToProformaModal
+                    quotes={selectedQuotes}
+                    onClose={() => setToProforma(false)}
+                    onCreated={() => {
+                        setToProforma(false);
+                        setSelected({});
+                    }}
+                />
+            )}
             {openId && <QuoteSheet quoteId={openId === NEW_QUOTE ? null : openId} onClose={() => setOpenId(null)} />}
         </div>
     );

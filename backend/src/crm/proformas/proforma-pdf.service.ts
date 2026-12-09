@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { InstallmentTrigger, Prisma } from '@prisma/client';
 import PDFDocument from 'pdfkit';
 import { join } from 'node:path';
 import { amountInWords } from './proforma-amount-in-words';
@@ -11,9 +11,35 @@ import {
   letterheadFrom,
 } from '../../common/pdf/letterhead';
 
+/** Tout ce que le PDF imprime : lignes, en-tête de filiale, échéancier. */
+export const PROFORMA_DOCUMENT_INCLUDE = {
+  items: { orderBy: { id: 'asc' }, include: { product: true } },
+  subsidiary: true,
+  installments: { orderBy: { order: 'asc' } },
+} satisfies Prisma.ProformaInclude;
+
 export type DeliveryProforma = Prisma.ProformaGetPayload<{
-  include: { items: { include: { product: true } }; subsidiary: true };
+  include: typeof PROFORMA_DOCUMENT_INCLUDE;
 }>;
+
+type PrintedInstallment = DeliveryProforma['installments'][number];
+
+const dateFr = (value: Date) =>
+  value.toLocaleDateString('fr-FR', { timeZone: 'Africa/Douala' });
+
+/** Libellé imprimé de l'échéance : quand elle devient exigible. */
+export function installmentWhen(row: PrintedInstallment): string {
+  switch (row.trigger) {
+    case InstallmentTrigger.ON_ORDER:
+      return 'À la commande';
+    case InstallmentTrigger.ON_DELIVERY:
+      return 'À la livraison';
+    case InstallmentTrigger.DAYS_AFTER_DELIVERY:
+      return `${row.days ?? 0} jours après livraison`;
+    case InstallmentTrigger.ON_DATE:
+      return row.dueDate ? `Le ${dateFr(row.dueDate)}` : 'À date convenue';
+  }
+}
 
 export function proformaFilename(number: string): string {
   return `proforma_${number.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}.pdf`;
@@ -65,8 +91,7 @@ export class ProformaPdfService {
         const ensure = (height: number) => {
           if (doc.y + height > doc.page.height - 80) doc.addPage();
         };
-        const date = (value: Date) =>
-          value.toLocaleDateString('fr-FR', { timeZone: 'Africa/Douala' });
+        const date = dateFr;
         const right = 48 + width;
         const letterhead = letterheadFrom(quote.subsidiary);
         drawLetterhead(doc, letterhead, 48);
@@ -239,6 +264,60 @@ export class ProformaPdfService {
           doc.text(label, 270, y, { width: 125 });
           doc.text(value, 395, y, { width: width - 347, align: 'right' });
           doc.y = y + (bold ? 28 : 22);
+        }
+        const conditions = [
+          ['Délai de livraison', quote.deliveryTerms],
+          ['Mode de règlement', quote.paymentTerms],
+          ['Validité de l’offre', `jusqu’au ${date(quote.validityDate)}`],
+        ].filter((row): row is [string, string] => Boolean(row[1]));
+        const sectionTitle = (title: string) => {
+          ensure(40);
+          doc
+            .font('Helvetica-Bold')
+            .fontSize(9)
+            .fillColor('#64748b')
+            .text(title, 48, doc.y + 6, { width });
+          doc.y += 4;
+        };
+        sectionTitle('CONDITIONS COMMERCIALES');
+        for (const [label, value] of conditions) {
+          ensure(16);
+          const y = doc.y;
+          doc.font('Helvetica-Bold').fontSize(9).fillColor('#334155');
+          doc.text(`${label} :`, 48, y, { width: 130 });
+          doc.font('Helvetica').text(clean(value), 182, y, { width: width - 134 });
+          doc.y = Math.max(doc.y, y + 14);
+        }
+        if (quote.installments.length) {
+          sectionTitle('ÉCHÉANCIER DE PAIEMENT');
+          const cols = [48, 228, 398, 448];
+          const colWidths = [176, 166, 46, width - 400];
+          const row = (cells: string[], bold = false) => {
+            ensure(18);
+            const y = doc.y;
+            doc
+              .font(bold ? 'Helvetica-Bold' : 'Helvetica')
+              .fontSize(9)
+              .fillColor('#172033');
+            cells.forEach((cell, i) =>
+              doc.text(cell, cols[i] + 4, y + 4, {
+                width: colWidths[i] - 8,
+                align: i > 1 ? 'right' : 'left',
+              }),
+            );
+            doc.y = y + 18;
+          };
+          doc.rect(48, doc.y, width, 18).fill('#eef2e0');
+          row(['Échéance', 'Exigible', '%', 'Montant TTC'], true);
+          for (const installment of quote.installments) {
+            row([
+              clean(installment.label),
+              installmentWhen(installment),
+              `${Number(installment.percent)} %`,
+              money(installment.amountTtc),
+            ]);
+          }
+          doc.y += 6;
         }
         if (quote.notes) {
           const noteText = clean(quote.notes);

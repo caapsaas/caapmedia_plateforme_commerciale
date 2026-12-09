@@ -48,7 +48,10 @@ import {
   withSubsidiaryScope,
 } from 'src/common/utils/subsidiary-scope';
 import { NotificationsService } from 'src/notifications/notifications.service';
-import { ProformaPdfService } from '../proformas/proforma-pdf.service';
+import {
+  PROFORMA_DOCUMENT_INCLUDE,
+  ProformaPdfService,
+} from '../proformas/proforma-pdf.service';
 import { InvoicePdfService } from 'src/ecommerce/invoices/invoice-pdf.service';
 import { CreditNotePdfService } from 'src/ecommerce/credit-notes/credit-note-pdf.service';
 
@@ -916,7 +919,7 @@ export class ContactsService {
         contactId,
         status: { not: ProformaStatus.DRAFT },
       },
-      include: { items: { include: { product: true } }, subsidiary: true },
+      include: PROFORMA_DOCUMENT_INCLUDE,
     });
     if (!proforma) {
       throw new NotFoundException('Proforma introuvable.');

@@ -19,6 +19,7 @@ import {
 import { ProformasService } from './proformas.service';
 import { CreateProformaDto } from './dto/create-proforma.dto';
 import { UpdateProformaDto } from './dto/update-proforma.dto';
+import { CreateProformaFromQuotesDto } from './dto/proforma-terms.dto';
 import { JwtAuthGuard } from '../../common/auth/jwt/jwt.guard';
 import { RoleGuard } from '../../common/auth/role/role.guard';
 import {
@@ -73,6 +74,16 @@ export class ProformasController {
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   whatsapp(@Param('id') id: string, @CurrentUser() user: JwtUser) {
     return this.delivery.whatsapp(id, user);
+  }
+
+  // Mêmes rôles que les devis : le secrétariat ne lit pas les fiches de coût.
+  @Post('from-quotes')
+  @Roles(UserRole.ADMIN, UserRole.COMMERCIAL, UserRole.FINANCIAL_DIRECTOR)
+  createFromQuotes(
+    @Body() dto: CreateProformaFromQuotesDto,
+    @CurrentUser() user: JwtUser,
+  ) {
+    return this.proformasService.createFromQuotes(dto, user);
   }
 
   @Post()

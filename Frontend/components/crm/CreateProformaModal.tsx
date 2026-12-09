@@ -9,7 +9,9 @@ import {
   CreateProformaData,
   ProformaItem,
   Proforma,
+  ProformaTerms,
 } from '../../services/apiCrm/apiProformas';
+import ProformaTermsEditor from './ProformaTermsEditor';
 import {
   getContactsPaginated,
   getLeadsPaginated,
@@ -52,6 +54,9 @@ interface CreateProformaModalProps {
   initialItemLabels?: Record<string, string>;
   initialQuoteRequestId?: string | null;
 }
+
+/** Modification d'une proforma issue de devis : ses lignes restent celles des devis. */
+const withoutItems = ({ items: _items, ...rest }: CreateProformaData): Partial<CreateProformaData> => rest;
 
 const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
   isOpen,
@@ -96,6 +101,9 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [globalDiscountType, setGlobalDiscountType] = useState<DiscountType>('AMOUNT');
   const [notes, setNotes] = useState('');
+  const [terms, setTerms] = useState<ProformaTerms>({ installments: [] });
+  // Lignes reprises de devis : le serveur refuse de les remplacer.
+  const fromQuotes = !!proformaToEdit?.items?.some((item: { quoteId?: string | null }) => item.quoteId);
 
   const [items, setItems] = useState<ProformaItem[]>([]);
   const [productLabels, setProductLabels] = useState<Record<string, string>>({});
@@ -212,6 +220,17 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
     setGlobalDiscountType(proformaToEdit.globalDiscountType ?? 'AMOUNT');
     setValidityDateInput(proformaToEdit.validityDate ? proformaToEdit.validityDate.slice(0, 10) : '');
     setNotes(proformaToEdit.notes || '');
+    setTerms({
+      deliveryTerms: proformaToEdit.deliveryTerms ?? '',
+      paymentTerms: proformaToEdit.paymentTerms ?? '',
+      installments: (proformaToEdit.installments ?? []).map((row) => ({
+        label: row.label,
+        trigger: row.trigger,
+        days: row.days ?? undefined,
+        dueDate: row.dueDate ?? undefined,
+        percent: Number(row.percent),
+      })),
+    });
     setItems(
       (proformaToEdit.items || []).map((item: any) => ({
         productId: item.productId,
@@ -245,7 +264,7 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
 
   const mutation = useMutation({
     mutationFn: (data: CreateProformaData) =>
-      isEditMode ? updateProforma(proformaToEdit!.id, data) : createProforma(data),
+      isEditMode ? updateProforma(proformaToEdit!.id, fromQuotes ? withoutItems(data) : data) : createProforma(data),
     onSuccess: async () => {
       if (!isEditMode && initialQuoteRequestId) {
         await updateQuoteRequestStatus(initialQuoteRequestId, 'QUOTED').catch(() => {});
@@ -471,6 +490,9 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
           ? { validityDays }
           : {}),
       notes,
+      ...terms,
+      deliveryTerms: terms.deliveryTerms?.trim() || undefined,
+      paymentTerms: terms.paymentTerms?.trim() || undefined,
     });
   };
 
@@ -699,6 +721,11 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
 
             {step === 1 && (
               <div className="space-y-4">
+                {fromQuotes && (
+                  <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    {t('proformaTerms.linesFromQuotes')}
+                  </p>
+                )}
                 <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/40 p-3.5">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -970,6 +997,8 @@ const CreateProformaModal: React.FC<CreateProformaModalProps> = ({
                     placeholder={t('proforma.form.notesPlaceholder')}
                   />
                 </div>
+
+                <ProformaTermsEditor value={terms} onChange={setTerms} totalTtc={total} />
               </div>
             )}
 

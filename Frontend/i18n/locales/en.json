@@ -5064,5 +5064,42 @@
     "pending": "Computing, please wait a moment.",
     "next": "Next",
     "addToCart": "Add to cart"
+  },
+  "proformaTerms": {
+    "deliveryTerms": "Delivery time",
+    "deliveryPlaceholder": "E.g. 10 working days after proof approval",
+    "paymentTerms": "Payment method",
+    "paymentPlaceholder": "E.g. bank transfer, cash, mobile money",
+    "schedule": "Payment schedule",
+    "noSchedule": "No schedule: payment on usual terms.",
+    "totalPercent": "Total: {{total}} %",
+    "label": "Label",
+    "when": "Due",
+    "days": "Days after delivery",
+    "dueDate": "Date",
+    "remove": "Remove installment",
+    "add": "Add an installment",
+    "incomplete": "The schedule must total 100 % before sending the proforma.",
+    "deposit": "Deposit",
+    "balance": "Balance",
+    "linesFromQuotes": "Lines taken from quotes cannot be edited here. Revise the quotes to change prices.",
+    "triggers": {
+      "ON_ORDER": "On order",
+      "ON_DELIVERY": "On delivery",
+      "DAYS_AFTER_DELIVERY": "N days after delivery",
+      "ON_DATE": "On a date"
+    }
+  },
+  "quotesToProforma": {
+    "title": "Create the proforma",
+    "subtitle": "One line per quote, at the quote unit price incl. tax.",
+    "select": "Select {{number}}",
+    "selected": "{{count}} quote(s) selected",
+    "open": "Create the proforma",
+    "clear": "Clear selection",
+    "validityDays": "Validity (days)",
+    "submit": "Create the proforma",
+    "created": "Proforma {{number}} created",
+    "error": "The proforma could not be created."
   }
 }

@@ -17,15 +17,13 @@ import {
 import {
   DeliveryProforma,
   money,
+  PROFORMA_DOCUMENT_INCLUDE,
   ProformaPdfService,
 } from './proforma-pdf.service';
 import { ProformaMailerService } from './proforma-mailer.service';
 import { sendProformaDocument } from './proforma-whatsapp';
 
-const include = {
-  items: { orderBy: { id: 'asc' as const }, include: { product: true } },
-  subsidiary: true,
-};
+const include = PROFORMA_DOCUMENT_INCLUDE;
 const sendable: ProformaStatus[] = [
   ProformaStatus.DRAFT,
   ProformaStatus.SENT,
