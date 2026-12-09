@@ -781,6 +781,7 @@ export class OrdersService {
         customer: { select: orderCustomerSelect },
         salesRep: { select: orderSalesRepSelect },
         orderItems: { include: { product: true } },
+        installments: { orderBy: { sequence: 'asc' } },
       },
       orderBy: { orderDate: 'desc' },
       // Filet de sécurité : endpoint consommé par ~10 vues (POS, CRM, finance,
@@ -834,6 +835,7 @@ export class OrdersService {
         customer: { select: orderCustomerSelect },
         salesRep: { select: orderSalesRepSelect },
         taxRate: true,
+        installments: { orderBy: { sequence: 'asc' } },
       },
     });
 
