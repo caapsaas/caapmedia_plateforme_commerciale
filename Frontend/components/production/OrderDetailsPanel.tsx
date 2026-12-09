@@ -7,6 +7,7 @@ import {
 } from '../../types';
 import OrderControlsSection from './OrderControlsSection';
 import WorkshopActionsSection from './WorkshopActionsSection';
+import OrderInstallmentsSection from '../sales/OrderInstallmentsSection';
 import OrderWorkflowAndDocumentsSection, { OrderCancellationDialog } from '../sales/OrderWorkflowAndDocumentsSection';
 import RaciMatrixSection from '../raci/RaciMatrixSection';
 import { useI18n } from '../../i18n';
@@ -353,6 +354,12 @@ const OrderDetailsPanel: React.FC<OrderDetailsPanelProps> = ({
                         <SectionTitle>{t('orderControls.title')}</SectionTitle>
                         <OrderControlsSection key={order.id} order={order} />
                     </div>
+                    {order.installments?.length ? (
+                        <div>
+                            <SectionTitle>{t('orderInstallments.title')}</SectionTitle>
+                            <OrderInstallmentsSection installments={order.installments} />
+                        </div>
+                    ) : null}
                     <WorkshopActionsSection key={`workshop-${order.id}`} order={order} onDone={onClose} />
                     <OrderWorkflowAndDocumentsSection
                         key={`workflow-docs-${order.id}`}

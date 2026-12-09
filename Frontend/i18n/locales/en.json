@@ -5101,5 +5101,19 @@
     "submit": "Create the proforma",
     "created": "Proforma {{number}} created",
     "error": "The proforma could not be created."
+  },
+  "orderInstallments": {
+    "title": "Payment schedule",
+    "label": "Installment",
+    "due": "Due",
+    "amount": "Amount incl. tax",
+    "status": "Status",
+    "paid": "{{amount}} paid",
+    "statuses": {
+      "PAID": "Paid",
+      "PARTIAL": "Partial",
+      "UPCOMING": "Upcoming",
+      "OVERDUE": "Overdue"
+    }
   }
 }
