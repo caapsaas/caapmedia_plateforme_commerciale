@@ -29,8 +29,15 @@ import {
   buildInstallments,
 } from './proforma-installments';
 import { CreateProformaFromQuotesDto } from './dto/proforma-terms.dto';
-import { assertQuotesConvertible, quoteToProformaItem } from './proforma-from-quotes';
+import {
+  assertQuotesConvertible,
+  quoteToProformaItem,
+} from './proforma-from-quotes';
 import { addDays } from 'date-fns';
+import {
+  copyInstallmentsToOrder,
+  depositFromInstallments,
+} from '../../ecommerce/orders/order-installments';
 import {
   DEFAULT_VAT_WHERE,
   resolveVat,
@@ -269,25 +276,27 @@ export class ProformasService {
         createdBy: user.id,
         subsidiaryId: targetSubsidiaryId,
         items: {
-          create: createProformaDto.items.map((item: ProformaItemDto, index) => ({
-            quoteId: quoteIds[index],
-            id: generateId(ID_PREFIXES.PROFORMAITEM),
-            productId: item.productId,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            discount: item.discount ?? 0,
-            discountType: item.discountType ?? DiscountType.AMOUNT,
-            assemblyPrice: item.assemblyPrice ?? null,
-            specValues: item.specValues as Prisma.InputJsonValue | undefined,
-            specSnapshot: item.specSnapshot as
-              | Prisma.InputJsonValue
-              | undefined,
-            productionStepsJson: item.productionStepsJson as
-              | Prisma.InputJsonValue
-              | undefined,
-            marginPercent: item.marginPercent ?? null,
-            description: item.description,
-          })),
+          create: createProformaDto.items.map(
+            (item: ProformaItemDto, index) => ({
+              quoteId: quoteIds[index],
+              id: generateId(ID_PREFIXES.PROFORMAITEM),
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              discount: item.discount ?? 0,
+              discountType: item.discountType ?? DiscountType.AMOUNT,
+              assemblyPrice: item.assemblyPrice ?? null,
+              specValues: item.specValues as Prisma.InputJsonValue | undefined,
+              specSnapshot: item.specSnapshot as
+                | Prisma.InputJsonValue
+                | undefined,
+              productionStepsJson: item.productionStepsJson as
+                | Prisma.InputJsonValue
+                | undefined,
+              marginPercent: item.marginPercent ?? null,
+              description: item.description,
+            }),
+          ),
         },
       },
       include: {
@@ -599,9 +608,13 @@ export class ProformasService {
         ),
       );
     }
-    const nextTotal = (data.totalAmount as number | undefined) ?? proforma.totalAmount;
+    const nextTotal =
+      (data.totalAmount as number | undefined) ?? proforma.totalAmount;
     const nextInstallments = installments ?? proforma.installments;
-    if (installments || (data.totalAmount !== undefined && nextInstallments.length)) {
+    if (
+      installments ||
+      (data.totalAmount !== undefined && nextInstallments.length)
+    ) {
       data.installments = {
         deleteMany: {},
         create: buildInstallments(nextTotal, nextInstallments),
@@ -883,6 +896,7 @@ export class ProformasService {
       return {
         id: generateId(ID_PREFIXES.ORDERITEM),
         productId: item.productId,
+        quoteId: item.quoteId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         discount: this.computeLineDiscountAmount(
@@ -1014,6 +1028,8 @@ export class ProformasService {
           lines: lineCosts,
         },
       );
+      // L'échéancier, s'il existe, fixe l'acompte exigé avant production.
+      const deposit = depositFromInstallments(proforma.installments);
       const orderItemsWithCosts = orderItems.map((item, index) => {
         const line = lineCosts[index];
         const margin = computeLineMargin(line, netRatio);
@@ -1060,6 +1076,7 @@ export class ProformasService {
           globalDiscountType:
             proforma.globalDiscountType ?? DiscountType.AMOUNT,
           ...controls,
+          ...(deposit && { requiredDepositAmount: deposit }),
           ...copyWithholdings(proforma),
           paymentDueDate: new Date(dto.paymentDueDate),
           status: OrderStatus.PENDING_VALIDATION,
@@ -1073,6 +1090,9 @@ export class ProformasService {
             },
           },
           orderItems: { create: orderItemsWithCosts },
+          installments: {
+            create: copyInstallmentsToOrder(proforma.installments, new Date()),
+          },
         },
       });
 
