@@ -499,7 +499,7 @@ export class RoleCockpitService {
         severity: 'info',
         count: pendingAccounting,
         category: 'Gouvernance',
-        link: '/dashboard/accountings',
+        link: '/dashboard/accounting-access-requests',
       });
     }
     if (delayedOrders > 0) {
