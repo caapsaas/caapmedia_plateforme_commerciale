@@ -37,7 +37,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'PAP_COUCHE_135',
     name: 'Papier couché 135g SRA3',
-    category: 'Papier',
+    category: 'Papiers & Cartons',
     baseUnit: 'Feuille',
     supplier: 'PAPIER',
     packaging: { unit: 'Rame', factor: 250 },
@@ -46,7 +46,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'PAP_COUCHE_300',
     name: 'Papier couché 300g SRA3',
-    category: 'Papier',
+    category: 'Papiers & Cartons',
     baseUnit: 'Feuille',
     supplier: 'PAPIER',
     packaging: { unit: 'Rame', factor: 125 },
@@ -55,7 +55,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'PAP_OFFSET_80',
     name: 'Papier offset 80g A4',
-    category: 'Papier',
+    category: 'Papiers & Cartons',
     baseUnit: 'Feuille',
     supplier: 'PAPIER',
     packaging: { unit: 'Rame', factor: 500 },
@@ -64,7 +64,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'PAP_ADHESIF',
     name: 'Papier adhésif SRA3',
-    category: 'Papier',
+    category: 'Papiers & Cartons',
     baseUnit: 'Feuille',
     supplier: 'PAPIER',
     packaging: { unit: 'Paquet', factor: 100 },
@@ -73,7 +73,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'ENCRE_OFFSET',
     name: 'Encre offset (quadri)',
-    category: 'Encre',
+    category: 'Encres & Chimiques',
     baseUnit: 'Kilogramme',
     supplier: 'CONSOMMABLES',
     minThreshold: 5,
@@ -81,7 +81,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'PLAQUE_OFFSET',
     name: 'Plaque offset',
-    category: 'Plaque',
+    category: 'Encres & Chimiques',
     baseUnit: 'Unité',
     supplier: 'CONSOMMABLES',
     packaging: { unit: 'Boîte', factor: 50 },
@@ -90,7 +90,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'FILM_PELLICULAGE',
     name: 'Film de pelliculage',
-    category: 'Finition',
+    category: 'Finition & Façonnage',
     baseUnit: 'Mètre carré',
     supplier: 'CONSOMMABLES',
     packaging: { unit: 'Rouleau', factor: 100 },
@@ -99,7 +99,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'BACHE_440',
     name: 'Bâche frontlit 440g',
-    category: 'Grand format',
+    category: 'Supports & Bâches',
     baseUnit: 'Mètre carré',
     supplier: 'GRAND_FORMAT',
     packaging: { unit: 'Rouleau', factor: 50 },
@@ -108,7 +108,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'VINYLE',
     name: 'Vinyle adhésif',
-    category: 'Grand format',
+    category: 'Supports & Bâches',
     baseUnit: 'Mètre carré',
     supplier: 'GRAND_FORMAT',
     packaging: { unit: 'Rouleau', factor: 50 },
@@ -117,7 +117,7 @@ export const MATERIALS: MaterialSeed[] = [
   {
     key: 'OEILLET',
     name: 'Œillets',
-    category: 'Finition',
+    category: 'Finition & Façonnage',
     baseUnit: 'Unité',
     supplier: 'GRAND_FORMAT',
     packaging: { unit: 'Boîte', factor: 1000 },
@@ -224,25 +224,25 @@ const SERVICES: {
 }[] = [
   {
     name: 'Cartes de visite',
-    category: 'Impression numérique',
+    category: 'Carterie',
     description: 'Cartes de visite personnalisées.',
     specs: paperSpecs(['85x55 mm', '90x50 mm']),
   },
   {
     name: 'Flyers & Dépliants',
-    category: 'Impression offset',
+    category: 'Pub',
     description: 'Flyers, dépliants et tracts.',
     specs: paperSpecs(['A6', 'A5', 'A4', 'DL']),
   },
   {
     name: 'Affiches',
-    category: 'Impression numérique',
+    category: 'Pub',
     description: 'Affiches intérieures.',
     specs: paperSpecs(['A3', 'A2', 'A1']),
   },
   {
     name: 'Brochures & Catalogues',
-    category: 'Impression offset',
+    category: 'Impression livre',
     description: 'Brochures piquées ou dos carré collé.',
     specs: [
       ...paperSpecs(['A5', 'A4']),
@@ -256,37 +256,37 @@ const SERVICES: {
   },
   {
     name: 'Papier à en-tête',
-    category: 'Impression offset',
+    category: 'Papeterie',
     description: 'Papeterie d’entreprise.',
     specs: paperSpecs(['A4']),
   },
   {
     name: 'Autocollants & Étiquettes',
-    category: 'Impression numérique',
+    category: 'Pub',
     description: 'Étiquettes adhésives découpées.',
     specs: paperSpecs(['Sur mesure']),
   },
   {
     name: 'Bâche publicitaire',
-    category: 'Grand format',
+    category: 'Bâches & Banderoles',
     description: 'Bâches imprimées pour extérieur.',
     specs: largeFormatSpecs,
   },
   {
     name: 'Vinyle adhésif & Vitrophanie',
-    category: 'Grand format',
+    category: 'Panneaux & Enseignes',
     description: 'Habillage de vitrines et véhicules.',
     specs: largeFormatSpecs,
   },
   {
     name: 'Roll-up',
-    category: 'Grand format',
+    category: 'Roll-up & Kakemono',
     description: 'Roll-up 85x200 cm avec structure.',
     specs: [],
   },
   {
     name: 'Création graphique (PAO)',
-    category: 'Studio',
+    category: 'Design & identité visuelle',
     description: 'Conception et mise en page.',
     specs: [
       {
