@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { CostPostKind, OrderStatus, Prisma } from '@prisma/client';
+import {
+  CostPostKind,
+  OrderStatus,
+  Prisma,
+  PurchaseOrderStatus,
+} from '@prisma/client';
 import { ID_PREFIXES } from 'src/common/constants/id-prefixes.const';
 import { generateId } from 'src/common/utils/generate-id.util';
 import { PrismaService } from 'src/common/utils/prisma/prisma.service';
@@ -21,6 +26,11 @@ const CLOSED_ORDER_STATUSES: OrderStatus[] = [
 const OPEN_NEED_WHERE = {
   order: { status: { notIn: CLOSED_ORDER_STATUSES } },
 } satisfies Prisma.OrderMaterialNeedWhereInput;
+// Un manque déjà commandé au fournisseur ne doit pas être recommandé.
+const OPEN_PURCHASE_STATUSES: PurchaseOrderStatus[] = [
+  PurchaseOrderStatus.ORDERED,
+  PurchaseOrderStatus.PARTIALLY_RECEIVED,
+];
 
 @Injectable()
 export class MaterialNeedsService {
@@ -216,7 +226,49 @@ export class MaterialNeedsService {
       line.orderIds.add(need.orderId);
       byItem.set(need.itemId, line);
     }
-    return groupBySupplier([...byItem.values()]);
+    const onOrder = await this.quantitiesOnOrder(subsidiaryId, [
+      ...byItem.keys(),
+    ]);
+    const stillMissing = [...byItem.values()]
+      .map((line) => ({
+        ...line,
+        missingQty: line.missingQty.sub(onOrder.get(line.itemId) ?? 0),
+      }))
+      .filter((line) => line.missingQty.gt(0));
+    return groupBySupplier(stillMissing);
+  }
+
+  /** Quantités commandées chez les fournisseurs et pas encore reçues, en unité de base. */
+  private async quantitiesOnOrder(subsidiaryId: string, itemIds: string[]) {
+    const totals = new Map<string, Prisma.Decimal>();
+    if (itemIds.length === 0) return totals;
+    const lines = await this.prisma.purchaseOrderItem.findMany({
+      where: {
+        productId: { in: itemIds },
+        purchaseOrder: { subsidiaryId, status: { in: OPEN_PURCHASE_STATUSES } },
+      },
+      select: {
+        productId: true,
+        purchaseUnitId: true,
+        quantity: true,
+        quantityReceived: true,
+        product: { select: { packagingUnits: true } },
+      },
+    });
+    for (const line of lines) {
+      const pending = Math.max(0, line.quantity - line.quantityReceived);
+      const factor = line.product.packagingUnits.find(
+        (unit) => unit.unitId === line.purchaseUnitId,
+      )?.conversionFactor;
+      const base = new Prisma.Decimal(pending).mul(
+        factor && factor.gt(0) ? factor : 1,
+      );
+      totals.set(
+        line.productId,
+        (totals.get(line.productId) ?? new Prisma.Decimal(0)).add(base),
+      );
+    }
+    return totals;
   }
 }
 
