@@ -5115,5 +5115,25 @@
       "UPCOMING": "À venir",
       "OVERDUE": "En retard"
     }
+  },
+  "materialNeeds": {
+    "tab": "Manques matière",
+    "title": "Matières",
+    "loading": "Chargement…",
+    "error": "Impossible de charger les besoins matière.",
+    "none": "Aucune matière de stock prévue au devis.",
+    "noShortage": "Aucun manque : le stock couvre les commandes ouvertes.",
+    "noSupplier": "Sans fournisseur principal",
+    "setSupplierHint": "Définissez le fournisseur principal de ces articles pour créer un bon.",
+    "createPurchaseOrder": "Créer le bon de commande",
+    "item": "Article",
+    "orders": "Commandes",
+    "quantity": "Quantité",
+    "price": "Prix d'achat",
+    "planned": "Prévu",
+    "reserved": "Réservé",
+    "consumed": "Consommé",
+    "costGap": "Écart réel / prévu",
+    "missing": "Manque {{qty}}"
   }
 }

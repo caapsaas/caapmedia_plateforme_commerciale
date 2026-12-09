@@ -1,3 +1,4 @@
+import { MaterialNeedsModule } from '../../purchase/material-needs/material-needs.module';
 import { Module } from '@nestjs/common';
 import { AccountingOutboxModule } from '../../accounting/outbox/accounting-outbox.module';
 import { EntriesModule } from '../../accounting/entries/entries.module';
@@ -11,7 +12,7 @@ import { NotificationsModule } from '../../notifications/notifications.module';
 import { QuotesModule } from '../../crm/quotes/quotes.module';
 
 @Module({
-  imports: [
+  imports: [MaterialNeedsModule, 
     ProductSpecsModule,
     NotificationsModule,
     EntriesModule,

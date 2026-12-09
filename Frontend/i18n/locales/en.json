@@ -5115,5 +5115,25 @@
       "UPCOMING": "Upcoming",
       "OVERDUE": "Overdue"
     }
+  },
+  "materialNeeds": {
+    "tab": "Material shortages",
+    "title": "Materials",
+    "loading": "Loading…",
+    "error": "Could not load material needs.",
+    "none": "No stock material planned in the quote.",
+    "noShortage": "No shortage: stock covers open orders.",
+    "noSupplier": "No main supplier",
+    "setSupplierHint": "Set the main supplier of these items to create a purchase order.",
+    "createPurchaseOrder": "Create purchase order",
+    "item": "Item",
+    "orders": "Orders",
+    "quantity": "Quantity",
+    "price": "Purchase price",
+    "planned": "Planned",
+    "reserved": "Reserved",
+    "consumed": "Consumed",
+    "costGap": "Actual vs planned",
+    "missing": "Missing {{qty}}"
   }
 }

@@ -76,6 +76,7 @@ model Subsidiary {
   payrollRecords                PayrollRecord[]
   itemStocks                    ItemStock[]
   stockMovements                StockMovement[]
+  orderMaterialNeeds            OrderMaterialNeed[]
   purchaseOrders                PurchaseOrder[]
   sales                         Sale[]
   secretariatTasks              SecretariatTask[]
@@ -434,6 +435,7 @@ model Item {
   stockLevels             ItemStock[]
   // Journal des mouvements de stock (Chantier 3) — voir StockMovement.
   stockMovements          StockMovement[]
+  materialNeeds           OrderMaterialNeed[]
   // Coût de production : workflow de fabrication par défaut associé à ce service.
   productionWorkflows     ProductionWorkflow[]
   // Proformas liées à cet article (carelle)
@@ -1082,6 +1084,7 @@ model Order {
   deliveries              Json?                    @map("deliveries")
   // Lot 4 : échéancier repris de la proforma ; statuts déduits de amountPaid.
   installments            OrderInstallment[]
+  materialNeeds           OrderMaterialNeed[]
   // Remises globales, acompte/dérogation, marge, BAT & délai atelier (Lot 3)
   globalDiscount          Decimal                  @default(0) @map("global_discount") @db.Decimal(15, 2)
   globalDiscountType      DiscountType             @default(AMOUNT) @map("global_discount_type")
@@ -1187,6 +1190,7 @@ model OrderItem {
   quoteId           String?                     @unique @map("quote_id")
   quote             Quote?                      @relation(fields: [quoteId], references: [id])
 
+  materialNeeds     OrderMaterialNeed[]
   @@index([productId])
   @@index([orderId])
   @@map("order_item")
@@ -4685,4 +4689,29 @@ model PayrollPaymentBatch {
   @@index([subsidiaryId, payrollPeriod])
   @@index([status])
   @@map("payroll_payment_batches")
+}
+
+// Besoin matière d'une commande (lot 5), en unité de base du stock.
+// Disponible = stock − Σ reservedQty des besoins ouverts de la filiale.
+model OrderMaterialNeed {
+  id              String     @id @map("id")
+  orderId         String     @map("order_id")
+  orderItemId     String?    @map("order_item_id")
+  itemId          String     @map("item_id")
+  subsidiaryId    String     @map("subsidiary_id")
+  plannedQty      Decimal    @map("planned_qty") @db.Decimal(15, 4)
+  reservedQty     Decimal    @default(0) @map("reserved_qty") @db.Decimal(15, 4)
+  consumedQty     Decimal    @default(0) @map("consumed_qty") @db.Decimal(15, 4)
+  plannedUnitCost Decimal    @map("planned_unit_cost") @db.Decimal(15, 4)
+  // Coût réel des sorties enregistrées (CMP au moment de la sortie).
+  consumedCost    Decimal    @default(0) @map("consumed_cost") @db.Decimal(15, 2)
+  createdAt       DateTime   @default(now()) @map("created_at")
+  order           Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem       OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  item            Item       @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  subsidiary      Subsidiary @relation(fields: [subsidiaryId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([subsidiaryId, itemId])
+  @@map("order_material_needs")
 }

@@ -1,3 +1,4 @@
+import { MaterialNeedsService } from '../material-needs/material-needs.service';
 import {
   BadRequestException,
   ConflictException,
@@ -93,6 +94,7 @@ export class PurchaseOrdersService {
     private readonly prisma: PrismaService,
     private readonly accountingOutbox: AccountingOutboxService,
     @Optional() private readonly audit?: SystemAuditService,
+    @Optional() private readonly materialNeeds?: MaterialNeedsService,
   ) {}
 
   /**
@@ -654,6 +656,18 @@ export class PurchaseOrdersService {
           eventName: `${parts.join(' · ')} par ${userNameForHistory}`,
         },
       });
+
+      // La matière reçue complète d'abord les commandes qui l'attendent.
+      await this.materialNeeds?.reserve(
+        tx,
+        order.subsidiaryId,
+        itemsInput.flatMap((item) => {
+          const line = order.purchaseOrderItems.find(
+            (oi) => oi.id === item.purchaseOrderItemId,
+          );
+          return item.quantityReceived > 0 && line ? [line.productId] : [];
+        }),
+      );
 
       if (this.audit) {
         await this.audit.log(
