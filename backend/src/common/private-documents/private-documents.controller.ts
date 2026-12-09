@@ -6,7 +6,8 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import type { Request as ExpressRequest, Response } from 'express';
+import type { Response } from 'express';
+import type { JwtUser } from '../auth/jwt/jwt-user.interface';
 import { JwtAuthGuard } from '../auth/jwt/jwt.guard';
 import { AuthenticatedOnly } from '../auth/role/role.decorator';
 import { PrivateDocumentsService } from './private-documents.service';
@@ -21,7 +22,7 @@ export class PrivateDocumentsController {
   async download(
     @Param()
     params: { category: string; filename: string; subsidiaryId?: string },
-    @Request() req: ExpressRequest,
+    @Request() req: { user: JwtUser },
     @Res() res: Response,
   ) {
     const path = await this.documents.resolveFile(
