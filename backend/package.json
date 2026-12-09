@@ -24,7 +24,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "postinstall": "prisma generate",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "seed": "npx ts-node -r tsconfig-paths/register prisma/seeds.ts",
+    "seed": "npx ts-node -T -r tsconfig-paths/register prisma/seeds.ts",
     "images:r2:migrate": "ts-node scripts/migrate-product-images-r2.ts",
     "images:r2:export": "node scripts/sync-product-images-r2.cjs export",
     "images:r2:sync": "node scripts/sync-product-images-r2.cjs import",
