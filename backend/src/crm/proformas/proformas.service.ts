@@ -404,6 +404,8 @@ export class ProformasService {
         where,
         include: {
           items: { include: { product: true } },
+          // The edit/revise wizard is fed from this list: without the schedule a revision would drop it.
+          installments: { orderBy: { order: 'asc' } },
           subsidiary: {
             select: {
               subsidiaryName: true,
