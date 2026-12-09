@@ -37,6 +37,12 @@ import { useClientPagination } from '../../hooks/useClientPagination';
 import { PageHeader, TabBar } from '../ui';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+// A closed remainder keeps its receipts: the entry note exists as soon as one item was received.
+const hasGoodsReceipt = (po: PurchaseOrder) =>
+    po.status === PurchaseOrderStatus.PARTIALLY_RECEIVED ||
+    po.status === PurchaseOrderStatus.RECEIVED ||
+    (po.status === PurchaseOrderStatus.CLOSED && po.items.some(item => item.quantityReceived > 0));
+
 const fmtDate = (d?: string | null) => {
     if (!d) return '—';
     const date = new Date(d);
@@ -199,7 +205,7 @@ const Purchasing: React.FC = () => {
     // Pages/BonEntree.tsx) — un "bon d'entrée" correspond à toute commande
     // ayant reçu au moins un article, dérivée de son statut.
     const receivedOrders = useMemo(
-        () => orders.filter(po => po.status === PurchaseOrderStatus.PARTIALLY_RECEIVED || po.status === PurchaseOrderStatus.RECEIVED),
+        () => orders.filter(hasGoodsReceipt),
         [orders],
     );
     const { pageItems: pageReceivedOrders, meta: receivedMeta, setPage: setReceivedPage } = useClientPagination(receivedOrders);
@@ -452,7 +458,7 @@ const Purchasing: React.FC = () => {
                                                                                     <IconCoins className="h-5 w-5" />
                                                                                 </button>
                                                                             )}
-                                                                            {(po.status === PurchaseOrderStatus.PARTIALLY_RECEIVED || po.status === PurchaseOrderStatus.RECEIVED || po.status === PurchaseOrderStatus.CLOSED) && (
+                                                                            {hasGoodsReceipt(po) && (
                                                                                 <button onClick={() => openModal(po, 'goodsReceipt')}
                                                                                     className="p-2 text-blue-600 hover:bg-blue-100 rounded-full"
                                                                                     title={t('purchasing.viewGoodsReceipt')}>
