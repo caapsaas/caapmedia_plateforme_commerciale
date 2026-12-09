@@ -2068,7 +2068,7 @@ export class OrdersService {
           : {}
         : { subsidiaryId: user.subsidiaryId }),
     };
-    return paginate(
+    const page = await paginate(
       this.prisma.order,
       {
         where,
@@ -2077,5 +2077,9 @@ export class OrdersService {
       },
       paginationQuery,
     );
+    return {
+      ...page,
+      data: page.data.map((order) => this.mapOrderToResponse(order)),
+    };
   }
 }
