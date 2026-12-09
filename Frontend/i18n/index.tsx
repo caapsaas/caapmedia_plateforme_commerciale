@@ -6621,6 +6621,12 @@ const I18nContext = createContext<{
 
 export const useI18n = () => useContext(I18nContext);
 
+// Prisma Decimal columns reach the client as strings ("15000"): coerce before the finiteness check.
+const toFiniteAmount = (amount: number | string): number => {
+  const value = Number(amount);
+  return Number.isFinite(value) ? value : 0;
+};
+
 type I18nProviderProps = { children: React.ReactNode };
 
 export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
@@ -6659,7 +6665,7 @@ export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
       style: 'currency',
       currency: 'XAF',
       maximumFractionDigits,
-    }).format(Number.isFinite(amount) ? amount : 0);
+    }).format(toFiniteAmount(amount));
   }, [language]);
 
   const formatNumber = useCallback((amount: number, options?: Intl.NumberFormatOptions) => {
