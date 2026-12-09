@@ -1,3 +1,4 @@
+import { MaterialNeedsService } from '../material-needs/material-needs.service';
 import {
   BadRequestException,
   Injectable,
@@ -43,6 +44,7 @@ export class StockMovementsService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly materialNeeds?: MaterialNeedsService,
   ) {}
 
   findAll(user: any, query: FindStockMovementsDto) {
@@ -297,6 +299,12 @@ export class StockMovementsService {
             orderId: dto.orderId,
             createdById: user.id,
           },
+        });
+        await this.materialNeeds?.recordConsumption(tx, {
+          orderId: dto.orderId,
+          itemId: line.itemId,
+          quantity: line.quantity,
+          unitCost: exit.movementUnitCost ?? 0,
         });
         createdMovements.push(movement);
       }

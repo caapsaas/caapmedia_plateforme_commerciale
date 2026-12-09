@@ -1,3 +1,4 @@
+import { MaterialNeedsModule } from '../material-needs/material-needs.module';
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { StockMovementsController } from './stock-movements.controller';
@@ -6,7 +7,7 @@ import { StockTransfersController } from './stock-transfers.controller';
 import { StockTransfersService } from './stock-transfers.service';
 
 @Module({
-  imports: [NotificationsModule],
+  imports: [MaterialNeedsModule, NotificationsModule],
   controllers: [StockMovementsController, StockTransfersController],
   providers: [StockMovementsService, StockTransfersService],
   exports: [StockMovementsService, StockTransfersService],

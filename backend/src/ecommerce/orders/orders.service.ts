@@ -1,3 +1,4 @@
+import { MaterialNeedsService } from '../../purchase/material-needs/material-needs.service';
 import { EntriesService } from '../../accounting/entries/entries.service';
 import { AccountingOutboxService } from '../../accounting/outbox/accounting-outbox.service';
 import {
@@ -141,6 +142,7 @@ export class OrdersService {
     private readonly costing: OrderLineCostingService,
     @Optional() private readonly accountingOutbox?: AccountingOutboxService,
     @Optional() private readonly receiptPdf?: OrderReceiptPdfService,
+    @Optional() private readonly materialNeeds?: MaterialNeedsService,
   ) {}
 
   private mapInstallments(order: {
@@ -624,6 +626,7 @@ export class OrdersService {
           orderItems: { include: { product: true } },
         },
       });
+      await this.materialNeeds?.planForOrder(tx, newOrder.id);
 
       // Création des enregistrements de coût de production figés.
       // L'ordre de newOrder.orderItems correspond à l'ordre d'insertion (parsedItems).
@@ -1248,6 +1251,7 @@ export class OrdersService {
             },
             include: this.orderFullInclude,
           });
+          await this.materialNeeds?.release(tx, id);
 
           const receipts = await tx.financialTransaction.findMany({
             where: {

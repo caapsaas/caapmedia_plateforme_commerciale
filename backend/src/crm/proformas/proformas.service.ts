@@ -1,3 +1,5 @@
+import { Optional } from '@nestjs/common';
+import { MaterialNeedsService } from '../../purchase/material-needs/material-needs.service';
 import { rm } from 'node:fs/promises';
 import { ProductSpecsService } from '../../ecommerce/products/product-specs/product-specs.service';
 import { ConvertProformaDto } from './dto/convert-proforma.dto';
@@ -89,6 +91,7 @@ export class ProformasService {
     private readonly prisma: PrismaService,
     private readonly orderNotifications: OrderNotificationsService,
     private readonly productSpecs: ProductSpecsService,
+    @Optional() private readonly materialNeeds?: MaterialNeedsService,
   ) {}
 
   /**
@@ -1095,6 +1098,7 @@ export class ProformasService {
           },
         },
       });
+      await this.materialNeeds?.planForOrder(tx, order.id);
 
       const updatedProforma = await tx.proforma.update({
         where: withSubsidiaryScope({ id }, scope),

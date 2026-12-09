@@ -1,3 +1,4 @@
+import { MaterialNeedsModule } from '../../purchase/material-needs/material-needs.module';
 import { ProductSpecsModule } from '../../ecommerce/products/product-specs/product-specs.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { Module } from '@nestjs/common';
@@ -9,7 +10,7 @@ import { ProformaDeliveryService } from './proforma-delivery.service';
 import { ProformaShareController } from './proforma-share.controller';
 
 @Module({
-  imports: [NotificationsModule, ProductSpecsModule],
+  imports: [MaterialNeedsModule, NotificationsModule, ProductSpecsModule],
   controllers: [ProformasController, ProformaShareController],
   providers: [
     ProformasService,
