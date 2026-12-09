@@ -4,7 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { ErpSelect } from '../ui';
 import { useI18n } from '../../i18n';
 import { CostPost, getCostPosts } from '../../services/apiProduction/apiCostPosts';
-import { getEquipmentCosts } from '../../services/apiProduction/apiProduction';
+import { getProductionEquipments } from '../../services/apiProduction/apiProduction';
 import { getStockItemsBySubsidiary } from '../../services/apiPurchasing/apiStockItems';
 import { QuoteCostLineInput, QuotePreviewLine } from '../../services/apiCrm/apiQuotes';
 import { StockItem } from '../../types';
@@ -40,7 +40,7 @@ const CostLinesEditor: React.FC<CostLinesEditorProps> = ({ lines, onChange, prev
         queryKey: ['stock-items', 'cost-lines'],
         queryFn: () => getStockItemsBySubsidiary(),
     });
-    const { data: machines = [] } = useQuery({ queryKey: ['equipment-costs', ''], queryFn: () => getEquipmentCosts() });
+    const { data: machines = [] } = useQuery({ queryKey: ['equipment-configured', 'cost-lines'], queryFn: () => getProductionEquipments() });
 
     const update = (index: number, patch: Partial<QuoteCostLineInput>) =>
         onChange(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)));
