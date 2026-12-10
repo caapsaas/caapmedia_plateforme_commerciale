@@ -38,6 +38,7 @@ model Subsidiary {
   latitude                      Float?                         @map("latitude")
   longitude                     Float?                         @map("longitude")
   geofenceRadius                Int                            @default(100) @map("geofence_radius")
+  maxGpsAccuracyMeters          Int                            @default(200) @map("max_gps_accuracy_meters")
   attendanceRequirePin          Boolean                        @default(false) @map("attendance_require_pin")
   attendanceRequireGeofence     Boolean                        @default(true) @map("attendance_require_geofence")
   attendanceStartTime           String                         @default("08:30") @map("attendance_start_time") @db.VarChar(5)
@@ -2156,6 +2157,10 @@ model AttendanceRecord {
   isGeolocationValid Boolean @default(false) @map("is_geolocation_valid")
   accuracyMeters     Float?  @map("accuracy_meters")
   qrCodeToken        String? @map("qr_code_token")
+  source             String  @default("QR_MOBILE") @map("source") @db.VarChar(30)
+  recordedByUserId   String? @map("recorded_by_user_id") @db.Text
+  recordedByName     String? @map("recorded_by_name") @db.VarChar(255)
+  assistReason       String? @map("assist_reason") @db.VarChar(255)
 
   employeeId   String           @map("employee_id")
   subsidiaryId String           @map("subsidiary_id")

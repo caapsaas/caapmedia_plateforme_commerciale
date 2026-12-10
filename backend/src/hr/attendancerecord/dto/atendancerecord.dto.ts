@@ -5,11 +5,30 @@ import {
   IsOptional,
   IsNumber,
   IsBoolean,
-  IsUUID,
+  IsIn,
+  IsNotEmpty,
+  Length,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { PartialType } from '@nestjs/mapped-types';
 import { AttendanceStatus } from '@prisma/client';
+
+export class AssistAttendanceDto {
+  @IsString()
+  @IsNotEmpty()
+  employeeId: string;
+
+  @IsIn(['arrival', 'departure'])
+  action: 'arrival' | 'departure';
+
+  @IsString()
+  @Length(3, 255)
+  reason: string;
+
+  @IsOptional()
+  @IsString()
+  subsidiaryId?: string;
+}
 
 export class CreateAttendanceRecordDto {
   // ← Rendu optionnel car fourni séparément dans le service

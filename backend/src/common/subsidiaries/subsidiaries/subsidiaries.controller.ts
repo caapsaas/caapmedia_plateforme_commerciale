@@ -161,6 +161,12 @@ class CreateSubsidiaryDto {
   geofenceRadius?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(20)
+  @Max(2000)
+  maxGpsAccuracyMeters?: number;
+
+  @IsOptional()
   @IsBoolean()
   attendanceRequirePin?: boolean;
 
@@ -315,6 +321,12 @@ class UpdateSubsidiaryDto {
   @Min(10)
   @Max(50000)
   geofenceRadius?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(20)
+  @Max(2000)
+  maxGpsAccuracyMeters?: number;
 
   @IsOptional()
   @IsBoolean()

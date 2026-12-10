@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { AttendanceRecordService } from './attendancerecord.service';
 import {
+  AssistAttendanceDto,
   CreateAttendanceRecordDto,
   UpdateAttendanceRecordDto,
   AttendanceRecordQueryDto,
@@ -25,6 +26,7 @@ import {
   resolveEffectiveSubsidiaryId,
   assertSubsidiaryAccess,
 } from '../../common/utils/subsidiary-scope';
+import { getActiveRole } from '../../common/auth/role/role-identity';
 import { PaginationQueryDto } from '../../common/pagination/dto/pagination-query.dto';
 
 type AttendanceRecordWithLocation = {
@@ -54,6 +56,43 @@ export class AttendanceRecordController {
   ) {}
 
   // ------------------------------------------------------------------
+  // Pointage assisté par le secrétariat (téléphone éteint, pas de GPS...)
+  // ------------------------------------------------------------------
+  @Get('assist-board')
+  @Roles('SECRETARY', 'HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  async getAssistBoard(
+    @Request() req,
+    @Query('subsidiaryId') subsidiaryIdQuery?: string,
+  ) {
+    const ctx = resolveScopeContext(req.user);
+    const subsidiaryId =
+      resolveEffectiveSubsidiaryId(ctx, subsidiaryIdQuery) ?? ctx.subsidiaryId;
+    return this.attendanceRecordService.getAssistBoard(subsidiaryId);
+  }
+
+  @Post('assist')
+  @Roles('SECRETARY', 'HR_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  async assistPointage(@Body() dto: AssistAttendanceDto, @Request() req) {
+    const ctx = resolveScopeContext(req.user);
+    const subsidiaryId =
+      resolveEffectiveSubsidiaryId(ctx, dto.subsidiaryId) ?? ctx.subsidiaryId;
+    if (!subsidiaryId) {
+      throw new BadRequestException('Filiale requise pour le pointage assisté.');
+    }
+    const saved = await this.attendanceRecordService.assistPointage(
+      dto,
+      subsidiaryId,
+      {
+        id: req.user.id,
+        email: req.user.email,
+        role: getActiveRole(req.user) ?? undefined,
+        name: req.user.userName,
+      },
+    );
+    return hideLocation(saved);
+  }
+
+  // ------------------------------------------------------------------
   // Création manuelle d'une présence (HR / Admin)
   // ------------------------------------------------------------------
   @Post()
@@ -79,6 +118,10 @@ export class AttendanceRecordController {
       createAttendanceRecordDto,
       createAttendanceRecordDto.employeeId,
       subsidiaryId,
+      {
+        id: req.user?.id,
+        name: req.user?.userName || req.user?.email,
+      },
     );
     return hideLocation(record);
   }

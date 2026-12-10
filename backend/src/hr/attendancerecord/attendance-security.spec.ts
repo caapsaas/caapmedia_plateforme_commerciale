@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import bcrypt from 'bcrypt';
 import { AttendanceStatus } from '@prisma/client';
 import { AttendanceSecurityService } from './services/attendance-security.service';
+import { AttendanceRecordService } from './attendancerecord.service';
 import {
   attendanceDayBounds,
   haversineDistanceMeters,
@@ -203,5 +204,125 @@ describe('Lot 7 — Pointage sécurisé (PIN + Géofencing Haversine + Retard co
       }),
     );
     expect(createAttendance).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuse le pointage autonome depuis un PC desktop (MOBILE_REQUIRED) mais accepte un smartphone', async () => {
+    const { service } = createService();
+
+    await expect(
+      service.pointage(
+        {
+          token: 'tok-valid-12345678901234',
+          matricule: 'EMP-1',
+          action: 'arrival',
+          pin: '1234',
+          latitude: 4.0511,
+          longitude: 9.7085,
+          accuracyMeters: 15,
+        },
+        {
+          userAgent:
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+          secChUaMobile: '?0',
+        },
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    const mobileRes = await service.pointage(
+      {
+        token: 'tok-valid-12345678901234',
+        matricule: 'EMP-1',
+        action: 'arrival',
+        pin: '1234',
+        latitude: 4.0511,
+        longitude: 9.7085,
+        accuracyMeters: 15,
+      },
+      {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 13; SM-A536B) AppleWebKit/537.36 Mobile Safari/537.36',
+        secChUaMobile: '?1',
+      },
+    );
+    expect(mobileRes.success).toBe(true);
+  });
+
+  it('refuse une position GPS trop imprécise dépassant maxGpsAccuracyMeters (LOW_GPS_ACCURACY)', async () => {
+    const { service } = createService({
+      subsidiary: { maxGpsAccuracyMeters: 200 },
+    });
+
+    await expect(
+      service.pointage({
+        token: 'tok-valid-12345678901234',
+        matricule: 'EMP-1',
+        action: 'arrival',
+        pin: '1234',
+        latitude: 4.0511,
+        longitude: 9.7085,
+        accuracyMeters: 450,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('enregistre un pointage assisté par le secrétariat avec motif et trace d’audit', async () => {
+    const createAssisted = jest.fn(async ({ data }) => data);
+    const auditLog = jest.fn(async () => undefined);
+    const prisma: any = {
+      employee: {
+        findFirst: jest.fn(async () => ({
+          id: 'EMP-2',
+          firstName: 'Marie',
+          lastName: 'Kouam',
+        })),
+      },
+      subsidiary: {
+        findUnique: jest.fn(async () => ({
+          attendanceStartTime: '08:30',
+          lateToleranceMinutes: 15,
+        })),
+      },
+      $transaction: jest.fn(async (cb: (tx: any) => Promise<any>) => {
+        const tx = {
+          $queryRaw: jest.fn(async () => []),
+          attendanceRecord: {
+            findFirst: jest.fn(async () => null),
+            create: createAssisted,
+            update: jest.fn(async ({ data }) => data),
+          },
+        };
+        return cb(tx);
+      }),
+    };
+    const recordService = new AttendanceRecordService(prisma, {
+      log: auditLog,
+    } as any);
+
+    const saved = await recordService.assistPointage(
+      {
+        employeeId: 'EMP-2',
+        action: 'arrival',
+        reason: 'Téléphone éteint',
+      },
+      'sub-douala',
+      {
+        id: 'sec-1',
+        email: 'secretaire@caapmedia.cm',
+        role: 'SECRETARY',
+        name: 'Claire Secrétaire',
+      },
+    );
+
+    expect(saved.source).toBe('SECRETARY_ASSIST');
+    expect(saved.recordedByUserId).toBe('sec-1');
+    expect(saved.assistReason).toBe('Téléphone éteint');
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'ATTENDANCE_ASSISTED',
+        actorId: 'sec-1',
+        subsidiaryId: 'sub-douala',
+      }),
+      expect.anything(),
+    );
   });
 });

@@ -14,6 +14,25 @@ import { SecurePointageDto } from '../dto/secure-pointage.dto';
 
 const MAX_PIN_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
+const DEFAULT_MAX_GPS_ACCURACY_METERS = 200;
+
+export interface PointageClientMeta {
+  userAgent?: string;
+  secChUaMobile?: string;
+}
+
+function isDesktopClient(meta?: PointageClientMeta): boolean {
+  if (!meta) return false;
+  if (meta.secChUaMobile === '?0') return true;
+  if (meta.secChUaMobile === '?1') return false;
+  const ua = (meta.userAgent || '').trim();
+  if (!ua) return false;
+  const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(
+    ua,
+  );
+  if (isMobileUa) return false;
+  return /Windows NT|Macintosh|Mac OS X|X11|Linux x86_64|CrOS/i.test(ua);
+}
 
 @Injectable()
 export class AttendanceSecurityService {
@@ -22,7 +41,15 @@ export class AttendanceSecurityService {
     private readonly tokens: DynamicTokenService,
   ) {}
 
-  async pointage(dto: SecurePointageDto) {
+  async pointage(dto: SecurePointageDto, clientMeta?: PointageClientMeta) {
+    if (isDesktopClient(clientMeta)) {
+      throw new ForbiddenException({
+        code: 'MOBILE_REQUIRED',
+        message:
+          'Le pointage autonome est réservé aux téléphones mobiles. Adressez-vous au secrétariat en cas de difficulté.',
+      });
+    }
+
     // 1. Validate PIN outside the rollback-on-throw attendance tx so failed
     // attempts & lockout counters always persist cleanly.
     const subsidiaryId = await this.tokens.validateToken(
@@ -50,6 +77,7 @@ export class AttendanceSecurityService {
           latitude: true,
           longitude: true,
           geofenceRadius: true,
+          maxGpsAccuracyMeters: true,
           attendanceRequirePin: true,
           attendanceRequireGeofence: true,
           attendanceStartTime: true,
@@ -114,7 +142,7 @@ export class AttendanceSecurityService {
       }
     }
 
-    // 2. Geofence check when subsidiary coordinates exist
+    // 2. Geofence & mobile GPS accuracy check when subsidiary coordinates exist
     let distanceMeters: number | null = null;
     let isGeolocationValid = true;
     const hasCoords =
@@ -133,6 +161,21 @@ export class AttendanceSecurityService {
         }
         isGeolocationValid = false;
       } else {
+        const maxAccuracy =
+          subsidiary.maxGpsAccuracyMeters || DEFAULT_MAX_GPS_ACCURACY_METERS;
+        if (
+          subsidiary.attendanceRequireGeofence &&
+          typeof dto.accuracyMeters === 'number' &&
+          dto.accuracyMeters > maxAccuracy
+        ) {
+          const roundedAccuracy = Math.round(dto.accuracyMeters);
+          throw new ForbiddenException({
+            code: 'LOW_GPS_ACCURACY',
+            accuracyMeters: roundedAccuracy,
+            maxAccuracyMeters: maxAccuracy,
+            message: `Signal GPS trop imprécis (±${roundedAccuracy} m > ${maxAccuracy} m). Activez la localisation précise sur votre téléphone ou adressez-vous au secrétariat.`,
+          });
+        }
         distanceMeters = haversineDistanceMeters(
           subsidiary.latitude!,
           subsidiary.longitude!,
@@ -193,6 +236,7 @@ export class AttendanceSecurityService {
                   : null,
               isGeolocationValid,
               qrCodeToken: dto.token,
+              source: 'QR_MOBILE',
               status: day.late
                 ? AttendanceStatus.LATE
                 : AttendanceStatus.PRESENT,

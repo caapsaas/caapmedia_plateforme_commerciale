@@ -146,8 +146,13 @@
       "pinNotConfigured": "Aucun code PIN configuré pour ce matricule. Demandez au service RH de l’activer.",
       "pinLocked": "Trop de tentatives PIN erronées. Accès bloqué temporairement (15 min).",
       "geolocationRequired": "La géolocalisation GPS est obligatoire pour pointer dans cette filiale.",
-      "outsideGeofence": "Vous êtes hors du périmètre GPS autorisé pour cette filiale."
+      "outsideGeofence": "Vous êtes hors du périmètre GPS autorisé pour cette filiale.",
+      "mobileRequired": "Le pointage autonome est réservé aux téléphones mobiles. Adressez-vous au secrétariat en cas de difficulté.",
+      "lowGpsAccuracy": "Signal GPS trop imprécis pour valider votre présence. Activez la localisation précise sur votre téléphone ou adressez-vous au secrétariat."
     },
+    "desktopBlockedTitle": "Pointage réservé aux téléphones",
+    "desktopBlockedDesc": "Le pointage autonome par QR code n’est pas autorisé depuis un ordinateur car la localisation PC est imprécise. Scannez le QR code avec votre smartphone ou adressez-vous au secrétariat si votre téléphone est éteint ou indisponible.",
+    "lowGpsWarning": "Précision GPS faible (±{{meters}} m). Placez-vous près d’une ouverture et activez la « Localisation précise » sur votre téléphone.",
     "pinLabel": "Code PIN personnel (4 à 8 chiffres)",
     "pinPlaceholder": "Saisissez votre PIN",
     "gpsWaiting": "Détection GPS en cours…",
@@ -2797,7 +2802,8 @@
     "tabs": {
       "documents": "Documents",
       "meetings": "Réunions",
-      "tasks": "Tâches"
+      "tasks": "Tâches",
+      "assistedAttendance": "Pointage assisté"
     },
     "saveError": "Enregistrement impossible.",
     "empty": {

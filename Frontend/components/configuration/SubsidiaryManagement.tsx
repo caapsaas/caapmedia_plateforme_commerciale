@@ -46,6 +46,7 @@ type SubsidiaryForm = {
   latitude: string;
   longitude: string;
   geofenceRadius: number;
+  maxGpsAccuracyMeters: number;
   attendanceRequirePin: boolean;
   attendanceRequireGeofence: boolean;
   attendanceStartTime: string;
@@ -69,6 +70,7 @@ const EMPTY_FORM: SubsidiaryForm = {
   latitude: '',
   longitude: '',
   geofenceRadius: 150,
+  maxGpsAccuracyMeters: 200,
   attendanceRequirePin: false,
   attendanceRequireGeofence: false,
   attendanceStartTime: '08:30',
@@ -87,6 +89,7 @@ const SubsidiaryManagement: React.FC = () => {
   const [logo, setLogo] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
+  const [gpsAccuracyHint, setGpsAccuracyHint] = useState<number | null>(null);
 
   const { data: subsidiaries = [], isLoading } = useQuery<Subsidiary[]>({
     queryKey: ['subsidiaries'],
@@ -111,7 +114,7 @@ const SubsidiaryManagement: React.FC = () => {
   const { pageItems: pageSubsidiaries, meta: subsidiariesMeta, setPage } = useClientPagination(filtered);
 
   const closeForm = () => {
-    setFormOpen(false); setEditing(null); setLogo(null); setFormError(''); setForm(EMPTY_FORM);
+    setFormOpen(false); setEditing(null); setLogo(null); setFormError(''); setGpsAccuracyHint(null); setForm(EMPTY_FORM);
   };
   const openCreate = () => { closeForm(); setFormOpen(true); };
   const openEdit = (item: Subsidiary) => {
@@ -130,6 +133,7 @@ const SubsidiaryManagement: React.FC = () => {
       latitude: item.latitude != null ? String(item.latitude) : '',
       longitude: item.longitude != null ? String(item.longitude) : '',
       geofenceRadius: Number(item.geofenceRadius ?? 150),
+      maxGpsAccuracyMeters: Number(item.maxGpsAccuracyMeters ?? 200),
       attendanceRequirePin: !!item.attendanceRequirePin,
       attendanceRequireGeofence: !!item.attendanceRequireGeofence,
       attendanceStartTime: item.attendanceStartTime || '08:30',
@@ -149,6 +153,7 @@ const SubsidiaryManagement: React.FC = () => {
         latitude: Number.isFinite(lat as number) ? lat : null,
         longitude: Number.isFinite(lng as number) ? lng : null,
         geofenceRadius: Number(form.geofenceRadius) || 150,
+        maxGpsAccuracyMeters: Number(form.maxGpsAccuracyMeters) || 200,
         lateToleranceMinutes: Number(form.lateToleranceMinutes) || 0,
       };
       const saved = editing
@@ -302,24 +307,51 @@ const SubsidiaryManagement: React.FC = () => {
                     type="button"
                     onClick={() => {
                       if (!navigator.geolocation) return;
-                      navigator.geolocation.getCurrentPosition((pos) => {
-                        setForm((prev) => ({
-                          ...prev,
-                          latitude: pos.coords.latitude.toFixed(6),
-                          longitude: pos.coords.longitude.toFixed(6),
-                        }));
-                        toast.success('Position GPS détectée', 'Coordonnées appliquées au formulaire.');
-                      });
+                      navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                          const acc = Math.round(pos.coords.accuracy);
+                          setGpsAccuracyHint(acc);
+                          setForm((prev) => ({
+                            ...prev,
+                            latitude: pos.coords.latitude.toFixed(6),
+                            longitude: pos.coords.longitude.toFixed(6),
+                          }));
+                          if (acc > 150) {
+                            toast.warning(
+                              'Position imprécise (PC)',
+                              `Précision détectée ±${acc} m. Pour un centre exact, utilisez plutôt un téléphone sur place ou copiez les coordonnées Google Maps.`,
+                            );
+                          } else {
+                            toast.success('Position GPS détectée', `Coordonnées appliquées (±${acc} m).`);
+                          }
+                        },
+                        undefined,
+                        { enableHighAccuracy: true, timeout: 10000 },
+                      );
                     }}
                     className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
                     Utiliser ma position actuelle
                   </button>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                {gpsAccuracyHint != null && (
+                  <p
+                    className={`text-xs rounded-[var(--radius-sm)] px-3 py-2 border ${
+                      gpsAccuracyHint > 150
+                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    {gpsAccuracyHint > 150
+                      ? `Précision détectée : ±${gpsAccuracyHint} m (typique d’un PC). Vérifiez les coordonnées sur Google Maps ou relevez-les depuis un smartphone sur place.`
+                      : `Position capturée avec une précision de ±${gpsAccuracyHint} m.`}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                   <label className="text-xs font-medium text-slate-700">Latitude<input type="number" step="0.000001" placeholder="4.051100" value={form.latitude} onChange={(e) => setField('latitude', e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
                   <label className="text-xs font-medium text-slate-700">Longitude<input type="number" step="0.000001" placeholder="9.708500" value={form.longitude} onChange={(e) => setField('longitude', e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
                   <label className="text-xs font-medium text-slate-700">Rayon GPS (m)<input type="number" min="10" max="50000" value={form.geofenceRadius} onChange={(e) => setField('geofenceRadius', Number(e.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
+                  <label className="text-xs font-medium text-slate-700">Précision GPS max (m)<input type="number" min="20" max="2000" value={form.maxGpsAccuracyMeters} onChange={(e) => setField('maxGpsAccuracyMeters', Number(e.target.value))} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
                   <label className="text-xs font-medium text-slate-700">Heure début (HH:mm)<input type="time" value={form.attendanceStartTime} onChange={(e) => setField('attendanceStartTime', e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" /></label>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center pt-1">

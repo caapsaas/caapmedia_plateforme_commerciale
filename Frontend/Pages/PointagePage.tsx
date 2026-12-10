@@ -7,6 +7,7 @@ import {
   MapPin,
   Lock,
   RefreshCw,
+  Smartphone,
 } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
@@ -67,6 +68,10 @@ function getPointageError(error: unknown) {
       return { key: 'geolocationRequired', distanceMeters };
     case 'OUTSIDE_GEOFENCE':
       return { key: 'outsideGeofence', distanceMeters };
+    case 'MOBILE_REQUIRED':
+      return { key: 'mobileRequired', distanceMeters };
+    case 'LOW_GPS_ACCURACY':
+      return { key: 'lowGpsAccuracy', distanceMeters };
   }
 
   switch (status) {
@@ -84,8 +89,22 @@ function getPointageError(error: unknown) {
   }
 }
 
+export function isDesktopPointageDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const uaData = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (typeof uaData?.mobile === 'boolean') {
+    return !uaData.mobile;
+  }
+  const ua = navigator.userAgent || '';
+  if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua)) {
+    return false;
+  }
+  return /Windows NT|Macintosh|Mac OS X|X11|Linux x86_64|CrOS/i.test(ua);
+}
+
 export const PointagePage: React.FC = () => {
   const { t } = useI18n();
+  const isDesktop = isDesktopPointageDevice();
   const token =
     new URLSearchParams(window.location.search).get('t')?.trim() || '';
   const queryClient = useQueryClient();
@@ -134,8 +153,10 @@ export const PointagePage: React.FC = () => {
   };
 
   useEffect(() => {
-    detectLocation();
-  }, []);
+    if (!isDesktop) {
+      detectLocation();
+    }
+  }, [isDesktop]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,6 +193,33 @@ export const PointagePage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  if (isDesktop) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-sm p-8 max-w-md w-full text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto">
+            <Smartphone className="w-6 h-6" />
+          </div>
+          <h1 className="text-lg font-bold text-slate-900">
+            {t('qrPointage.desktopBlockedTitle')}
+          </h1>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            {t('qrPointage.desktopBlockedDesc')}
+          </p>
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>CaapMedia ERP</span>
+            <Link
+              to="/dashboard/secretariat"
+              className="font-medium text-[var(--brand-text)] hover:underline"
+            >
+              Secrétariat
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (token.length < 20 || token.length > 128) {
     return (
@@ -212,9 +260,9 @@ export const PointagePage: React.FC = () => {
         {/* Statut GPS */}
         <div
           className={`mb-5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 ${
-            gpsStatus === 'ready'
+            gpsStatus === 'ready' && coords && coords.accuracyMeters <= 200
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : gpsStatus === 'denied'
+              : gpsStatus === 'denied' || (gpsStatus === 'ready' && coords && coords.accuracyMeters > 200)
                 ? 'border-amber-200 bg-amber-50 text-amber-800'
                 : 'border-slate-200 bg-slate-50 text-slate-600'
           }`}
@@ -223,7 +271,9 @@ export const PointagePage: React.FC = () => {
             <MapPin className="w-4 h-4 shrink-0" />
             <span className="truncate tabular-nums">
               {gpsStatus === 'ready' && coords
-                ? t('qrPointage.gpsReady', { meters: coords.accuracyMeters })
+                ? coords.accuracyMeters > 200
+                  ? t('qrPointage.lowGpsWarning', { meters: coords.accuracyMeters })
+                  : t('qrPointage.gpsReady', { meters: coords.accuracyMeters })
                 : gpsStatus === 'denied'
                   ? t('qrPointage.gpsDenied')
                   : t('qrPointage.gpsWaiting')}

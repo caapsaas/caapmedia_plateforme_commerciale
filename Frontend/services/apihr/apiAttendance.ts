@@ -136,3 +136,59 @@ export const pointage = async (payload: {
   const { data } = await api.post('/pointage', payload);
   return data;
 }
+
+// ============================================================
+// Pointage assisté par le secrétariat
+// ============================================================
+
+export interface AssistBoardEmployee {
+  id: string;
+  firstName: string;
+  lastName: string;
+  positions?: string | null;
+  department?: string | null;
+  todayRecord: {
+    id: string;
+    employeeId: string;
+    attendanceDate: string;
+    arrivalTime: string | null;
+    departureTime: string | null;
+    status: string;
+    source?: string | null;
+    recordedByName?: string | null;
+    assistReason?: string | null;
+  } | null;
+}
+
+export interface AssistBoardResponse {
+  subsidiary: {
+    id: string;
+    subsidiaryName: string;
+    attendanceStartTime: string;
+    lateToleranceMinutes: number;
+  };
+  employees: AssistBoardEmployee[];
+}
+
+export const getAttendanceAssistBoard = async (
+  subsidiaryId?: string,
+): Promise<AssistBoardResponse> => {
+  const { data } = await api.get<AssistBoardResponse>(
+    '/hr/attendance-records/assist-board',
+    { params: subsidiaryId ? { subsidiaryId } : undefined },
+  );
+  return data;
+};
+
+export const submitAssistedAttendance = async (payload: {
+  employeeId: string;
+  action: 'arrival' | 'departure';
+  reason: string;
+  subsidiaryId?: string;
+}): Promise<AttendanceRecord> => {
+  const { data } = await api.post<AttendanceRecord>(
+    '/hr/attendance-records/assist',
+    payload,
+  );
+  return data;
+};

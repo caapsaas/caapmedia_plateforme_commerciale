@@ -146,8 +146,13 @@
       "pinNotConfigured": "No PIN is configured for this employee. Contact HR to set your PIN.",
       "pinLocked": "Too many incorrect PIN attempts. Temporarily locked for 15 minutes.",
       "geolocationRequired": "GPS location is required to clock in/out at this branch.",
-      "outsideGeofence": "You are outside the authorized GPS perimeter for this branch."
+      "outsideGeofence": "You are outside the authorized GPS perimeter for this branch.",
+      "mobileRequired": "Self clock-in is restricted to mobile phones. Please contact the secretariat if you need assistance.",
+      "lowGpsAccuracy": "GPS accuracy is too low to confirm your presence. Enable High Accuracy location on your phone or contact the secretariat."
     },
+    "desktopBlockedTitle": "Mobile phone required for clock-in",
+    "desktopBlockedDesc": "Self clock-in via QR code is disabled on desktop computers due to inaccurate IP/Wi-Fi location. Scan the QR code from your smartphone, or contact the secretariat if your phone is off or unavailable.",
+    "lowGpsWarning": "Low GPS accuracy (±{{meters}} m). Enable High Accuracy location on your phone.",
     "pinLabel": "Personal PIN (4–8 digits)",
     "pinPlaceholder": "Enter your PIN",
     "gpsWaiting": "Acquiring GPS position…",
@@ -2797,7 +2802,8 @@
     "tabs": {
       "documents": "Documents",
       "meetings": "Meetings",
-      "tasks": "Tasks"
+      "tasks": "Tasks",
+      "assistedAttendance": "Assisted attendance"
     },
     "saveError": "Could not save.",
     "empty": {

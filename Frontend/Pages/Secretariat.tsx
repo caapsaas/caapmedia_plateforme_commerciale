@@ -5,6 +5,7 @@ import { isSuperAdmin } from '../utils/isSuperAdmin';
 import DocumentManagement from '../components/secretariat/DocumentManagement';
 import MeetingManagement from '../components/secretariat/MeetingManagement';
 import TaskManagement from '../components/secretariat/TaskManagement';
+import AssistedAttendancePanel from '../components/secretariat/AssistedAttendancePanel';
 import {
     SaveMeetingDto,
     createCompanyDocument,
@@ -23,7 +24,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import CrmListSkeleton from '../components/ui/CrmListSkeleton';
 import { PageHeader, TabBar } from '../components/ui';
 
-type SecretariatView = 'documents' | 'meetings' | 'tasks';
+type SecretariatView = 'documents' | 'meetings' | 'tasks' | 'assistedAttendance';
 
 const Secretariat: React.FC = () => {
     const { t } = useI18n();
@@ -78,6 +79,15 @@ const Secretariat: React.FC = () => {
     if (!subsidiary) return <CrmListSkeleton columns={5} />;
 
     const renderActiveView = () => {
+        if (activeTab === 'assistedAttendance') {
+            return (
+                <AssistedAttendancePanel
+                    subsidiaryId={subsidiary.id}
+                    canEdit={canEdit || role === UserRole.HR_MANAGER}
+                />
+            );
+        }
+
         if (isLoadingEmployees) {
             return <CrmListSkeleton columns={5} />;
         }
@@ -130,6 +140,7 @@ const Secretariat: React.FC = () => {
                         { value: 'documents', label: t('secretariat.tabs.documents') },
                         { value: 'meetings', label: t('secretariat.tabs.meetings') },
                         { value: 'tasks', label: t('secretariat.tabs.tasks') },
+                        { value: 'assistedAttendance', label: t('secretariat.tabs.assistedAttendance') },
                     ]}
                 />
             </PageHeader>

@@ -18,6 +18,9 @@ interface AttendanceRecord {
   departureTime: string | null;
   status: 'PRESENT' | 'ABSENT' | 'LEFT' | 'LEFT_OUTSIDE_GEOFENCE' | 'LATE';
   qrCodeToken?: string | null;
+  source?: string | null;
+  recordedByName?: string | null;
+  assistReason?: string | null;
 }
 
 interface AttendanceHistoryProps {
@@ -340,11 +343,14 @@ const AttendanceHistory: React.FC<AttendanceHistoryProps> = () => {
                 <th className="px-6 py-4 text-left font-semibold text-slate-700">
                   Statut
                 </th>
+                <th className="px-6 py-4 text-left font-semibold text-slate-700">
+                  Origine
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {historyLoading ? (
-                <TableSkeleton rows={10} columns={6} />
+                <TableSkeleton rows={10} columns={7} />
               ) : filteredRecords.length > 0 ? (
                 pageRecords.map((record) => (
                   <tr
@@ -382,11 +388,33 @@ const AttendanceHistory: React.FC<AttendanceHistoryProps> = () => {
                       )}
                     </td>
                     <td className="px-6 py-4">{renderStatus(record.status)}</td>
+                    <td className="px-6 py-4 text-xs">
+                      {record.source === 'SECRETARY_ASSIST' ? (
+                        <div>
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                            Secrétariat
+                          </span>
+                          {(record.assistReason || record.recordedByName) && (
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              {[record.assistReason, record.recordedByName].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      ) : record.source === 'HR_MANUAL' ? (
+                        <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                          Manuel RH
+                        </span>
+                      ) : (
+                        <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-text)] border border-[#D9F19C]">
+                          Mobile QR
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <EmptyState
                       icon="inbox"
                       title={

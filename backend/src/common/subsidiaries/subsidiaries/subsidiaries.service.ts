@@ -132,6 +132,7 @@ export class SubsidiaryService {
       latitude?: number | null;
       longitude?: number | null;
       geofenceRadius?: number;
+      maxGpsAccuracyMeters?: number;
       attendanceRequirePin?: boolean;
       attendanceRequireGeofence?: boolean;
       attendanceStartTime?: string;
@@ -194,6 +195,7 @@ export class SubsidiaryService {
         latitude: data.latitude ?? null,
         longitude: data.longitude ?? null,
         geofenceRadius: data.geofenceRadius ?? 100,
+        maxGpsAccuracyMeters: data.maxGpsAccuracyMeters ?? 200,
         attendanceRequirePin: data.attendanceRequirePin ?? false,
         attendanceRequireGeofence: data.attendanceRequireGeofence ?? true,
         attendanceStartTime: data.attendanceStartTime ?? '08:30',
@@ -245,6 +247,7 @@ export class SubsidiaryService {
       latitude: subsidiary.latitude,
       longitude: subsidiary.longitude,
       geofenceRadius: subsidiary.geofenceRadius,
+      maxGpsAccuracyMeters: subsidiary.maxGpsAccuracyMeters,
       attendanceRequirePin: subsidiary.attendanceRequirePin,
       attendanceRequireGeofence: subsidiary.attendanceRequireGeofence,
       attendanceStartTime: subsidiary.attendanceStartTime,
@@ -277,6 +280,7 @@ export class SubsidiaryService {
       latitude?: number | null;
       longitude?: number | null;
       geofenceRadius?: number;
+      maxGpsAccuracyMeters?: number;
       attendanceRequirePin?: boolean;
       attendanceRequireGeofence?: boolean;
       attendanceStartTime?: string;
@@ -392,6 +396,7 @@ export class SubsidiaryService {
       latitude: updatedSubsidiary.latitude,
       longitude: updatedSubsidiary.longitude,
       geofenceRadius: updatedSubsidiary.geofenceRadius,
+      maxGpsAccuracyMeters: updatedSubsidiary.maxGpsAccuracyMeters,
       attendanceRequirePin: updatedSubsidiary.attendanceRequirePin,
       attendanceRequireGeofence: updatedSubsidiary.attendanceRequireGeofence,
       attendanceStartTime: updatedSubsidiary.attendanceStartTime,
@@ -610,6 +615,7 @@ export class SubsidiaryService {
           latitude: subsidiary.latitude,
           longitude: subsidiary.longitude,
           geofenceRadius: subsidiary.geofenceRadius,
+          maxGpsAccuracyMeters: subsidiary.maxGpsAccuracyMeters,
           attendanceRequirePin: subsidiary.attendanceRequirePin,
           attendanceRequireGeofence: subsidiary.attendanceRequireGeofence,
           attendanceStartTime: subsidiary.attendanceStartTime,

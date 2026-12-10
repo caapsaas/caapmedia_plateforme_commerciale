@@ -185,6 +185,7 @@ export interface Subsidiary {
   latitude?: number | null;
   longitude?: number | null;
   geofenceRadius?: number | null;
+  maxGpsAccuracyMeters?: number;
   attendanceRequirePin?: boolean;
   attendanceRequireGeofence?: boolean;
   attendanceStartTime?: string;
@@ -1317,6 +1318,10 @@ export interface AttendanceRecord {
     breakEndTime: string | null;
     signature: string | null;
     subsidiaryId: string;
+    source?: 'QR_MOBILE' | 'SECRETARY_ASSIST' | 'HR_MANUAL' | string;
+    recordedByUserId?: string | null;
+    recordedByName?: string | null;
+    assistReason?: string | null;
 }
 
 export enum PayrollStatus {
