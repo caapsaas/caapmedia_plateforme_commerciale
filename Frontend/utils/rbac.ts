@@ -227,10 +227,12 @@ export const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
     UserRole.SUPER_ADMIN,
     UserRole.ADMIN,
   ],
+  // The DAF validates and pays the payroll; HrManagement narrows it to that tab.
   '/dashboard/hr': [
     UserRole.SUPER_ADMIN,
     UserRole.ADMIN,
     UserRole.HR_MANAGER,
+    UserRole.FINANCIAL_DIRECTOR,
   ],
   '/dashboard/hr/cards': [
     UserRole.SUPER_ADMIN,

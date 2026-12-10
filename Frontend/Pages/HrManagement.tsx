@@ -51,7 +51,8 @@ const HrManagement: React.FC = () => {
   const queryClient = useQueryClient();
   const { subsidiary, user } = useAuth();
   const isPreHireOnly = (user?.activeRole ?? user?.userRole) === UserRole.PRE_HIRE_MANAGER;
-  const [activeTab, setActiveTab] = useState<HrView>('employees');
+  const isPayrollOnly = (user?.activeRole ?? user?.userRole) === UserRole.FINANCIAL_DIRECTOR;
+  const [activeTab, setActiveTab] = useState<HrView>(isPayrollOnly ? 'payroll' : 'employees');
   const [selectedSubsidiaryId, setSelectedSubsidiaryId] = useState('');
   const location = useLocation();
   const isSuperAdmin =
@@ -138,7 +139,7 @@ const HrManagement: React.FC = () => {
     return <CrmListSkeleton columns={7} />;
   }
 
-  const navGroups: ModuleNavGroup<HrView>[] = [
+  const allNavGroups: ModuleNavGroup<HrView>[] = [
     {
       title: t('hrLot7.groups.personnel'),
       items: [
@@ -210,6 +211,11 @@ const HrManagement: React.FC = () => {
       ],
     },
   ];
+  const navGroups = isPayrollOnly
+    ? allNavGroups
+        .map((group) => ({ ...group, items: group.items.filter((item) => item.value === 'payroll') }))
+        .filter((group) => group.items.length > 0)
+    : allNavGroups;
 
   const renderActiveView = () => {
     switch (activeTab) {
