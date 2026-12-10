@@ -46,6 +46,9 @@ type HrView =
   | 'payroll'
   | 'my-space';
 
+// The DAF validates/pays payroll and disburses approved advances; nothing else in HR.
+const FINANCE_HR_VIEWS: HrView[] = ['advances-loans', 'payroll'];
+
 const HrManagement: React.FC = () => {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -90,7 +93,7 @@ const HrManagement: React.FC = () => {
   const { data: absences = [], isLoading: isLoadingAbsences } = useQuery<AbsenceRecord[]>({
     queryKey: ['absences', effectiveSubsidiaryId],
     queryFn: () => getAbsenceRecords(effectiveSubsidiaryId),
-    enabled: !!effectiveSubsidiaryId && !isPreHireOnly,
+    enabled: !!effectiveSubsidiaryId && !isPreHireOnly && !isPayrollOnly,
   });
   const { data: payrolls = [], isLoading: isLoadingPayrolls } = useQuery<PayrollRecord[]>({
     queryKey: ['payrolls', effectiveSubsidiaryId],
@@ -213,7 +216,10 @@ const HrManagement: React.FC = () => {
   ];
   const navGroups = isPayrollOnly
     ? allNavGroups
-        .map((group) => ({ ...group, items: group.items.filter((item) => item.value === 'payroll') }))
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => FINANCE_HR_VIEWS.includes(item.value)),
+        }))
         .filter((group) => group.items.length > 0)
     : allNavGroups;
 
