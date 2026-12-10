@@ -839,10 +839,10 @@ const Sales: React.FC = () => {
                     setPage(1);
                   }}
                   aria-pressed={isSelected}
-                  className={`group rounded-2xl border bg-white p-5 text-left transition-all ${
+                  className={`group rounded-2xl border p-5 text-left transition-all ${
                     isSelected
-                      ? 'border-slate-900 ring-2 ring-slate-900/10 shadow-xs'
-                      : 'border-slate-200/80 hover:border-slate-300 shadow-2xs'
+                      ? 'border-[#C6E911] bg-[#F4FCE3]/35 ring-2 ring-[#C6E911]/25 shadow-xs'
+                      : 'border-slate-200/80 bg-white hover:border-slate-300 shadow-2xs'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -889,7 +889,7 @@ const Sales: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setQuickKpi('all')}
-                    className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white hover:bg-slate-700"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-border)] bg-[var(--brand-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--brand-text)] hover:brightness-95"
                   >
                     <span>{kpiCards.find((c) => c.id === quickKpi)?.label}</span>
                     <X className="h-3 w-3" />
