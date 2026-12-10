@@ -27,6 +27,9 @@ import { PaginationQueryDto } from '../../common/pagination/dto/pagination-query
 import { paginate, PaginatedResult } from '../../common/pagination/pagination';
 import { CameroonPayrollCalculatorService } from '../payrollrecord/cameroonpayrollcalculator.service';
 
+// Only proves a PIN exists; the hash itself never leaves the database.
+const PIN_PRESENCE_SELECT = { select: { employeeId: true } } as const;
+
 @Injectable()
 export class EmployeeService {
   private readonly logger = new Logger(EmployeeService.name);
@@ -91,8 +94,12 @@ export class EmployeeService {
   private convertEmployeeToDTO(employee: any): any {
     if (!employee) return employee;
 
+    const { attendanceCredential, ...employeeFields } = employee;
     const dto = {
-      ...employee,
+      ...employeeFields,
+      ...(attendanceCredential !== undefined && {
+        hasPin: Boolean(attendanceCredential),
+      }),
       baseSalary: employee.baseSalary ? Number(employee.baseSalary) : 0,
       bonus: employee.bonus ? Number(employee.bonus) : 0,
       leaveBalance: employee.leaveBalance ? Number(employee.leaveBalance) : 0,
@@ -461,8 +468,9 @@ export class EmployeeService {
           performanceReviews: true,
           leaveRecords: true,
           leaveBalances: true,
+          attendanceCredential: PIN_PRESENCE_SELECT,
         }
-      : {};
+      : { attendanceCredential: PIN_PRESENCE_SELECT };
 
     // SUPER_ADMIN (subsidiaryId === null or undefined) voit tous les employés toutes filiales
     const where: Prisma.EmployeeWhereInput = {
@@ -507,8 +515,9 @@ export class EmployeeService {
           performanceReviews: true,
           leaveRecords: true,
           leaveBalances: true,
+          attendanceCredential: PIN_PRESENCE_SELECT,
         }
-      : {};
+      : { attendanceCredential: PIN_PRESENCE_SELECT };
 
     const employee = await this.prisma.employee.findUnique({
       where: { id },
