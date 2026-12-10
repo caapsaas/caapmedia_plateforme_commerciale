@@ -28,6 +28,9 @@ import {
   SalaryInputMode,
 } from '@prisma/client'; // Assumons que ces enums sont générés par Prisma
 
+const emptyToUndefined = ({ value }: { value: unknown }) =>
+  value === '' ? undefined : value;
+
 export class LeaveBalanceDto {
   @IsNumber()
   @Min(0)
@@ -278,7 +281,8 @@ export class CreateEmployeeDto {
   })
   situationMatrimony?: string;
 
-  // Cameroon-specific fields
+  // Cameroon-specific fields — le formulaire envoie "" tant qu'un identifiant facultatif est inconnu.
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @Length(1, 20)
@@ -293,6 +297,7 @@ export class CreateEmployeeDto {
   @Length(1, 1)
   categoryCodeCNPS?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @Length(1, 15)
