@@ -1,11 +1,23 @@
 import PrivateDocumentLink from '../common/PrivateDocumentLink';
 import React, { useState, useEffect } from 'react';
+import { Star } from 'lucide-react';
 import { Employee } from '../../types';
 import { useI18n } from '../../i18n';
-import Card, { CardBody, CardHeader } from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import { Edit, User, Briefcase, DollarSign, Umbrella, Globe, FileText, Card as CardIcon, Award, Shield, X, Download } from '../ui/Icons';
+import {
+  Edit,
+  User,
+  Briefcase,
+  DollarSign,
+  Umbrella,
+  FileText,
+  Card as CardIcon,
+  Award,
+  Shield,
+  X,
+  Download,
+} from '../ui/Icons';
 import LeaveBalanceWidget from './LeaveBalanceWidget';
 import DocumentCard from './DocumentCard';
 import CameroonPayrollWidget from './CameroonPayrollWidget';
@@ -26,7 +38,7 @@ interface CollapsibleSectionProps {
   defaultOpen?: boolean;
 }
 
-const ChevronDown = ({ size = 20, className = '' }: { size?: number; className?: string }) => (
+const ChevronDown = ({ size = 16, className = '' }: { size?: number; className?: string }) => (
   <svg
     width={size}
     height={size}
@@ -38,32 +50,38 @@ const ChevronDown = ({ size = 20, className = '' }: { size?: number; className?:
     strokeLinejoin="round"
     className={className}
   >
-    <polyline points="6 9 12 15 18 9"></polyline>
+    <polyline points="6 9 12 15 18 9" />
   </svg>
 );
 
-const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({ title, icon: Icon, children, defaultOpen = true }) => {
+const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
+  title,
+  icon: Icon,
+  children,
+  defaultOpen = true,
+}) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className="border border-slate-200 rounded-xl overflow-hidden hover:border-slate-300 transition-colors">
+    <div className="border border-[var(--border)] rounded-[var(--radius-md)] overflow-hidden bg-white">
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-5 py-3 bg-gradient-to-r from-slate-50 to-white hover:from-slate-100 hover:to-slate-50 flex items-center justify-between transition-colors duration-200"
+        className="w-full px-4 py-3 bg-slate-50/80 hover:bg-slate-100/70 flex items-center justify-between transition-colors"
       >
-        <span className="font-semibold text-slate-900 flex items-center gap-2.5 text-sm">
-          <div className="p-1.5 bg-[var(--brand-soft)] rounded-lg">
-            <Icon size={16} color="var(--brand-text)" />
-          </div>
+        <span className="font-semibold text-slate-900 flex items-center gap-2.5 text-xs uppercase tracking-wider">
+          <span className="h-7 w-7 rounded-[var(--radius-sm)] bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+            <Icon size={14} />
+          </span>
           {title}
         </span>
         <ChevronDown
-          size={18}
-          className={`text-slate-600 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
+          size={16}
+          className={`text-slate-500 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>
       {isOpen && (
-        <div className="px-5 py-3 bg-white/50 border-t border-slate-200 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="px-4 py-4 bg-white border-t border-[var(--border)]">
           {children}
         </div>
       )}
@@ -72,9 +90,9 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({ title, icon: Ic
 };
 
 const DetailRow: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
-  <div className="flex justify-between items-start py-3 px-3 rounded-lg hover:bg-slate-50 transition-colors">
-    <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">{label}</span>
-    <span className="text-sm font-semibold text-slate-900 text-right ml-4">{value || '—'}</span>
+  <div className="flex justify-between items-baseline py-2 border-b border-slate-100 last:border-b-0 gap-4">
+    <span className="text-xs font-medium text-slate-500">{label}</span>
+    <span className="text-sm font-medium text-slate-900 text-right tabular-nums">{value || '—'}</span>
   </div>
 );
 
@@ -89,33 +107,25 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
   const [employeeData, setEmployeeData] = useState<Employee | null>(employee);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Charger les données complètes de l'employé quand la modale s'ouvre
+  useEffect(() => {
+    setEmployeeData(employee);
+  }, [employee]);
+
   useEffect(() => {
     if (isOpen && employee?.id) {
       setIsLoading(true);
       getEmployeeWithRelations(employee.id)
         .then((fullEmployee) => {
-          // Le backend transforme déjà les documents et leaveBalances au bon format
-          // On utilise directement les données du backend
-          console.log('Employee data loaded:', {
-            id: fullEmployee.id,
-            name: `${fullEmployee.firstName} ${fullEmployee.lastName}`,
-            hasDocuments: !!fullEmployee.documents && typeof fullEmployee.documents === 'object',
-            hasLeaveBalance: !!fullEmployee.leaveBalance && typeof fullEmployee.leaveBalance === 'object',
-            leaveBalance: fullEmployee.leaveBalance,
-            documents: fullEmployee.documents,
-          });
           setEmployeeData(fullEmployee);
           setIsLoading(false);
         })
-        .catch((error) => {
-          console.error('Error loading employee details:', error);
+        .catch(() => {
           toast.error(t('common.error'), t('hr.employee.detailsLoadFailed'));
           setEmployeeData(employee);
           setIsLoading(false);
         });
     }
-  }, [isOpen, employee?.id, toast]);
+  }, [isOpen, employee?.id, toast, t]);
 
   if (!isOpen || !employeeData) return null;
 
@@ -123,99 +133,132 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
     try {
       const hire = new Date(hireDate);
       const today = new Date();
-
       if (isNaN(hire.getTime())) return 0;
 
       let years = today.getFullYear() - hire.getFullYear();
       const monthDiff = today.getMonth() - hire.getMonth();
-
       if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < hire.getDate())) {
         years--;
       }
-
       return Math.max(0, years);
-    } catch (error) {
+    } catch {
       return 0;
     }
   };
 
   const yearsOfService = calculateYearsOfService(employeeData.hireDate);
+  const initials = `${(employeeData.firstName || '').charAt(0)}${(employeeData.lastName || '').charAt(0)}`.toUpperCase();
+
+  const statusBadgeVariant = (() => {
+    const s = String(employeeData.status || '').toUpperCase();
+    if (s === 'ACTIVE') return 'success';
+    if (s === 'ON_LEAVE' || s === 'PROBATION') return 'warning';
+    if (s === 'TERMINATED' || s === 'SUSPENDED' || s === 'INACTIVE') return 'danger';
+    return 'neutral';
+  })() as 'success' | 'warning' | 'danger' | 'neutral';
 
   return (
-    <div className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4 overflow-y-auto">
-      <Card className="w-full max-w-4xl my-8 shadow-2xl transform transition-transform rounded-3xl overflow-hidden">
-        {/* Header with Summary */}
-        <div className="bg-[var(--brand)] px-6 py-6 text-[var(--brand-foreground)] relative overflow-hidden">
-          {/* Background decoration */}
-          <div className="absolute -right-20 -top-20 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
-          <div className="absolute -left-20 -bottom-20 w-40 h-40 bg-white/5 rounded-full blur-3xl"></div>
-
-          <div className="relative z-10">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-center gap-4">
-                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-white to-white/80 flex items-center justify-center font-bold text-2xl shadow-lg ring-4 ring-white/30">
-                  {employeeData.firstName.charAt(0)}
-                  {employeeData.lastName.charAt(0)}
-                </div>
-                <div>
-                  <h2 className="text-3xl font-bold text-slate-900">
-                    {employeeData.firstName} {employeeData.lastName}
-                  </h2>
-                  <p className="text-slate-800 text-sm font-semibold mt-0.5 flex items-center gap-2">
-                    <Briefcase size={16} />
-                    {employeeData.positions}
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-2 flex-shrink-0">
-                {onEdit && (
-                  <Button variant="secondary" onClick={() => onEdit(employeeData)} leftIcon={<Edit size={16} />}>
-                    {t('hr.actions.edit')}
-                  </Button>
-                )}
-                <button
-                  onClick={onClose}
-                  className="p-2 hover:bg-white/20 rounded-lg transition-colors text-slate-900"
-                  title={t('common.close')}
-                >
-                  <X size={20} />
-                </button>
-              </div>
+    <div
+      className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-3 sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-4xl max-h-[92vh] bg-white rounded-[var(--radius-lg)] border border-[var(--border)] shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* En-tête sobre Precision Workspace */}
+        <div className="px-6 py-4 bg-white border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="h-11 w-11 rounded-[var(--radius-md)] bg-[var(--brand-soft)] border border-[#D9F19C] text-[var(--brand-text)] flex items-center justify-center font-bold text-sm shrink-0">
+              {initials || 'EM'}
             </div>
-
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="bg-white/15 backdrop-blur-sm rounded-lg p-3 border border-white/20">
-                <p className="text-xs font-bold opacity-85 uppercase tracking-wide">{t('hr.details.status')}</p>
-                <p className="text-base font-bold mt-1 text-slate-900">{t(`hr.employeeStatus.${employeeData.status}`)}</p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-slate-900 truncate">
+                  {employeeData.firstName} {employeeData.lastName}
+                </h2>
+                <Badge variant={statusBadgeVariant} size="sm">
+                  {t(`hr.employeeStatus.${employeeData.status}`)}
+                </Badge>
               </div>
-              <div className="bg-white/15 backdrop-blur-sm rounded-lg p-3 border border-white/20">
-                <p className="text-xs font-bold opacity-85 uppercase tracking-wide">{t('hr.details.contractType')}</p>
-                <p className="text-base font-bold mt-1 text-slate-900">{t(`hr.contractType.${employeeData.contractType}`)}</p>
-              </div>
-              <div className="bg-white/15 backdrop-blur-sm rounded-lg p-3 border border-white/20">
-                <p className="text-xs font-bold opacity-85 uppercase tracking-wide">{t('hr.details.yearsOfService')}</p>
-                <p className="text-base font-bold mt-1 text-slate-900">{yearsOfService}</p>
-              </div>
-              <div className="bg-white/15 backdrop-blur-sm rounded-lg p-3 border border-white/20">
-                <p className="text-xs font-bold opacity-85 uppercase tracking-wide">{t('hr.details.email')}</p>
-                <p className="text-xs font-semibold mt-1 text-slate-900 truncate">{employeeData.email}</p>
-              </div>
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                {employeeData.positions || '—'}
+                {employeeData.department ? ` · ${employeeData.department}` : ''}
+                {employeeData.workLocation ? ` · ${employeeData.workLocation}` : ''}
+              </p>
             </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {onEdit && (
+              <Button
+                variant="brand"
+                size="sm"
+                onClick={() => onEdit(employeeData)}
+                leftIcon={<Edit size={14} />}
+              >
+                {t('hr.actions.edit')}
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('common.close')}
+              className="h-8 w-8 rounded-[var(--radius-sm)] text-slate-400 hover:text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center transition-colors"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
 
-        <CardBody className="max-h-[60vh] overflow-y-auto space-y-3">
+        {/* Bandeau synthèse rapide */}
+        <div className="px-6 py-3 bg-slate-50 border-b border-[var(--border)] grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-sm)] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-500">{t('hr.details.contractType')}</p>
+            <p className="text-xs font-semibold text-slate-900 mt-0.5 truncate">
+              {t(`hr.contractType.${employeeData.contractType}`)}
+            </p>
+          </div>
+          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-sm)] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-500">{t('hr.details.yearsOfService')}</p>
+            <p className="text-xs font-semibold text-slate-900 mt-0.5 tabular-nums">
+              {yearsOfService} an{yearsOfService > 1 ? 's' : ''}
+            </p>
+          </div>
+          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-sm)] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-500">{t('hr.details.phone')}</p>
+            <p className="text-xs font-semibold text-slate-900 mt-0.5 tabular-nums truncate">
+              {employeeData.phone || '—'}
+            </p>
+          </div>
+          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-sm)] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-500">{t('hr.details.email')}</p>
+            <p className="text-xs font-semibold text-slate-900 mt-0.5 truncate">
+              {employeeData.email || '—'}
+            </p>
+          </div>
+        </div>
+
+        {/* Corps scrollable */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white">
           {/* Personal Information */}
           <CollapsibleSection title={t('hr.details.personalInfo')} icon={User} defaultOpen>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
+              <div>
                 <DetailRow label={t('hr.details.firstName')} value={employeeData.firstName} />
                 <DetailRow label={t('hr.details.lastName')} value={employeeData.lastName} />
-                <DetailRow label={t('hr.details.birthDate')} value={new Date(employeeData.birthDate).toLocaleDateString()} />
-                <DetailRow label={t('configuration.form.gender')} value={t(`hr.gender.${employeeData.gender}`)} />
+                <DetailRow
+                  label={t('hr.details.birthDate')}
+                  value={employeeData.birthDate ? new Date(employeeData.birthDate).toLocaleDateString('fr-FR') : '—'}
+                />
+                <DetailRow
+                  label={t('configuration.form.gender')}
+                  value={employeeData.gender ? t(`hr.gender.${employeeData.gender}`) : '—'}
+                />
               </div>
-              <div className="space-y-3">
+              <div>
                 <DetailRow label={t('hr.details.nationality')} value={employeeData.nationality} />
                 <DetailRow label={t('hr.details.phone')} value={employeeData.phone} />
                 <DetailRow label={t('hr.details.email')} value={employeeData.email} />
@@ -226,26 +269,38 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
 
           {/* Professional Information */}
           <CollapsibleSection title={t('hr.details.professionalInfo')} icon={Briefcase} defaultOpen>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
+              <div>
                 <DetailRow label={t('hr.details.department')} value={employeeData.department} />
                 <DetailRow label={t('hr.details.position')} value={employeeData.positions} />
                 <DetailRow label={t('hr.details.workLocation')} value={employeeData.workLocation} />
-                <DetailRow label={t('hr.details.hireDate')} value={new Date(employeeData.hireDate).toLocaleDateString()} />
+                <DetailRow
+                  label={t('hr.details.hireDate')}
+                  value={employeeData.hireDate ? new Date(employeeData.hireDate).toLocaleDateString('fr-FR') : '—'}
+                />
               </div>
-              <div className="space-y-3">
-                <DetailRow label={t('hr.details.contractType')} value={t(`hr.contractType.${employeeData.contractType}`)} />
-                <DetailRow label={t('hr.details.status')} value={<Badge variant="primary">{t(`hr.employeeStatus.${employeeData.status}`)}</Badge>} />
+              <div>
+                <DetailRow
+                  label={t('hr.details.contractType')}
+                  value={t(`hr.contractType.${employeeData.contractType}`)}
+                />
+                <DetailRow
+                  label={t('hr.details.status')}
+                  value={
+                    <Badge variant={statusBadgeVariant} size="sm">
+                      {t(`hr.employeeStatus.${employeeData.status}`)}
+                    </Badge>
+                  }
+                />
                 <DetailRow label={t('hr.details.yearsOfService')} value={yearsOfService} />
               </div>
             </div>
           </CollapsibleSection>
 
           {/* Salary Information */}
-          <CollapsibleSection title={t('hr.details.salary')} icon={DollarSign} defaultOpen={true}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-3">
-                {/* Display net or base depending on input mode */}
+          <CollapsibleSection title={t('hr.details.salary')} icon={DollarSign} defaultOpen>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
+              <div>
                 {(employeeData as any).salaryInputMode === 'NET' && (employeeData as any).targetNetSalary ? (
                   <>
                     <DetailRow
@@ -254,27 +309,34 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
                     />
                     <DetailRow
                       label={t('hr.details.baseSalary')}
-                      value={typeof employeeData.baseSalary === 'number' ? formatCurrency(employeeData.baseSalary) : formatCurrency(Number(employeeData.baseSalary) || 0)}
+                      value={formatCurrency(Number(employeeData.baseSalary) || 0)}
                     />
                   </>
                 ) : (
                   <DetailRow
                     label={t('hr.details.baseSalary')}
-                    value={typeof employeeData.baseSalary === 'number' ? formatCurrency(employeeData.baseSalary) : formatCurrency(Number(employeeData.baseSalary) || 0)}
+                    value={formatCurrency(Number(employeeData.baseSalary) || 0)}
                   />
                 )}
                 <DetailRow
                   label={t('hr.details.bonus')}
-                  value={typeof employeeData.bonus === 'number' ? formatCurrency(employeeData.bonus) : formatCurrency(Number(employeeData.bonus) || 0)}
+                  value={formatCurrency(Number(employeeData.bonus) || 0)}
                 />
-                <DetailRow label={t('hr.details.paymentMethod')} value={employeeData.paymentMethod ? t(`hr.paymentMethod.${employeeData.paymentMethod}`) : t('common.notAvailable')} />
+                <DetailRow
+                  label={t('hr.details.paymentMethod')}
+                  value={
+                    employeeData.paymentMethod
+                      ? t(`hr.paymentMethod.${employeeData.paymentMethod}`)
+                      : t('common.notAvailable')
+                  }
+                />
               </div>
-              <div className="space-y-3">
+              <div>
                 <DetailRow
                   label={t('hr.details.lastSalaryAdjustment')}
                   value={
                     employeeData.lastSalaryAdjustmentDate
-                      ? new Date(employeeData.lastSalaryAdjustmentDate).toLocaleDateString()
+                      ? new Date(employeeData.lastSalaryAdjustmentDate).toLocaleDateString('fr-FR')
                       : t('common.notAvailable')
                   }
                 />
@@ -287,49 +349,54 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
               </div>
             </div>
 
-            {/* Salary Input Mode Info */}
             {(employeeData as any).salaryInputMode === 'NET' && (employeeData as any).targetNetSalary && (
-              <div className="mt-4 p-4 bg-gradient-to-br from-green-50 to-green-100/50 rounded-lg border border-green-200 shadow-sm">
-                <p className="text-xs font-bold text-green-700 uppercase tracking-wide mb-3">Salaire Saisi en Mode Net</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="mt-4 p-3.5 bg-slate-50 rounded-[var(--radius-sm)] border border-slate-200">
+                <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-2">
+                  Salaire saisi en mode Net
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div>
-                    <p className="text-xs text-green-600 font-semibold">Salaire net souhaité</p>
-                    <p className="text-sm font-bold text-green-900 mt-1">{formatCurrency(Number((employeeData as any).targetNetSalary) || 0)}</p>
+                    <p className="text-slate-500">Salaire net souhaité</p>
+                    <p className="text-sm font-semibold text-slate-900 mt-0.5 tabular-nums">
+                      {formatCurrency(Number((employeeData as any).targetNetSalary) || 0)}
+                    </p>
                   </div>
                   <div>
-                    <p className="text-xs text-green-600 font-semibold">Base calculée à partir du net</p>
-                    <p className="text-xs text-green-700 mt-1">✓ Le salaire de base a été calculé pour atteindre ce net</p>
+                    <p className="text-slate-500">Base calculée</p>
+                    <p className="text-xs text-slate-700 mt-0.5">
+                      Salaire de base calculé automatiquement pour atteindre ce net.
+                    </p>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Banking Details */}
             {(employeeData.bankName || employeeData.bankAccountNumber) && (
-              <div className="mt-4 p-5 bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-lg border border-blue-200 shadow-sm">
-                <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-3 flex items-center gap-2">
-                  <CardIcon size={16} />
+              <div className="mt-4 p-4 bg-slate-50 rounded-[var(--radius-sm)] border border-slate-200">
+                <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                  <CardIcon size={14} />
                   {t('hr.details.bankAccount')}
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {employeeData.bankName && (
                     <div>
-                      <p className="text-xs text-blue-600 font-semibold">{t('hr.details.bankName')}</p>
-                      <p className="text-sm font-semibold text-blue-900 mt-1">{employeeData.bankName}</p>
+                      <p className="text-slate-500">{t('hr.details.bankName')}</p>
+                      <p className="text-sm font-semibold text-slate-900 mt-0.5">{employeeData.bankName}</p>
                     </div>
                   )}
                   {employeeData.bankAccountNumber && (
                     <div>
-                      <p className="text-xs text-blue-600 font-semibold">{t('hr.details.bankAccountNumber')}</p>
-                      <p className="text-sm font-mono font-semibold text-blue-900 mt-1">{employeeData.bankAccountNumber}</p>
+                      <p className="text-slate-500">{t('hr.details.bankAccountNumber')}</p>
+                      <p className="text-sm font-mono font-semibold text-slate-900 mt-0.5">
+                        {employeeData.bankAccountNumber}
+                      </p>
                     </div>
                   )}
                 </div>
               </div>
             )}
 
-            {/* Cameroon Payroll Widget */}
-            <div className="mt-6">
+            <div className="mt-5">
               <CameroonPayrollWidget
                 netSalary={(employeeData as any).targetNetSalary || employeeData.baseSalary || 0}
                 bonus={employeeData.bonus || 0}
@@ -339,11 +406,11 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
           </CollapsibleSection>
 
           {/* Leave Information */}
-          <CollapsibleSection title={t('hr.details.leaveEntitlements')} icon={Umbrella} defaultOpen={true}>
+          <CollapsibleSection title={t('hr.details.leaveEntitlements')} icon={Umbrella} defaultOpen>
             {isLoading ? (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div key={i} className="p-3 bg-slate-50 border border-slate-200 rounded-[var(--radius-sm)]">
                     <div className="h-3 w-16 bg-slate-200 rounded animate-pulse" />
                     <div className="h-6 w-10 bg-slate-200 rounded animate-pulse mt-2" />
                   </div>
@@ -367,26 +434,32 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
               />
             ) : (
               <div className="text-center py-4">
-                <p className="text-sm text-slate-600">{t('common.notAvailable')}</p>
+                <p className="text-sm text-slate-500">{t('common.notAvailable')}</p>
               </div>
             )}
           </CollapsibleSection>
 
           {/* Leave Records */}
           {employeeData.leaveRecords && employeeData.leaveRecords.length > 0 && (
-            <CollapsibleSection title={t('hr.details.leaveHistory')} icon={Umbrella} defaultOpen={true}>
+            <CollapsibleSection title={t('hr.details.leaveHistory')} icon={Umbrella} defaultOpen>
               <div className="space-y-2">
                 {employeeData.leaveRecords.map((record, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                    <div className="flex-1">
-                      <p className="text-sm font-semibold text-slate-900">{t(`hr.leaveType.${record.leaveRecordType}`)}</p>
-                      <p className="text-xs text-slate-600 mt-1">
-                        {new Date(record.startDate).toLocaleDateString()} - {new Date(record.endDate).toLocaleDateString()}
+                  <div
+                    key={index}
+                    className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-[var(--radius-sm)]"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900">
+                        {t(`hr.leaveType.${record.leaveRecordType}`)}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                        {new Date(record.startDate).toLocaleDateString('fr-FR')} -{' '}
+                        {new Date(record.endDate).toLocaleDateString('fr-FR')}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-bold text-slate-900">{record.days} jours</p>
-                    </div>
+                    <p className="text-xs font-semibold text-slate-900 tabular-nums shrink-0">
+                      {record.days} jours
+                    </p>
                   </div>
                 ))}
               </div>
@@ -395,15 +468,17 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
 
           {/* Position History */}
           {employeeData.positionHistory && employeeData.positionHistory.length > 0 && (
-            <CollapsibleSection title={t('hr.details.positionHistory')} icon={Briefcase} defaultOpen={true}>
-              <div className="space-y-2">
+            <CollapsibleSection title={t('hr.details.positionHistory')} icon={Briefcase} defaultOpen>
+              <div className="space-y-2.5">
                 {employeeData.positionHistory.map((history, index) => (
-                  <div key={index} className="border-l-4 border-[#c6e911] pl-4 py-3">
-                    <p className="text-sm font-bold text-slate-900">{history.position}</p>
-                    <p className="text-xs text-slate-600 mt-1">{history.department}</p>
-                    <p className="text-xs text-slate-500 mt-2">
-                      {new Date(history.startDate).toLocaleDateString()}
-                      {history.endDate ? ` - ${new Date(history.endDate).toLocaleDateString()}` : ' - Actuel'}
+                  <div key={index} className="border-l-2 border-[#c6e911] pl-3.5 py-1.5">
+                    <p className="text-sm font-semibold text-slate-900">{history.position}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{history.department}</p>
+                    <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                      {new Date(history.startDate).toLocaleDateString('fr-FR')}
+                      {history.endDate
+                        ? ` - ${new Date(history.endDate).toLocaleDateString('fr-FR')}`
+                        : ' - Actuel'}
                     </p>
                   </div>
                 ))}
@@ -413,13 +488,20 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
 
           {/* Trainings */}
           {employeeData.trainings && employeeData.trainings.length > 0 && (
-            <CollapsibleSection title={t('hr.details.trainings')} icon={Award} defaultOpen={true}>
+            <CollapsibleSection title={t('hr.details.trainings')} icon={Award} defaultOpen>
               <div className="space-y-2">
                 {employeeData.trainings.map((training, index) => (
-                  <div key={index} className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                    <p className="text-sm font-bold text-slate-900">{training.name}</p>
-                    <p className="text-xs text-slate-600 mt-1">{training.provider}</p>
-                    <p className="text-xs text-slate-500 mt-2">{new Date(training.date).toLocaleDateString()}</p>
+                  <div
+                    key={index}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-[var(--radius-sm)] flex items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900">{training.name}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{training.provider}</p>
+                    </div>
+                    <p className="text-xs text-slate-500 tabular-nums shrink-0">
+                      {new Date(training.date).toLocaleDateString('fr-FR')}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -428,167 +510,199 @@ const EmployeeDetailsModalModern: React.FC<EmployeeDetailsModalModernProps> = ({
 
           {/* Performance Reviews */}
           {employeeData.performanceReviews && employeeData.performanceReviews.length > 0 && (
-            <CollapsibleSection title={t('hr.details.performanceReviews')} icon={Shield} defaultOpen={true}>
-              <div className="space-y-2">
+            <CollapsibleSection title={t('hr.details.performanceReviews')} icon={Shield} defaultOpen>
+              <div className="space-y-2.5">
                 {employeeData.performanceReviews.map((review, index) => (
-                  <div key={index} className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
-                    <div className="flex items-start justify-between mb-2">
+                  <div
+                    key={index}
+                    className="p-3.5 bg-slate-50 border border-slate-200 rounded-[var(--radius-sm)]"
+                  >
+                    <div className="flex items-start justify-between gap-4 mb-2">
                       <div>
-                        <p className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t('hr.details.reviewer')}</p>
-                        <p className="text-sm font-semibold text-slate-900 mt-1">{review.reviewer}</p>
+                        <p className="text-[11px] font-medium text-slate-500">{t('hr.details.reviewer')}</p>
+                        <p className="text-xs font-semibold text-slate-900 mt-0.5">{review.reviewer}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t('hr.details.rating')}</p>
-                        <div className="flex gap-1 mt-1 justify-end">
+                        <p className="text-[11px] font-medium text-slate-500">{t('hr.details.rating')}</p>
+                        <div className="flex gap-0.5 mt-1 justify-end">
                           {Array.from({ length: 5 }).map((_, i) => (
-                            <span
+                            <Star
                               key={i}
-                              className={`text-lg ${i < review.rating ? 'text-yellow-400' : 'text-slate-300'}`}
-                            >
-                              ★
-                            </span>
+                              className={`w-3.5 h-3.5 ${
+                                i < review.rating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-slate-300'
+                              }`}
+                            />
                           ))}
                         </div>
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600 mb-3">{new Date(review.date).toLocaleDateString()}</p>
-                    <p className="text-sm text-slate-700">{review.comments}</p>
+                    <p className="text-[11px] text-slate-500 tabular-nums mb-1.5">
+                      {new Date(review.date).toLocaleDateString('fr-FR')}
+                    </p>
+                    <p className="text-xs text-slate-700">{review.comments}</p>
                   </div>
                 ))}
               </div>
             </CollapsibleSection>
           )}
 
-
           {/* Documents */}
-          <CollapsibleSection title={t('hr.details.documents')} icon={FileText} defaultOpen={true}>
+          <CollapsibleSection title={t('hr.details.documents')} icon={FileText} defaultOpen>
             {isLoading ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="border border-slate-200 rounded-lg p-4 flex items-center gap-3">
-                    <div className="h-9 w-9 bg-slate-200 rounded-lg animate-pulse flex-shrink-0" />
+                  <div
+                    key={i}
+                    className="border border-slate-200 rounded-[var(--radius-sm)] p-3.5 flex items-center gap-3"
+                  >
+                    <div className="h-8 w-8 bg-slate-200 rounded-[var(--radius-sm)] animate-pulse shrink-0" />
                     <div className="flex-1">
-                      <div className="h-4 w-32 bg-slate-200 rounded animate-pulse" />
+                      <div className="h-3.5 w-32 bg-slate-200 rounded animate-pulse" />
                       <div className="h-3 w-20 bg-slate-200 rounded animate-pulse mt-2" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : employeeData?.documents ? (
-              <div className="space-y-3">
-                {/* Contract */}
+              <div className="space-y-2.5">
                 {employeeData.documents.contract && (
-                  <div className="border border-blue-200 rounded-lg p-4 flex items-center justify-between bg-blue-50/50 hover:bg-blue-50 transition-colors group">
+                  <div className="border border-slate-200 rounded-[var(--radius-sm)] p-3.5 flex items-center justify-between bg-slate-50 hover:bg-slate-100/70 transition-colors">
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <div className="p-2 bg-blue-100 rounded-lg flex-shrink-0">
-                        <FileText size={20} className="text-blue-600" />
+                      <div className="h-8 w-8 rounded-[var(--radius-sm)] bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                        <FileText size={16} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-900">{t('hr.details.contract')}</p>
-                        <p className="text-xs text-slate-600 mt-0.5 truncate">{employeeData.documents.contract.name}</p>
+                        <p className="text-xs font-semibold text-slate-900">{t('hr.details.contract')}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 truncate">
+                          {employeeData.documents.contract.name}
+                        </p>
                       </div>
                     </div>
                     {employeeData.documents.contract.url && (
                       <PrivateDocumentLink
                         href={employeeData.documents.contract.url}
                         download={employeeData.documents.contract.name}
-                        className="ml-2 p-2 text-blue-600 hover:bg-blue-100 rounded transition-colors flex-shrink-0"
+                        className="ml-2 p-2 text-slate-600 hover:bg-[var(--brand-soft)] hover:text-[var(--brand-text)] rounded-[var(--radius-sm)] transition-colors shrink-0"
                         title={t('hr.documents.download')}
                       >
-                        <Download size={18} />
+                        <Download size={16} />
                       </PrivateDocumentLink>
                     )}
                   </div>
                 )}
 
-                {/* ID Card */}
                 {employeeData.documents.idCard && (
-                  <div className="border border-purple-200 rounded-lg p-4 flex items-center justify-between bg-purple-50/50 hover:bg-purple-50 transition-colors group">
+                  <div className="border border-slate-200 rounded-[var(--radius-sm)] p-3.5 flex items-center justify-between bg-slate-50 hover:bg-slate-100/70 transition-colors">
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <div className="p-2 bg-purple-100 rounded-lg flex-shrink-0">
-                        <CardIcon size={20} className="text-purple-600" />
+                      <div className="h-8 w-8 rounded-[var(--radius-sm)] bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                        <CardIcon size={16} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-900">{t('hr.details.idCard')}</p>
-                        <p className="text-xs text-slate-600 mt-0.5 truncate">{employeeData.documents.idCard.name}</p>
+                        <p className="text-xs font-semibold text-slate-900">{t('hr.details.idCard')}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 truncate">
+                          {employeeData.documents.idCard.name}
+                        </p>
                       </div>
                     </div>
                     {employeeData.documents.idCard.url && (
                       <PrivateDocumentLink
                         href={employeeData.documents.idCard.url}
                         download={employeeData.documents.idCard.name}
-                        className="ml-2 p-2 text-purple-600 hover:bg-purple-100 rounded transition-colors flex-shrink-0"
-                        title="Télécharger"
+                        className="ml-2 p-2 text-slate-600 hover:bg-[var(--brand-soft)] hover:text-[var(--brand-text)] rounded-[var(--radius-sm)] transition-colors shrink-0"
+                        title={t('hr.documents.download')}
                       >
-                        <Download size={18} />
+                        <Download size={16} />
                       </PrivateDocumentLink>
                     )}
                   </div>
                 )}
 
-                {/* Work Permit */}
                 {employeeData.documents.workPermit && (
-                  <div className="border border-green-200 rounded-lg p-4 flex items-center justify-between bg-green-50/50 hover:bg-green-50 transition-colors group">
+                  <div className="border border-slate-200 rounded-[var(--radius-sm)] p-3.5 flex items-center justify-between bg-slate-50 hover:bg-slate-100/70 transition-colors">
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <div className="p-2 bg-green-100 rounded-lg flex-shrink-0">
-                        <Shield size={20} className="text-green-600" />
+                      <div className="h-8 w-8 rounded-[var(--radius-sm)] bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                        <Shield size={16} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-900">{t('hr.details.workPermit')}</p>
-                        <p className="text-xs text-slate-600 mt-0.5 truncate">{employeeData.documents.workPermit.name}</p>
+                        <p className="text-xs font-semibold text-slate-900">{t('hr.details.workPermit')}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 truncate">
+                          {employeeData.documents.workPermit.name}
+                        </p>
                       </div>
                     </div>
                     {employeeData.documents.workPermit.url && (
                       <PrivateDocumentLink
                         href={employeeData.documents.workPermit.url}
                         download={employeeData.documents.workPermit.name}
-                        className="ml-2 p-2 text-green-600 hover:bg-green-100 rounded transition-colors flex-shrink-0"
-                        title="Télécharger"
+                        className="ml-2 p-2 text-slate-600 hover:bg-[var(--brand-soft)] hover:text-[var(--brand-text)] rounded-[var(--radius-sm)] transition-colors shrink-0"
+                        title={t('hr.documents.download')}
                       >
-                        <Download size={18} />
+                        <Download size={16} />
                       </PrivateDocumentLink>
                     )}
                   </div>
                 )}
 
                 {employeeData.documents.diplomas && employeeData.documents.diplomas.length > 0 && (
-                  <div className="border border-amber-200 rounded-lg p-4 bg-amber-50/50">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-2 bg-amber-100 rounded-lg flex-shrink-0">
-                        <Award size={20} className="text-amber-600" />
+                  <div className="border border-slate-200 rounded-[var(--radius-sm)] p-3.5 bg-slate-50/70 space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="h-7 w-7 rounded-[var(--radius-sm)] bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                        <Award size={14} />
                       </div>
-                      <p className="text-sm font-semibold text-slate-900">
+                      <p className="text-xs font-semibold text-slate-900">
                         {t('hr.details.diplomas')} ({employeeData.documents.diplomas.length})
                       </p>
                     </div>
-                    <div className="space-y-2 ml-10">
+                    <div className="space-y-2">
                       {employeeData.documents.diplomas.map((diploma, index) => (
                         <DocumentCard
                           key={index}
                           labelKey="hr.details.diploma"
                           document={diploma}
                           Icon={Award}
-                          bgClass="bg-amber-50/50"
+                          bgClass="bg-white border-slate-200"
                         />
                       ))}
                     </div>
                   </div>
                 )}
 
-                {!employeeData.documents.contract && !employeeData.documents.idCard && !employeeData.documents.workPermit && (!employeeData.documents.diplomas || employeeData.documents.diplomas.length === 0) && (
-                  <div className="p-4 text-center bg-slate-50 border border-slate-200 rounded-lg">
-                    <p className="text-sm text-slate-600">{t('hr.documents.noDocuments')}</p>
-                  </div>
-                )}
+                {!employeeData.documents.contract &&
+                  !employeeData.documents.idCard &&
+                  !employeeData.documents.workPermit &&
+                  (!employeeData.documents.diplomas || employeeData.documents.diplomas.length === 0) && (
+                    <div className="p-4 text-center bg-slate-50 border border-slate-200 rounded-[var(--radius-sm)]">
+                      <p className="text-xs text-slate-500">{t('hr.documents.noDocuments')}</p>
+                    </div>
+                  )}
               </div>
             ) : (
               <div className="text-center py-4">
-                <p className="text-sm text-slate-600">{t('common.notAvailable')}</p>
+                <p className="text-xs text-slate-500">{t('common.notAvailable')}</p>
               </div>
             )}
-            </CollapsibleSection>
-        </CardBody>
-      </Card>
+          </CollapsibleSection>
+        </div>
+
+        {/* Pied de modale sobre */}
+        <div className="px-6 py-3.5 bg-slate-50 border-t border-[var(--border)] flex justify-end gap-2 shrink-0">
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            {t('common.close')}
+          </Button>
+          {onEdit && (
+            <Button
+              variant="brand"
+              size="sm"
+              onClick={() => onEdit(employeeData)}
+              leftIcon={<Edit size={14} />}
+            >
+              {t('hr.actions.edit')}
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 };
