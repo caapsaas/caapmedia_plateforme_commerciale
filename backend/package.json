@@ -15,7 +15,9 @@
     "start:dev:checked": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/src/main.js",
-    "migrate:deploy": "prisma migrate deploy",
+    "db:precheck": "node scripts/pre-deploy-check.cjs",
+    "migrate:deploy": "node scripts/pre-deploy-check.cjs && prisma migrate deploy",
+    "migrate:deploy:raw": "prisma migrate deploy",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:finance-security": "jest --runInBand --runTestsByPath src/finance/finance-active-role.spec.ts src/finance/finance-scope.spec.ts src/finance/expense/expense.service.spec.ts src/finance/treasury/treasury.service.spec.ts",
@@ -28,7 +30,8 @@
     "images:r2:migrate": "ts-node scripts/migrate-product-images-r2.ts",
     "images:r2:export": "node scripts/sync-product-images-r2.cjs export",
     "images:r2:sync": "node scripts/sync-product-images-r2.cjs import",
-    "test:images:r2:sync": "node --test test/sync-product-images-r2.test.cjs"
+    "test:images:r2:sync": "node --test test/sync-product-images-r2.test.cjs",
+    "test:predeploy": "node --test test/pre-deploy-check.test.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1159.0",
