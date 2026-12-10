@@ -47,6 +47,8 @@ const Finance: React.FC = () => {
   const activeRole = user?.activeRole ?? user?.userRole;
   const isCaissier = activeRole === UserRole.CAISSIER;
   const isSuperAdmin = activeRole === UserRole.SUPER_ADMIN;
+  // Mirrors the backend maker-checker rule: only these roles approve pending safe/bank moves.
+  const canApproveTreasury = isSuperAdmin || activeRole === UserRole.FINANCIAL_DIRECTOR;
 
   const [activeTab, setActiveTab] = useState<FinanceView>(
     isCaissier ? FinanceView.CASH_REMITTANCES : FinanceView.SUPPLIERS,
@@ -313,7 +315,7 @@ const Finance: React.FC = () => {
         }
       />
 
-      {isSuperAdmin && <PendingTransactionsPanel subsidiaryId={subsidiaryFilter || undefined} />}
+      {canApproveTreasury && <PendingTransactionsPanel subsidiaryId={subsidiaryFilter || undefined} />}
 
       {isCaissier ? (
         !effectiveSubsidiary ? (
