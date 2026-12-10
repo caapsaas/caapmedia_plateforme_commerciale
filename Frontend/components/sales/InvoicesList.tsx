@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../i18n';
 import { isSuperAdmin } from '../../utils/isSuperAdmin';
 import {
   CustomerInvoice,
   CustomerInvoiceStatus,
-  downloadInvoicePdf,
+  fetchInvoicePdfBlob,
   getInvoices,
 } from '../../services/apiE-commerce/apiInvoices';
-import { getApiErrorMessage } from '../../utils/apiError';
 import Pagination from '../common/Pagination';
+import PdfDocumentPreviewModal, { PdfDocumentPreviewTarget } from '../common/PdfDocumentPreviewModal';
 import CreditNoteModal from './CreditNoteModal';
 import { Badge, BadgeVariant, Button, DataTable, DataTableColumn } from '../ui';
 
@@ -28,11 +28,11 @@ const InvoicesList: React.FC = () => {
   const { t, formatCurrency, language } = useI18n();
   const { user } = useAuth();
   const isReadOnlyAdmin = isSuperAdmin(user);
-  const toast = useToast();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [creditNoteInvoice, setCreditNoteInvoice] = useState<CustomerInvoice | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<PdfDocumentPreviewTarget | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -45,10 +45,6 @@ const InvoicesList: React.FC = () => {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['invoices', 'list', page, search],
     queryFn: () => getInvoices({ page, limit: PAGE_SIZE, search: search || undefined }),
-  });
-  const download = useMutation({
-    mutationFn: downloadInvoicePdf,
-    onError: (error) => toast.error(getApiErrorMessage(error, t('fiscalInvoice.error'))),
   });
 
   const columns: DataTableColumn<CustomerInvoice>[] = [
@@ -107,8 +103,20 @@ const InvoicesList: React.FC = () => {
               {t('creditNote.issueAction')}
             </Button>
           )}
-          <Button size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate(invoice)}>
-            PDF
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<Eye className="h-3.5 w-3.5" />}
+            onClick={() =>
+              setPreviewTarget({
+                title: `${t('ordersFlow.invoiceDocTitle')} · ${invoice.invoiceNumber}`,
+                subtitle: `${invoice.customerName} · ${formatCurrency(Number(invoice.netToPay))}`,
+                filename: `${invoice.invoiceNumber}.pdf`,
+                loadPdf: () => fetchInvoicePdfBlob(invoice.id),
+              })
+            }
+          >
+            {t('ordersFlow.previewPdf')}
           </Button>
         </div>
       ),
@@ -152,6 +160,7 @@ const InvoicesList: React.FC = () => {
           invoice={creditNoteInvoice}
         />
       )}
+      <PdfDocumentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
     </div>
   );
 };

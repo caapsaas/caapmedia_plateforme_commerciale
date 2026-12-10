@@ -314,13 +314,23 @@ export const rejectContactProforma = async (id: string, reason?: string): Promis
   return data;
 };
 
-export const downloadContactInvoicePdf = async (id: string, invoiceNumber: string): Promise<void> => {
+export const fetchContactInvoicePdfBlob = async (id: string): Promise<Blob> => {
   const { data } = await api.get<Blob>(`/crm/contacts/invoices/${id}/pdf`, { responseType: 'blob' });
+  return new Blob([data], { type: 'application/pdf' });
+};
+
+export const downloadContactInvoicePdf = async (id: string, invoiceNumber: string): Promise<void> => {
+  const data = await fetchContactInvoicePdfBlob(id);
   triggerBlobDownload(data, `${invoiceNumber}.pdf`);
 };
 
-export const downloadContactCreditNotePdf = async (id: string, creditNoteNumber: string): Promise<void> => {
+export const fetchContactCreditNotePdfBlob = async (id: string): Promise<Blob> => {
   const { data } = await api.get<Blob>(`/crm/contacts/credit-notes/${id}/pdf`, { responseType: 'blob' });
+  return new Blob([data], { type: 'application/pdf' });
+};
+
+export const downloadContactCreditNotePdf = async (id: string, creditNoteNumber: string): Promise<void> => {
+  const data = await fetchContactCreditNotePdfBlob(id);
   triggerBlobDownload(data, `${creditNoteNumber}.pdf`);
 };
 

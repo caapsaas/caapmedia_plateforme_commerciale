@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   ClipboardCheck,
-  Download,
+  Eye,
   FileCheck2,
   FileText,
   PackageCheck,
@@ -19,7 +20,7 @@ import { useI18n } from '../../i18n';
 import BonDeCommande from '../../Pages/BonDeCommande';
 import BonDeLivraison from '../../Pages/BonDeLivraison';
 import {
-  downloadOrderReceiptPdf,
+  fetchOrderReceiptPdfBlob,
   getOrderReceipts,
   OrderPaymentReceiptItem,
   OrderReceiptKind,
@@ -30,6 +31,7 @@ import { Order, OrderDeliveryInput, OrderStatus, Subsidiary } from '../../types'
 import { isSuperAdmin } from '../../utils/isSuperAdmin';
 import { allowedOrderTransitions } from '../../utils/orderWorkflow';
 import { hasPermission } from '../../utils/rbac';
+import PdfDocumentPreviewModal, { PdfDocumentPreviewTarget } from '../common/PdfDocumentPreviewModal';
 import CustomerInvoiceSection from '../production/CustomerInvoiceSection';
 import { Button } from '../ui';
 
@@ -55,7 +57,7 @@ export const OrderDeliveryDialog: React.FC<OrderDeliveryDialogProps> = ({
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [packages, setPackages] = useState<Record<string, string>>({});
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const remainingLines = (order.orderItems ?? order.items ?? []).flatMap((item) => {
     if (!item.id) return [];
@@ -97,9 +99,9 @@ export const OrderDeliveryDialog: React.FC<OrderDeliveryDialogProps> = ({
     });
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
+      className="fixed inset-0 modal-backdrop z-[1050] flex justify-center items-center p-4"
       onClick={() => {
         if (!isSaving) onClose();
       }}
@@ -194,7 +196,8 @@ export const OrderDeliveryDialog: React.FC<OrderDeliveryDialogProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
@@ -220,7 +223,7 @@ export const OrderCancellationDialog: React.FC<OrderCancellationDialogProps> = (
   const { t } = useI18n();
   const [reason, setReason] = useState('');
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -228,9 +231,9 @@ export const OrderCancellationDialog: React.FC<OrderCancellationDialogProps> = (
     onConfirmCancel(reason.trim());
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
+      className="fixed inset-0 modal-backdrop z-[1050] flex justify-center items-center p-4"
       onClick={() => {
         if (!isSaving) onClose();
       }}
@@ -285,7 +288,8 @@ export const OrderCancellationDialog: React.FC<OrderCancellationDialogProps> = (
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
@@ -327,7 +331,7 @@ const OrderWorkflowAndDocumentsSection: React.FC<OrderWorkflowAndDocumentsSectio
   });
   const [showDeliveryDialog, setShowDeliveryDialog] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
-  const [downloadingReceiptId, setDownloadingReceiptId] = useState<string | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<PdfDocumentPreviewTarget | null>(null);
 
   const canViewReceipts = hasPermission(effectiveRole, 'receipts.view');
   const { data: receipts = [], isLoading: isLoadingReceipts } = useQuery<OrderPaymentReceiptItem[]>(
@@ -413,15 +417,17 @@ const OrderWorkflowAndDocumentsSection: React.FC<OrderWorkflowAndDocumentsSectio
     },
   });
 
-  const handleDownloadReceipt = async (receipt: OrderPaymentReceiptItem) => {
-    try {
-      setDownloadingReceiptId(receipt.transactionId);
-      await downloadOrderReceiptPdf(receipt.transactionId, receipt.receiptNumber);
-    } catch {
-      toast.error(t('ordersFlow.receiptDownloadError'));
-    } finally {
-      setDownloadingReceiptId(null);
-    }
+  const handleOpenReceiptPreview = (receipt: OrderPaymentReceiptItem) => {
+    const safeBase = (receipt.receiptNumber ?? `recu_${receipt.transactionId.slice(0, 8)}`).replace(
+      /[^A-Za-z0-9_-]/g,
+      '_',
+    );
+    setPreviewTarget({
+      title: `${t('ordersFlow.receiptDocTitle')} · ${receipt.receiptNumber}`,
+      subtitle: `${new Date(receipt.transactionDate).toLocaleDateString(language)} · ${formatCurrency(receipt.amount)}`,
+      filename: `${safeBase}.pdf`,
+      loadPdf: () => fetchOrderReceiptPdfBlob(receipt.transactionId),
+    });
   };
 
   const bdcUnlocked = isOrderPurchaseOrderUnlocked(order);
@@ -613,11 +619,10 @@ const OrderWorkflowAndDocumentsSection: React.FC<OrderWorkflowAndDocumentsSectio
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={downloadingReceiptId === r.transactionId}
-                          leftIcon={<Download className="h-3.5 w-3.5" />}
-                          onClick={() => void handleDownloadReceipt(r)}
+                          leftIcon={<Eye className="h-3.5 w-3.5" />}
+                          onClick={() => handleOpenReceiptPreview(r)}
                         >
-                          {t('ordersFlow.receiptPdf')}
+                          {t('ordersFlow.previewPdf')}
                         </Button>
                       </div>
                     );
@@ -695,6 +700,7 @@ const OrderWorkflowAndDocumentsSection: React.FC<OrderWorkflowAndDocumentsSectio
           onClose={() => setBlModalState({ open: false })}
         />
       )}
+      <PdfDocumentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
       {/* Monté seulement à l'ouverture : chaque livraison repart avec une clé d'idempotence et des quantités neuves. */}
       {showDeliveryDialog && (
         <OrderDeliveryDialog

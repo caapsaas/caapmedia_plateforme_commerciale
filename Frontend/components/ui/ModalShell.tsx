@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export interface ModalShellProps {
@@ -29,11 +30,11 @@ const ModalShell: React.FC<ModalShellProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 modal-backdrop z-[1050] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       onClick={closeOnBackdrop ? onClose : undefined}
@@ -60,7 +61,8 @@ const ModalShell: React.FC<ModalShellProps> = ({
         </div>
         <div className="p-5 overflow-y-auto">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

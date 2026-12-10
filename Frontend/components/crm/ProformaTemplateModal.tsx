@@ -1,5 +1,6 @@
 import WithholdingSummary from '../common/WithholdingSummary';
 import { getNetToPay } from '../../utils/netToPay';
+import DocumentPreviewModalShell from '../common/DocumentPreviewModalShell';
 import ProformaPdfActions from './ProformaPdfActions';
 import DocumentHeader from '../common/DocumentHeader';
 import DocumentTable from '../common/DocumentTable';
@@ -8,7 +9,6 @@ import DocumentWatermark from '../common/DocumentWatermark';
 import { amountToWordsFcfa } from '../../utils/amountToWords';
 import { useI18n } from '../../i18n';
 import { Proforma } from '../../services/apiCrm/apiProformas';
-import { X } from 'lucide-react';
 
 interface ProformaTemplateModalProps {
   isOpen: boolean;
@@ -34,28 +34,13 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
   };
 
   return (
-    <div className="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="proforma-preview-title"
-        className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
-          <h3 id="proforma-preview-title" className="text-lg font-bold tracking-tight text-slate-900">
-            {t('proforma.template.documentTitle')} · {proforma.proformaNumber} · V{versionNumber}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.close')}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </header>
-        <div className="min-h-0 overflow-auto bg-slate-100 p-3 sm:p-5">
+    <DocumentPreviewModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`${t('proforma.template.documentTitle')} · ${proforma.proformaNumber} · V${versionNumber}`}
+      titleId="proforma-preview-title"
+      extraFooter={<ProformaPdfActions key={proforma.id} proforma={proforma} />}
+    >
           <div className="relative mx-auto w-[210mm] bg-white p-8">
             <DocumentWatermark />
             {subsidiary && <DocumentHeader subsidiary={subsidiary} />}
@@ -189,11 +174,6 @@ export default function ProformaTemplateModal({ isOpen, onClose, proforma }: Pro
 
             <DocumentFooter message={t('proforma.template.footerMessage')} subsidiary={subsidiary} />
           </div>
-        </div>
-        <footer className="border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
-          <ProformaPdfActions key={proforma.id} proforma={proforma} />
-        </footer>
-      </section>
-    </div>
+    </DocumentPreviewModalShell>
   );
 }

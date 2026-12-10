@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../i18n';
-import { downloadInvoicePdf, getInvoices, issueInvoice } from '../../services/apiE-commerce/apiInvoices';
-import { downloadCreditNotePdf, getCreditNotes } from '../../services/apiE-commerce/apiCreditNotes';
+import { fetchInvoicePdfBlob, getInvoices, issueInvoice } from '../../services/apiE-commerce/apiInvoices';
+import { fetchCreditNotePdfBlob, getCreditNotes } from '../../services/apiE-commerce/apiCreditNotes';
 import { Order, OrderStatus, UserRole } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { isSuperAdmin } from '../../utils/isSuperAdmin';
 import ConfirmationModal from '../common/ConfirmationModal';
+import PdfDocumentPreviewModal, { PdfDocumentPreviewTarget } from '../common/PdfDocumentPreviewModal';
 import CreditNoteModal from '../sales/CreditNoteModal';
 import { Button } from '../ui';
 
@@ -23,6 +25,7 @@ const CustomerInvoiceSection: React.FC<{ order: Order }> = ({ order }) => {
     const queryClient = useQueryClient();
     const [isConfirming, setIsConfirming] = useState(false);
     const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
+    const [previewTarget, setPreviewTarget] = useState<PdfDocumentPreviewTarget | null>(null);
 
     const role = user?.activeRole ?? user?.userRole;
     const isReadOnlyAdmin = isSuperAdmin(user);
@@ -52,8 +55,6 @@ const CustomerInvoiceSection: React.FC<{ order: Order }> = ({ order }) => {
         onError: showError,
         onSettled: () => setIsConfirming(false),
     });
-    const download = useMutation({ mutationFn: downloadInvoicePdf, onError: showError });
-    const downloadCn = useMutation({ mutationFn: downloadCreditNotePdf, onError: showError });
 
     if (!canRead) return null;
     if (isLoading) return <p className="text-sm text-slate-500">{t('common.loading')}</p>;
@@ -70,8 +71,20 @@ const CustomerInvoiceSection: React.FC<{ order: Order }> = ({ order }) => {
                 </span>
                 {invoice ? (
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate(invoice)}>
-                            {t('fiscalInvoice.download')}
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<Eye className="h-3.5 w-3.5" />}
+                            onClick={() =>
+                                setPreviewTarget({
+                                    title: `${t('ordersFlow.invoiceDocTitle')} · ${invoice.invoiceNumber}`,
+                                    subtitle: `${invoice.customerName} · ${formatCurrency(Number(invoice.netToPay))}`,
+                                    filename: `${invoice.invoiceNumber}.pdf`,
+                                    loadPdf: () => fetchInvoicePdfBlob(invoice.id),
+                                })
+                            }
+                        >
+                            {t('ordersFlow.previewPdf')}
                         </Button>
                         {canCreateCreditNote && invoice.status !== 'CREDITED' && (
                             <Button size="sm" variant="outline" onClick={() => setIsCreditModalOpen(true)}>
@@ -95,10 +108,17 @@ const CustomerInvoiceSection: React.FC<{ order: Order }> = ({ order }) => {
                             <Button
                                 size="sm"
                                 variant="outline"
-                                disabled={downloadCn.isPending}
-                                onClick={() => downloadCn.mutate(cn)}
+                                leftIcon={<Eye className="h-3.5 w-3.5" />}
+                                onClick={() =>
+                                    setPreviewTarget({
+                                        title: `${t('ordersFlow.creditNoteDocTitle')} · ${cn.creditNoteNumber}`,
+                                        subtitle: `${formatCurrency(Number(cn.totalCredit))} · ${t(`creditNote.statuses.${cn.status}`)}`,
+                                        filename: `${cn.creditNoteNumber}.pdf`,
+                                        loadPdf: () => fetchCreditNotePdfBlob(cn.id),
+                                    })
+                                }
                             >
-                                PDF
+                                {t('ordersFlow.previewPdf')}
                             </Button>
                         </div>
                     ))}
@@ -123,6 +143,7 @@ const CustomerInvoiceSection: React.FC<{ order: Order }> = ({ order }) => {
                     invoice={invoice}
                 />
             )}
+            <PdfDocumentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
         </div>
     );
 };

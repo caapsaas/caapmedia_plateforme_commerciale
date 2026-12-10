@@ -134,6 +134,42 @@ export const exportElementToPdf = async (
     pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
 };
 
+/** Déclenche le téléchargement local d'un Blob PDF. */
+export const triggerBlobDownload = (blob: Blob, filename: string): void => {
+    const safeName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = safeName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/** Ouvre un ObjectURL PDF dans un nouvel onglet et lance l'impression navigateur. */
+export const printPdfObjectUrl = (url: string, fallbackDownload?: () => void): void => {
+    const newWindow = window.open(url, '_blank');
+    if (!newWindow) {
+        fallbackDownload?.();
+        return;
+    }
+
+    let triggered = false;
+    const doPrint = () => {
+        if (triggered) return;
+        triggered = true;
+        try {
+            newWindow.print();
+        } catch {
+            // Le navigateur peut refuser l'appel programmatique : l'utilisateur imprime via Ctrl+P dans l'onglet PDF.
+        }
+    };
+
+    newWindow.addEventListener('load', () => setTimeout(doPrint, 300));
+    setTimeout(doPrint, 3000);
+};
+
 /**
  * Capture un élément DOM (ex : un gabarit d'impression caché avec DocumentHeader)
  * en image, l'assemble en PDF, puis ouvre le PDF dans un nouvel onglet et
@@ -148,26 +184,6 @@ export const printElementAsPdf = async (
 
     const blob = pdf.output('blob');
     const url = URL.createObjectURL(blob);
-    const newWindow = window.open(url, '_blank');
-
-    if (!newWindow) {
-        pdf.save('document.pdf');
-        URL.revokeObjectURL(url);
-        return;
-    }
-
-    let triggered = false;
-    const doPrint = () => {
-        if (triggered) return;
-        triggered = true;
-        try {
-            newWindow.print();
-        } catch {
-            // Le navigateur peut refuser l'appel programmatique : l'utilisateur imprime via Ctrl+P dans l'onglet PDF.
-        }
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    };
-
-    newWindow.addEventListener('load', () => setTimeout(doPrint, 300));
-    setTimeout(doPrint, 3000);
+    printPdfObjectUrl(url, () => pdf.save('document.pdf'));
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };

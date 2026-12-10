@@ -1,5 +1,6 @@
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 import { api } from '../api';
+import { triggerBlobDownload } from '../../utils/pdfExporter';
 
 export type CreditNoteType = 'FULL_CANCELLATION' | 'PARTIAL_RETURN' | 'COMMERCIAL_DISCOUNT';
 export type CreditNoteSettlementMode = 'REDUCE_RECEIVABLE' | 'CUSTOMER_CREDIT' | 'REFUND';
@@ -85,17 +86,17 @@ export const approveCreditNote = async (
   return data;
 };
 
+export const fetchCreditNotePdfBlob = async (id: string): Promise<Blob> => {
+  const { data } = await api.get<Blob>(`/ecommerce/credit-notes/${id}/pdf`, {
+    responseType: 'blob',
+  });
+  return new Blob([data], { type: 'application/pdf' });
+};
+
 export const downloadCreditNotePdf = async ({
   id,
   creditNoteNumber,
 }: Pick<CustomerCreditNote, 'id' | 'creditNoteNumber'>): Promise<void> => {
-  const { data } = await api.get<Blob>(`/ecommerce/credit-notes/${id}/pdf`, {
-    responseType: 'blob',
-  });
-  const url = URL.createObjectURL(data);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${creditNoteNumber}.pdf`;
-  link.click();
-  URL.revokeObjectURL(url);
+  const blob = await fetchCreditNotePdfBlob(id);
+  triggerBlobDownload(blob, `${creditNoteNumber}.pdf`);
 };

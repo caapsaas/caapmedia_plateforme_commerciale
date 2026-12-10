@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n';
 import { AlertTriangle, X } from '../ui/Icons';
 
@@ -35,9 +36,9 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
     if (!isOpen) return null;
 
-    return (
+    const modalNode = (
         <div
-            className="fixed inset-0 modal-backdrop z-50 flex justify-center items-center p-4"
+            className="fixed inset-0 modal-backdrop z-[1050] flex justify-center items-center p-4"
             onClick={onClose}
             role={embedded ? undefined : 'dialog'}
             aria-modal={embedded ? undefined : true}
@@ -97,6 +98,11 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             </div>
         </div>
     );
+
+    if (!embedded && typeof document !== 'undefined') {
+        return createPortal(modalNode, document.body);
+    }
+    return modalNode;
 };
 
 export default ConfirmationModal;

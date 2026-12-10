@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileMinus2, X } from 'lucide-react';
 import { useI18n } from '../../i18n';
@@ -57,15 +58,15 @@ const CreditNoteModal: React.FC<CreditNoteModalProps> = ({
       toast.error(getApiErrorMessage(error, t('creditNote.error'))),
   });
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const canSubmit =
     reason.trim().length >= 3 &&
     (type !== 'COMMERCIAL_DISCOUNT' || Number(amount) > 0);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 modal-backdrop z-[1050] flex items-center justify-center p-4"
       onClick={() => !isPending && onClose()}
     >
       <div
@@ -185,7 +186,8 @@ const CreditNoteModal: React.FC<CreditNoteModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

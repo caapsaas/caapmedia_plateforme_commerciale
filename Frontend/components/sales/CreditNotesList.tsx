@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../i18n';
@@ -9,11 +10,12 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import {
   approveCreditNote,
   CustomerCreditNote,
-  downloadCreditNotePdf,
+  fetchCreditNotePdfBlob,
   getCreditNotes,
 } from '../../services/apiE-commerce/apiCreditNotes';
 import { getOrderPaymentAccounts, PaymentAccount } from '../../services/apiE-commerce/apiOrders';
 import Pagination from '../common/Pagination';
+import PdfDocumentPreviewModal, { PdfDocumentPreviewTarget } from '../common/PdfDocumentPreviewModal';
 import { Badge, BadgeVariant, Button, DataTable, DataTableColumn } from '../ui';
 import ConfirmationModal from '../common/ConfirmationModal';
 import ErpSelect from '../ui/ErpSelect';
@@ -33,6 +35,7 @@ const CreditNotesList: React.FC = () => {
   const [page, setPage] = useState(1);
   const [approvingNote, setApprovingNote] = useState<CustomerCreditNote | null>(null);
   const [treasuryAccountId, setTreasuryAccountId] = useState('');
+  const [previewTarget, setPreviewTarget] = useState<PdfDocumentPreviewTarget | null>(null);
 
   const role = user?.activeRole ?? user?.userRole;
   const canApprove = !isSuperAdmin(user) && !!role && APPROVER_ROLES.includes(role);
@@ -64,11 +67,6 @@ const CreditNotesList: React.FC = () => {
       setApprovingNote(null);
       setTreasuryAccountId('');
     },
-    onError: (err) => toast.error(getApiErrorMessage(err, t('creditNote.error'))),
-  });
-
-  const download = useMutation({
-    mutationFn: downloadCreditNotePdf,
     onError: (err) => toast.error(getApiErrorMessage(err, t('creditNote.error'))),
   });
 
@@ -127,10 +125,17 @@ const CreditNotesList: React.FC = () => {
           <Button
             size="sm"
             variant="outline"
-            disabled={download.isPending}
-            onClick={() => download.mutate(note)}
+            leftIcon={<Eye className="h-3.5 w-3.5" />}
+            onClick={() =>
+              setPreviewTarget({
+                title: `${t('ordersFlow.creditNoteDocTitle')} · ${note.creditNoteNumber}`,
+                subtitle: `${formatCurrency(Number(note.totalCredit))} · ${t(`creditNote.statuses.${note.status}`)}`,
+                filename: `${note.creditNoteNumber}.pdf`,
+                loadPdf: () => fetchCreditNotePdfBlob(note.id),
+              })
+            }
           >
-            PDF
+            {t('ordersFlow.previewPdf')}
           </Button>
         </div>
       ),
@@ -180,6 +185,7 @@ const CreditNotesList: React.FC = () => {
           )}
         </ConfirmationModal>
       )}
+      <PdfDocumentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
     </div>
   );
 };

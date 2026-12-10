@@ -1,4 +1,5 @@
 import { getNetToPay } from '../../utils/netToPay';
+import { triggerBlobDownload } from '../../utils/pdfExporter';
 import { api } from '.././api';
 import { CustomerPaymentMethod, ProductionPauseReason, OrderStatus, PaymentStatus, ProductionStatus, Order, OrderControls, OrderDeliveryInput } from '../../types';
 import { PaginatedResponse } from '../../types/pagination.types';
@@ -53,19 +54,17 @@ export const getOrderReceipts = async (orderId: string): Promise<OrderPaymentRec
     return data;
 };
 
-export const downloadOrderReceiptPdf = async (transactionId: string, receiptNumber?: string): Promise<void> => {
+export const fetchOrderReceiptPdfBlob = async (transactionId: string): Promise<Blob> => {
     const response = await api.get<Blob>(`/ecommerce/orders/receipts/${transactionId}/pdf`, {
         responseType: 'blob',
     });
-    const blob = new Blob([response.data], { type: 'application/pdf' });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${(receiptNumber ?? `recu_${transactionId.slice(0, 8)}`).replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
+    return new Blob([response.data], { type: 'application/pdf' });
+};
+
+export const downloadOrderReceiptPdf = async (transactionId: string, receiptNumber?: string): Promise<void> => {
+    const blob = await fetchOrderReceiptPdfBlob(transactionId);
+    const filename = `${(receiptNumber ?? `recu_${transactionId.slice(0, 8)}`).replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
+    triggerBlobDownload(blob, filename);
 };
 
 export const settleReceivables = async (payload: SettleReceivablesPayload) => {

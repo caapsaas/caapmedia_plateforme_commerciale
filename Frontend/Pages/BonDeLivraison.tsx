@@ -1,8 +1,7 @@
 import React from 'react';
 import { Order, Subsidiary } from '../types';
 import { useI18n } from '../i18n';
-import IconPrint from '../components/icons/IconPrint';
-import IconPdf from '../components/icons/IconPdf';
+import DocumentPreviewModalShell from '../components/common/DocumentPreviewModalShell';
 import DocumentHeader from '../components/common/DocumentHeader';
 import DocumentTable from '../components/common/DocumentTable';
 import DocumentFooter from '../components/common/DocumentFooter';
@@ -132,75 +131,39 @@ const BonDeLivraison: React.FC<BonDeLivraisonProps> = ({ order, subsidiary, init
     );
 
     return (
-        <div
-            className="fixed inset-0 modal-backdrop z-40 flex justify-center items-center p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="bl-title"
-        >
-            {/* Wrapper for printable content — hors-écran (voir BonDeCommande.tsx). */}
-            <div className="fixed top-0 left-[-9999px] bg-white">
+        <DocumentPreviewModalShell
+            onClose={onClose}
+            title={t('bonDeLivraison.title')}
+            titleId="bl-title"
+            topBar={deliveries.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm font-medium text-slate-700">
+                    <span>{t('bonDeLivraison.chooseDelivery')}</span>
+                    <ErpSelect
+                        value={selectedDeliveryId}
+                        onChange={setSelectedDeliveryId}
+                        options={deliveries.map((record, index) => ({
+                            value: record.id,
+                            label: `${t('bonDeLivraison.deliveryNumber', { number: index + 1 })} · ${formatDate(record.deliveredOn)}`,
+                        }))}
+                        ariaLabel={t('bonDeLivraison.chooseDelivery')}
+                        size="md"
+                        className="min-w-[220px]"
+                    />
+                </div>
+            ) : undefined}
+            offscreenContent={
                 <div ref={blContentRef}>
                     <DocumentContent />
                 </div>
-            </div>
-
-            {/* Modal container */}
-            <div
-                className="bg-white rounded-lg shadow-2xl w-full max-w-5xl h-[95vh] flex flex-col no-print"
-                onClick={e => e.stopPropagation()}
-            >
-                <div className="p-6 border-b-2 border-slate-200 flex justify-between items-center bg-gradient-to-r from-slate-50 to-white flex-shrink-0">
-                    <h3 id="bl-title" className="text-2xl font-bold text-slate-800">{t('bonDeLivraison.title')}</h3>
-                    <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100 transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6 text-slate-600"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                    </button>
-                </div>
-                {deliveries.length > 1 && (
-                    <div className="flex flex-wrap items-center gap-3 px-6 py-3 text-sm font-medium text-slate-700">
-                        <span>{t('bonDeLivraison.chooseDelivery')}</span>
-                        <ErpSelect
-                            value={selectedDeliveryId}
-                            onChange={setSelectedDeliveryId}
-                            options={deliveries.map((record, index) => ({
-                                value: record.id,
-                                label: `${t('bonDeLivraison.deliveryNumber', { number: index + 1 })} · ${formatDate(record.deliveredOn)}`,
-                            }))}
-                            ariaLabel={t('bonDeLivraison.chooseDelivery')}
-                            size="md"
-                            className="min-w-[220px]"
-                        />
-                    </div>
-                )}
-                <div className="overflow-y-auto flex-1 bg-slate-50 p-6">
-                    <DocumentContent />
-                </div>
-
-                <div className="p-6 bg-slate-50 border-t-2 border-slate-200 flex justify-end items-center space-x-3 flex-shrink-0">
-                    <button
-                        onClick={handleExportPdf}
-                        className="flex items-center space-x-2 px-5 py-2.5 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition-colors shadow-md hover:shadow-lg"
-                    >
-                        <IconPdf className="h-5 w-5"/>
-                        <span>{t('bonDeLivraison.exportPdf')}</span>
-                    </button>
-                    <button
-                        onClick={handlePrint}
-                        disabled={isBusy}
-                        className="flex items-center space-x-2 px-5 py-2.5 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                        <IconPrint className="h-5 w-5"/>
-                        <span>{isBusy ? '...' : t('bonDeLivraison.print')}</span>
-                    </button>
-                    <button
-                        onClick={onClose}
-                        className="px-7 py-2.5 bg-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-400 transition-colors"
-                    >
-                        {t('common.close')}
-                    </button>
-                </div>
-            </div>
-        </div>
+            }
+            onExportPdf={handleExportPdf}
+            exportLabel={t('bonDeLivraison.exportPdf')}
+            onPrint={handlePrint}
+            printLabel={t('bonDeLivraison.print')}
+            isPrinting={isBusy}
+        >
+            <DocumentContent />
+        </DocumentPreviewModalShell>
     );
 };
 

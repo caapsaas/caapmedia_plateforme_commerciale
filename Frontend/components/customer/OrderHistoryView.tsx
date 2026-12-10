@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   CreditCard,
+  Eye,
   ExternalLink,
-  FileDown,
   FileText,
   Package,
   Truck,
@@ -12,8 +12,8 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ContactPortalOrder,
-  downloadContactCreditNotePdf,
-  downloadContactInvoicePdf,
+  fetchContactCreditNotePdfBlob,
+  fetchContactInvoicePdfBlob,
   respondToCustomerBat,
 } from '../../services/apiCrm/apicontacts';
 import {
@@ -28,6 +28,7 @@ import Pagination from '../common/Pagination';
 import { useClientPagination } from '../../hooks/useClientPagination';
 import EmptyState from '../ui/EmptyState';
 import BonDeLivraison from '../../Pages/BonDeLivraison';
+import PdfDocumentPreviewModal, { PdfDocumentPreviewTarget } from '../common/PdfDocumentPreviewModal';
 
 interface OrderHistoryViewProps {
   orders: ContactPortalOrder[];
@@ -55,6 +56,7 @@ const OrderHistoryView: React.FC<OrderHistoryViewProps> = ({ orders }) => {
   const [rejectingBatId, setRejectingBatId] = useState<string | null>(null);
   const [batRejectReason, setBatRejectReason] = useState('');
   const [deliveryModalOrder, setDeliveryModalOrder] = useState<ContactPortalOrder | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<PdfDocumentPreviewTarget | null>(null);
 
   const { pageItems, meta, setPage } = useClientPagination(orders, 6);
 
@@ -316,10 +318,16 @@ const OrderHistoryView: React.FC<OrderHistoryViewProps> = ({ orders }) => {
                   {order.customerInvoice && (
                     <button
                       type="button"
-                      onClick={() => downloadContactInvoicePdf(order.customerInvoice!.id, order.customerInvoice!.invoiceNumber)}
+                      onClick={() =>
+                        setPreviewTarget({
+                          title: `${t('ordersFlow.invoiceDocTitle')} · ${order.customerInvoice!.invoiceNumber}`,
+                          filename: `${order.customerInvoice!.invoiceNumber}.pdf`,
+                          loadPdf: () => fetchContactInvoicePdfBlob(order.customerInvoice!.id),
+                        })
+                      }
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--brand)] text-[var(--brand-foreground)] text-xs font-semibold hover:brightness-95"
                     >
-                      <FileDown className="h-3.5 w-3.5" />
+                      <Eye className="h-3.5 w-3.5" />
                       <span>{t('customerAccount.downloadInvoice')} ({order.customerInvoice.invoiceNumber})</span>
                     </button>
                   )}
@@ -327,10 +335,16 @@ const OrderHistoryView: React.FC<OrderHistoryViewProps> = ({ orders }) => {
                     <button
                       key={cn.id}
                       type="button"
-                      onClick={() => downloadContactCreditNotePdf(cn.id, cn.creditNoteNumber)}
+                      onClick={() =>
+                        setPreviewTarget({
+                          title: `${t('ordersFlow.creditNoteDocTitle')} · ${cn.creditNoteNumber}`,
+                          filename: `${cn.creditNoteNumber}.pdf`,
+                          loadPdf: () => fetchContactCreditNotePdfBlob(cn.id),
+                        })
+                      }
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50"
                     >
-                      <FileDown className="h-3.5 w-3.5" />
+                      <Eye className="h-3.5 w-3.5" />
                       <span>{cn.creditNoteNumber}</span>
                     </button>
                   ))}
@@ -360,6 +374,7 @@ const OrderHistoryView: React.FC<OrderHistoryViewProps> = ({ orders }) => {
           onClose={() => setDeliveryModalOrder(null)}
         />
       )}
+      <PdfDocumentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
     </div>
   );
 };

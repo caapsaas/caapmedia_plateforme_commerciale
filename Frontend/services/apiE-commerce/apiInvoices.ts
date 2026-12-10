@@ -1,5 +1,6 @@
 import { PaginatedResponse, PaginationParams } from '../../types/pagination.types';
 import { api } from '../api';
+import { triggerBlobDownload } from '../../utils/pdfExporter';
 
 export type CustomerInvoiceStatus = 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CREDITED';
 
@@ -27,15 +28,15 @@ export const issueInvoice = async (orderId: string): Promise<CustomerInvoice> =>
     return data;
 };
 
+export const fetchInvoicePdfBlob = async (id: string): Promise<Blob> => {
+    const { data } = await api.get<Blob>(`/ecommerce/invoices/${id}/pdf`, { responseType: 'blob' });
+    return new Blob([data], { type: 'application/pdf' });
+};
+
 export const downloadInvoicePdf = async ({
     id,
     invoiceNumber,
 }: Pick<CustomerInvoice, 'id' | 'invoiceNumber'>): Promise<void> => {
-    const { data } = await api.get<Blob>(`/ecommerce/invoices/${id}/pdf`, { responseType: 'blob' });
-    const url = URL.createObjectURL(data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${invoiceNumber}.pdf`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const blob = await fetchInvoicePdfBlob(id);
+    triggerBlobDownload(blob, `${invoiceNumber}.pdf`);
 };

@@ -3,8 +3,7 @@ import { getNetToPay } from '../utils/netToPay';
 import React from 'react';
 import { Order, Subsidiary, Contact } from '../types';
 import { useI18n } from '../i18n';
-import IconPrint from '../components/icons/IconPrint';
-import IconPdf from '../components/icons/IconPdf';
+import DocumentPreviewModalShell from '../components/common/DocumentPreviewModalShell';
 import DocumentHeader from '../components/common/DocumentHeader';
 import DocumentTable from '../components/common/DocumentTable';
 import DocumentFooter from '../components/common/DocumentFooter';
@@ -133,57 +132,24 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({ isOpen, order, subsidiary, 
     );
 
     return (
-        <div
-            className="fixed inset-0 modal-backdrop z-40 flex justify-center items-center"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="invoice-title"
-        >
-            {/* Hors-écran (voir BonDeCommande.tsx) — évite l'affichage "en double" derrière la modale. */}
-            <div className="fixed top-0 left-[-9999px] bg-white">
+        <DocumentPreviewModalShell
+            isOpen={isOpen}
+            onClose={onClose}
+            title={t('fiscalInvoice.previewTitle')}
+            titleId="invoice-title"
+            offscreenContent={
                 <div ref={invoiceContentRef}>
                     <InvoiceContent />
                 </div>
-            </div>
-
-            <div
-                className="bg-white rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col no-print"
-                onClick={e => e.stopPropagation()}
-            >
-                <div className="p-6 border-b flex justify-between items-center">
-                    <h3 id="invoice-title" className="text-2xl font-bold text-slate-800">{t('fiscalInvoice.previewTitle')}</h3>
-                    <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                    </button>
-                </div>
-                <div className="overflow-y-auto bg-slate-50 p-6">
-                    <InvoiceContent />
-                </div>
-                <div className="p-4 bg-slate-50 border-t flex justify-end items-center space-x-4">
-                     <button
-                        onClick={handleExportPdf}
-                        className="flex items-center space-x-2 px-4 py-2 bg-red-500 text-white font-semibold rounded-md hover:bg-red-600 transition-colors"
-                    >
-                        <IconPdf className="h-5 w-5"/>
-                        <span>{t('invoice.exportPdf')}</span>
-                    </button>
-                     <button
-                        onClick={handlePrint}
-                        disabled={isBusy}
-                        className="flex items-center space-x-2 px-4 py-2 bg-blue-500 text-white font-semibold rounded-md hover:bg-blue-600 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                        <IconPrint className="h-5 w-5"/>
-                        <span>{isBusy ? '...' : t('common.print')}</span>
-                    </button>
-                    <button
-                        onClick={onClose}
-                        className="px-6 py-2 bg-slate-200 text-slate-700 font-semibold rounded-md hover:bg-slate-300 transition-colors"
-                    >
-                        {t('common.close')}
-                    </button>
-                </div>
-            </div>
-        </div>
+            }
+            onExportPdf={handleExportPdf}
+            exportLabel={t('invoice.exportPdf')}
+            onPrint={handlePrint}
+            printLabel={t('common.print')}
+            isPrinting={isBusy}
+        >
+            <InvoiceContent />
+        </DocumentPreviewModalShell>
     );
 };
 
