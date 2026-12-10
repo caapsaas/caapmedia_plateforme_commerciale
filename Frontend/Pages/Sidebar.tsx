@@ -265,6 +265,7 @@ const Sidebar: React.FC = () => {
                 icon: <ShieldCheck className="h-5 w-5" />,
               }] : []),
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];
@@ -302,6 +303,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];
@@ -338,6 +340,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];
@@ -373,6 +376,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];
@@ -429,6 +433,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];
@@ -456,6 +461,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];
@@ -482,6 +488,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];
@@ -528,6 +535,7 @@ const Sidebar: React.FC = () => {
             groupIcon: <Bell className="h-5 w-5" />,
             items: [
               { to: '/dashboard/notifications', label: t('sidebar.notifications'), icon: <Bell className="h-5 w-5" /> },
+              { to: '/dashboard/my-hr', label: t('hrLot7.tabs.mySpace'), icon: <IconBriefcase className="h-5 w-5" /> },
             ],
           },
         ];

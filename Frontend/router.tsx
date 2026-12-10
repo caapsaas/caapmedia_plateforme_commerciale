@@ -45,6 +45,7 @@ import Maintenance from './components/maintenance/Maintenance';
 import Equipements from './Pages/Equipements';
 import SecuritySettings from './Pages/SecuritySettings';
 import PayrollSigningPage from './Pages/PayrollSigningPage';
+import EmployeeSelfServicePanel from './components/hr/EmployeeSelfServicePanel';
 import BonusManagement from './components/hr/BonusManagement';
 import { getDefaultViewForRole, ANALYTICS_ALLOWED_ROLES } from './utils/roleViews';
 import { canAccessRoute } from './utils/rbac';
@@ -278,6 +279,7 @@ const governanceAuditRoute = createRoute({
 const productionRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/production', component: Production });
 // Parametres personnels (2FA...) - accessible a tout role authentifie, pas de garde specifique.
 const securityRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/security', component: SecuritySettings });
+const myHrRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/my-hr', component: EmployeeSelfServicePanel });
 
 // Routes qui dépendaient auparavant de wrappers
 const secretariatRoute = createRoute({ getParentRoute: () => dashboardRoute, path: '/secretariat', component: Secretariat });
@@ -404,6 +406,7 @@ const routeTree = rootRoute.addChildren([
     maintenanceRoute,
     equipementsRoute,
     securityRoute,
+    myHrRoute,
   ]),
 ]);
 

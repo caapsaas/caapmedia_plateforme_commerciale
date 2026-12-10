@@ -270,6 +270,8 @@ export const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
   '/dashboard/configuration/integrations': [UserRole.SUPER_ADMIN],
   '/dashboard/governance/audit': [UserRole.SUPER_ADMIN],
   '/dashboard/notifications': ALL_AUTHENTICATED_ROLES,
+  // Every employee consults their own payslips, leave and advances here.
+  '/dashboard/my-hr': ALL_AUTHENTICATED_ROLES,
   '/dashboard/security': ALL_AUTHENTICATED_ROLES,
 };
 
