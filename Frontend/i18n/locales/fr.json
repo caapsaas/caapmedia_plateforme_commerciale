@@ -2995,7 +2995,7 @@
   },
   "publicPages": {
     "navigation": "Navigation principale",
-    "brandSubtitle": "Communication & Imprimerie · Douala",
+    "brandSubtitle": "Print, Digital & Applications · Douala",
     "shop": "Boutique",
     "about": "À propos",
     "company": "Notre entreprise",
@@ -3005,6 +3005,48 @@
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
     "quickBarLabel": "Découvrir CaapMedia :",
+    "digitalLab": {
+      "badge": "Développement Web & Applications",
+      "title": "Nous concevons aussi vos sites web et applications.",
+      "subtitle": "En plus de l’atelier d’impression, CaapMedia dispose d’une équipe dédiée au développement de sites web, applications mobiles et outils de gestion sur mesure.",
+      "cta": "Nous contacter",
+      "tabs": {
+        "web": "Sites & Apps Web",
+        "mobile": "Apps Mobiles",
+        "erp": "E-commerce & Gestion",
+        "ui": "Design d'interfaces"
+      },
+      "modules": {
+        "web": {
+          "title": "Sites web & portails clients",
+          "desc": "Création de sites vitrines, portails clients et espaces d'administration clairs et rapides sur ordinateur comme sur mobile.",
+          "d1": "Interfaces soignées et adaptées à tous les écrans",
+          "d2": "Espaces clients, formulaires de devis et suivi en ligne",
+          "d3": "Mise en ligne, suivi technique et évolutions continues"
+        },
+        "mobile": {
+          "title": "Applications mobiles & terrain",
+          "desc": "Outils mobiles pensés pour vos équipes sur le terrain, le suivi des présences, les commandes et la relation client.",
+          "d1": "Navigation fluide adaptée à un usage tactile quotidien",
+          "d2": "Prise en charge de la géolocalisation et des QR codes",
+          "d3": "Connexion directe avec vos outils internes"
+        },
+        "erp": {
+          "title": "Boutiques en ligne & logiciels de gestion",
+          "desc": "Centralisation des devis, commandes, stocks, facturation et comptabilité dans une application adaptée à votre organisation.",
+          "d1": "Suivi complet des devis, commandes et livraisons",
+          "d2": "Gestion des accès par service et traçabilité des opérations",
+          "d3": "Édition de factures, reçus et tableaux de suivi"
+        },
+        "ui": {
+          "title": "Identité visuelle & interfaces produits",
+          "desc": "Cohérence entre vos supports imprimés et vos interfaces numériques pour offrir une image uniforme à vos clients.",
+          "d1": "Maquettes claires validées avant le développement",
+          "d2": "Harmonie entre supports papier et outils numériques",
+          "d3": "Parcours simples et agréables à utiliser"
+        }
+      }
+    },
     "aboutContent": {
       "title": "Donner vie à vos idées, de la création à l’impression.",
       "intro": "CaapMedia accompagne les entreprises, les organisations et les particuliers dans leurs projets de communication visuelle et d’impression.",
@@ -3027,6 +3069,8 @@
         "integratedDesc": "Conseil, design, impression, finition et livraison sous un même toit.",
         "equipment": "Parc dédié",
         "equipmentDesc": "Presses offset Heidelberg, numérique, sérigraphie, broderie et grand format.",
+        "digital": "Pôle Applications",
+        "digitalDesc": "Développement de sites web, applications mobiles et plateformes métier sur mesure.",
         "coverage": "Douala & Cameroun",
         "coverageDesc": "Accueil en atelier à Ange Raphaël et expédition nationale."
       },
@@ -3058,6 +3102,11 @@
         "finishing": "Découpe & Finition",
         "team": "Équipe & Bureaux"
       },
+      "zoneNotes": {
+        "press": "Presses offset Heidelberg et systèmes d'impression numérique calibrés pour vos tirages courants et grandes séries.",
+        "finishing": "Postes de massicotage, lamination, rainage et contrôle qualité avant conditionnement.",
+        "team": "Espace de coordination, préparation de fichiers prépresse et accueil client à Ange Raphaël."
+      },
       "premisesPhoto": "Vue intérieure de l’atelier CaapMedia",
       "workshopPhoto": "Machines d’impression dans l’atelier CaapMedia",
       "teamPhoto": "L’équipe CaapMedia au travail",
@@ -3070,6 +3119,8 @@
       "pillarsHeading": "Ce qui structure notre accompagnement",
       "productionTitle": "Des capacités de production",
       "production": "Nous réalisons des supports imprimés et personnalisés pour les besoins de communication des entreprises, institutions et particuliers.",
+      "digitalTitle": "Département Applications & Web",
+      "digital": "Notre équipe technique conçoit des sites web, plateformes e-commerce, ERP et applications mobiles adaptés à vos processus.",
       "servicesTitle": "Un accompagnement complet",
       "services": "Conseil, création graphique, impression et finitions : nos prestations couvrent les principales étapes de votre projet de communication.",
       "reachTitle": "À Douala et à distance",
@@ -3079,7 +3130,7 @@
       "directions": "Ouvrir l’itinéraire dans Google Maps"
     },
     "realizationsContent": {
-      "heroTitle": "Des réalisations concrètes et huit métiers réunis en atelier.",
+      "heroTitle": "Des réalisations concrètes, de l’imprimerie au développement d’applications.",
       "heroIntro": "Département de Caap-Groupe SARL basé à Ange Raphaël (Douala), CaapMedia conçoit, imprime et façonne vos supports de communication sur mesure.",
       "heroCta": "Demander un devis",
       "heroSecondary": "Voir la boutique",
@@ -3107,7 +3158,14 @@
       "alsoReachUs": "Vous pouvez aussi nous joindre par téléphone ou e-mail",
       "hoursLabel": "Accueil atelier & commandes",
       "hoursValue": "Lundi – Samedi · Ange Raphaël, Douala",
-      "exploreOtherPages": "Explorer aussi :"
+      "exploreOtherPages": "Explorer aussi :",
+      "topicPrompt": "Quel est l'objet principal de votre projet ?",
+      "topics": {
+        "print": "Impression & Papeterie",
+        "signage": "Signalétique & Objets",
+        "app": "Site Web & Application",
+        "branding": "Design & Identité"
+      }
     },
     "photoSlots": {
       "realizationsTitle": "Sélection de réalisations produites",

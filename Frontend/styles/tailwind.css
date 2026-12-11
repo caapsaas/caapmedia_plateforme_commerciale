@@ -69,6 +69,7 @@
   --radius-md: 10px;
   --radius-lg: 12px;
   --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-public-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-ui: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-elastic-end: cubic-bezier(0.22, 1.22, 0.36, 1);
@@ -326,7 +327,96 @@
   }
 }
 
+/* ============================================================================
+   Vitrine Publique — Transitions fluides au scroll et au survol
+   ============================================================================ */
+.pub-reveal {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition:
+    opacity 440ms var(--ease-public-out),
+    transform 480ms var(--ease-public-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.pub-reveal[data-visible='true'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@keyframes pub-panel-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.pub-panel-swap {
+  animation: pub-panel-swap 220ms var(--ease-public-out) both;
+}
+
+@keyframes pub-marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.pub-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: pub-marquee-scroll 34s linear infinite;
+}
+
+.pub-marquee-wrapper:hover .pub-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pub-card-surface {
+    transition:
+      transform 260ms var(--ease-public-out),
+      border-color 220ms var(--ease-out-ui),
+      box-shadow 260ms var(--ease-public-out);
+  }
+
+  .pub-card-host:hover .pub-card-surface {
+    transform: translate3d(0, -2px, 0);
+    box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.1);
+  }
+
+  .pub-card-media {
+    transition: transform 420ms var(--ease-public-out);
+  }
+
+  .pub-card-host:hover .pub-card-media {
+    transform: scale(1.03);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .pub-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: opacity 150ms ease !important;
+  }
+  .pub-marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
+  .pub-panel-swap {
+    animation: fadeIn 150ms ease both !important;
+  }
+  .pub-card-host:hover .pub-card-surface,
+  .pub-card-host:hover .pub-card-media {
+    transform: none !important;
+  }
   .animate-drawer-in,
   .animate-modal-in,
   .animate-popover-in,

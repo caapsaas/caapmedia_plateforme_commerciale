@@ -2995,7 +2995,7 @@
   },
   "publicPages": {
     "navigation": "Main navigation",
-    "brandSubtitle": "Communication & Print · Douala",
+    "brandSubtitle": "Print, Digital & Applications · Douala",
     "shop": "Shop",
     "about": "About us",
     "company": "Our company",
@@ -3005,6 +3005,48 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "quickBarLabel": "Explore CaapMedia:",
+    "digitalLab": {
+      "badge": "Web & App Development",
+      "title": "We also design and build your websites and applications.",
+      "subtitle": "Alongside our printing workshop, CaapMedia has a dedicated team building custom websites, mobile apps and business software.",
+      "cta": "Contact us",
+      "tabs": {
+        "web": "Websites & Web Apps",
+        "mobile": "Mobile Apps",
+        "erp": "E-commerce & Tools",
+        "ui": "Interface Design"
+      },
+      "modules": {
+        "web": {
+          "title": "Websites & Customer Portals",
+          "desc": "Clean, fast corporate websites, client portals and management interfaces built for desktop and mobile.",
+          "d1": "Responsive layouts tailored to every screen size",
+          "d2": "Client accounts, quote requests and online tracking",
+          "d3": "Hosting, technical support and ongoing improvements"
+        },
+        "mobile": {
+          "title": "Mobile & Field Applications",
+          "desc": "Mobile tools designed for field teams, attendance tracking, order follow-up and client engagement.",
+          "d1": "Smooth touch-first screens built for everyday smartphone use",
+          "d2": "Location check-ins and QR code scanning support",
+          "d3": "Direct synchronization with your internal tools"
+        },
+        "erp": {
+          "title": "Online Stores & Business Software",
+          "desc": "Streamlined management for quotes, orders, stock, invoicing and accounting tailored to how your team works.",
+          "d1": "Connected quote, order and delivery workflows",
+          "d2": "Role-based access across departments and branches",
+          "d3": "Invoices, receipts and clear operational reporting"
+        },
+        "ui": {
+          "title": "Brand Identity & Product Interfaces",
+          "desc": "Consistent visual quality between your printed materials and digital screens.",
+          "d1": "Clear mockups reviewed before development starts",
+          "d2": "Unified look across print collateral and software",
+          "d3": "Simple, straightforward user journeys"
+        }
+      }
+    },
     "aboutContent": {
       "title": "Bringing your ideas to life, from design to print.",
       "intro": "CaapMedia supports businesses, organizations and individuals with visual communication and printing projects.",
@@ -3027,6 +3069,8 @@
         "integratedDesc": "Consulting, design, print, finishing and delivery under one roof.",
         "equipment": "Dedicated fleet",
         "equipmentDesc": "Heidelberg offset presses, digital, screen print, embroidery and large format.",
+        "digital": "App Engineering",
+        "digitalDesc": "Custom websites, mobile apps and business software platforms.",
         "coverage": "Douala & Cameroon",
         "coverageDesc": "In-person welcome in Ange Raphael plus nationwide delivery."
       },
@@ -3058,6 +3102,11 @@
         "finishing": "Cutting & Finishing",
         "team": "Team & Offices"
       },
+      "zoneNotes": {
+        "press": "Heidelberg offset presses and digital printing lines calibrated for short and high-volume runs.",
+        "finishing": "Guillotine cutting, lamination, creasing and final quality checks prior to packaging.",
+        "team": "Project coordination, prepress file verification and client reception in Ange Raphael."
+      },
       "premisesPhoto": "Interior view of the CaapMedia workshop",
       "workshopPhoto": "Printing machines in the CaapMedia workshop",
       "teamPhoto": "CaapMedia team at the office",
@@ -3070,6 +3119,8 @@
       "pillarsHeading": "What backs every project",
       "productionTitle": "Production capabilities",
       "production": "We produce printed and customized materials for the communication needs of businesses, institutions and individuals.",
+      "digitalTitle": "Apps & Web Department",
+      "digital": "Our engineering team builds websites, e-commerce platforms, ERPs and mobile applications tailored to your operations.",
       "servicesTitle": "End-to-end support",
       "services": "Consulting, graphic design, printing and finishing: our services cover the main stages of your communication project.",
       "reachTitle": "In Douala and remotely",
@@ -3079,7 +3130,7 @@
       "directions": "Open directions in Google Maps"
     },
     "realizationsContent": {
-      "heroTitle": "Real client work and eight in-house print disciplines.",
+      "heroTitle": "Real client work, from print workshop to custom app engineering.",
       "heroIntro": "As a department of Caap-Groupe SARL in Ange Raphael (Douala), CaapMedia designs, prints and finishes bespoke communication materials.",
       "heroCta": "Request a quote",
       "heroSecondary": "Browse shop",
@@ -3107,7 +3158,14 @@
       "alsoReachUs": "You can also reach us by phone or email",
       "hoursLabel": "Workshop & order desk",
       "hoursValue": "Monday – Saturday · Ange Raphael, Douala",
-      "exploreOtherPages": "Also explore:"
+      "exploreOtherPages": "Also explore:",
+      "topicPrompt": "What is the main focus of your project?",
+      "topics": {
+        "print": "Print & Stationery",
+        "signage": "Signage & Merch",
+        "app": "Website & Mobile App",
+        "branding": "Design & Identity"
+      }
     },
     "photoSlots": {
       "realizationsTitle": "Selected work from our presses",

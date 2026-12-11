@@ -9,9 +9,10 @@ interface ContactModalProps {
     isOpen: boolean;
     onClose: () => void;
     variant?: 'modal' | 'page';
+    initialSubject?: string;
 }
 
-const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 'modal' }) => {
+const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 'modal', initialSubject = '' }) => {
     const { t } = useI18n();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
@@ -31,10 +32,16 @@ const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, variant = 
         name: '',
         email: '',
         phone: '',
-        subject: '',
+        subject: initialSubject,
         message: '',
         honeypot: '' // Anti-spam hidden field
     });
+
+    useEffect(() => {
+        if (initialSubject) {
+            setFormData(prev => ({ ...prev, subject: initialSubject }));
+        }
+    }, [initialSubject]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
